@@ -3,10 +3,11 @@ import { supabase } from '../../services/supabase';
 import { getYouTubeEmbedUrl } from '../../utils/youtube';
 import { processContentForRTL, textDir } from '../../utils/rtl';
 import { PROGRAMS } from '../../config/programs';
-import { ChevronLeft, ChevronDown, ChevronRight, HelpCircle, BookOpen, Video, X, CheckCircle, Circle } from 'lucide-react';
+import { ChevronLeft, ChevronDown, ChevronRight, HelpCircle, BookOpen, Video, FileText, X, CheckCircle, Circle } from 'lucide-react';
 import { BTN_SECONDARY } from '../../design/ui';
 import { Spinner, EmptyState } from '../common/DataStates';
 import DOMPurify from 'dompurify';
+import LessonPdfs from './LessonPdfs';
 
 const sanitizeContent = (html) => {
   return DOMPurify.sanitize(html, {
@@ -529,6 +530,7 @@ export default function StudentLessons({
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {ch.video_url && <Video className="h-3.5 w-3.5 text-[var(--mq-ink-faint)]" />}
+            {ch.attachments?.length > 0 && <FileText className="h-3.5 w-3.5 text-[var(--mq-ink-faint)]" />}
             {drill && !drill.done && <HelpCircle className="h-3.5 w-3.5 text-[var(--mq-ink-faint)]" />}
             {ch.content_type === 'full_html' && <span className="text-[10px] text-[var(--mq-ink-faint)]">HTML</span>}
           </div>
@@ -928,6 +930,17 @@ export default function StudentLessons({
               </div>
             )}
 
+            {/* Lesson PDFs (slides/notes) — viewed in place, downloaded only as the stamped PDF */}
+            {selectedChapter.attachments?.length > 0 && (
+              <div className="px-4 sm:px-8 pt-4 max-w-[72ch] mx-auto w-full">
+                <LessonPdfs
+                  key={selectedChapter.id}
+                  attachments={selectedChapter.attachments}
+                  openFirst={!selectedChapter.content?.replace(/<[^>]*>/g, '').trim()}
+                />
+              </div>
+            )}
+
             {/* Content */}
             <div className={`lesson-content-protected ${useIframe ? 'p-0' : 'px-4 sm:px-8 py-4 overflow-x-auto'}`}>
               {useIframe ? (
@@ -959,7 +972,7 @@ export default function StudentLessons({
                   }}
                   dangerouslySetInnerHTML={{ __html: sanitizeContent(processContentForRTL(selectedChapter.content)) }}
                 />
-              ) : !videoUrl ? (
+              ) : !videoUrl && !selectedChapter.attachments?.length ? (
                 <div className="text-center py-12">
                   <p className={`text-sm ${t.muted}`}>No content available yet</p>
                 </div>

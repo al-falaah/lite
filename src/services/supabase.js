@@ -165,7 +165,8 @@ export const students = {
           id,
           program,
           enrolled_date,
-          status
+          status,
+          curriculum_track
         )
       `)
       .eq('id', studentId)

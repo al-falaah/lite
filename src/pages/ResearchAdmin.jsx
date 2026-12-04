@@ -11,6 +11,8 @@ import RichTextEditor from '../components/common/TiptapEditor';
 import TestSettingsPanel from '../components/admin/TestSettingsPanel';
 import TestQuestionManager from '../components/admin/TestQuestionManager';
 import TestResultsDashboard from '../components/admin/TestResultsDashboard';
+import { TrackSelect, TrackCutoffPanel, ChapterPdfUploader } from '../components/admin/LessonAdminExtras';
+import { TRACK_LABELS } from '../config/tracks';
 
 // Helper function to generate URL-friendly slugs (supports Arabic via transliteration)
 const AR_TRANSLIT = {
@@ -329,6 +331,7 @@ const ResearchAdmin = () => {
           video_url: editingChapter.video_url || null,
           milestone_index: editingChapter.milestone_index || null,
           week_number: editingChapter.week_number || null,
+          track: editingChapter.track || null,
           is_published: editingChapter.is_published
         })
         .eq('id', editingChapter.id);
@@ -877,6 +880,7 @@ const ResearchAdmin = () => {
                     <Plus className="h-4 w-4" />
                     New Chapter
                   </button>
+                  <TrackCutoffPanel key={selectedCourse.program_id} program={selectedCourse.program_id} />
                 </div>
 
                 <div className="p-6">
@@ -1012,6 +1016,16 @@ const ResearchAdmin = () => {
                         </div>
                       </div>
 
+                      <TrackSelect
+                        value={editingChapter.track}
+                        onChange={(track) => setEditingChapter({ ...editingChapter, track })}
+                      />
+
+                      <ChapterPdfUploader
+                        chapter={editingChapter}
+                        onChange={(attachments) => setEditingChapter((c) => ({ ...c, attachments }))}
+                      />
+
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
@@ -1078,6 +1092,12 @@ const ResearchAdmin = () => {
                                 )}
                                 {chapter.week_number && (
                                   <span className="text-gray-400 ml-1">· Wk {chapter.week_number}</span>
+                                )}
+                                {chapter.attachments?.length > 0 && (
+                                  <span className="text-gray-400 ml-1">· PDF</span>
+                                )}
+                                {chapter.track && (
+                                  <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-semibold">{TRACK_LABELS[chapter.track]} only</span>
                                 )}
                               </p>
                             </div>
