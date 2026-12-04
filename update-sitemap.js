@@ -63,6 +63,7 @@ ${[
   { loc: '/tools/roots', changefreq: 'monthly', priority: '0.8', label: 'Tools — Tasreef' },
   { loc: '/tools/arabiyyah', changefreq: 'monthly', priority: '0.8', label: 'Tools — Arabiyyah Workbench' },
   { loc: '/tools/pages', changefreq: 'monthly', priority: '0.8', label: 'Tools — Safha' },
+  { loc: '/tools/collocations', changefreq: 'monthly', priority: '0.8', label: 'Tools — Mutalazimat' },
 ].map(r => `  <!-- ${r.label} -->
   <url>
     <loc>https://www.tftmadrasah.nz${r.loc}</loc>

@@ -14,6 +14,11 @@ const TOOLS = [
     status: 'live',
   },
   {
+    path: '/tools/collocations',
+    title: 'Muʿjam al-Mutalāzimāt (معجم المتلازمات)',
+    description: "Collocation Dictionary — Search a word and see the words it combines with in the Qur'an: verbs and objects, nouns and adjectives, iḍāfah, verbs and prepositions, each with its āyah.",
+  },
+  {
     path: '/tools/arabiyyah',
     title: 'Arabiyyah Workbench (نحو)',
     description: "Pick a grammar topic and find Qur'anic verses that demonstrate it — then tap any word to explore its root and its qirāʾāt (variant readings).",

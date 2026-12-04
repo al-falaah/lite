@@ -27,7 +27,7 @@ import {
   Award
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { applications, supabase, supabaseUrl, supabaseAnonKey } from '../services/supabase';
+import { applications, supabaseUrl, supabaseAnonKey } from '../services/supabase';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
 import AdminStudentsList from './AdminStudentsList';
@@ -40,7 +40,6 @@ const AdminDashboard = () => {
   const { user, profile, signIn, signOut } = useAuth();
 
   // Determine back link based on user role
-  const backLink = profile?.role === 'director' ? '/director' : '/registrar';
   const [activeTab, setActiveTab] = useState('applications');
   const [loading, setLoading] = useState(false);
   const [applicationsData, setApplicationsData] = useState([]);
@@ -99,7 +98,7 @@ const AdminDashboard = () => {
     }
   }, [statusFilter]);
 
-  const loadApplications = async (force = false) => {
+  const loadApplications = async () => {
     setLoading(true);
     setError(null);
     try {
@@ -235,7 +234,7 @@ const AdminDashboard = () => {
         try {
           await createStudentFromApplication(selectedApplication);
           toast.success('Application approved! Payment instructions sent to applicant.');
-        } catch (error) {
+        } catch {
           toast.warning('Application approved but failed to send payment instructions.');
         }
       } else {
@@ -319,7 +318,7 @@ const AdminDashboard = () => {
         toast.error(error.message || 'Login failed');
       }
       // Success handled by AuthContext redirect
-    } catch (error) {
+    } catch {
       toast.error('An error occurred during login');
     } finally {
       setLoggingIn(false);
@@ -1007,7 +1006,7 @@ const AdminDashboard = () => {
                                   if (typeof timeSlot === 'string') {
                                     try {
                                       slotData = JSON.parse(timeSlot);
-                                    } catch (e) {
+                                    } catch {
                                       slotData = timeSlot;
                                     }
                                   }

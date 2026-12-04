@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Shield, UserCog, ArrowLeft, Ban, Trash2, RotateCcw, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
-import { useAuth } from '../context/AuthContext';
 import { supabase } from '../services/supabase';
 import Button from '../components/common/Button';
 
@@ -50,7 +49,6 @@ const ROLES = [
 
 const AdminRoles = () => {
   const navigate = useNavigate();
-  const { profile } = useAuth();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingProgress, setLoadingProgress] = useState(0);
@@ -59,7 +57,6 @@ const AdminRoles = () => {
   const [confirmAction, setConfirmAction] = useState(null); // { userId, action, userName }
 
   // Determine back link based on user role
-  const backLink = profile?.role === 'director' ? '/director' : '/registrar';
 
   useEffect(() => {
     fetchUsers();

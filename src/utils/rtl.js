@@ -1,5 +1,5 @@
 // Any Arabic character (for the public hasArabic helper)
-const ARABIC_REGEX = /[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/;
+const ARABIC_REGEX = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
 // Base Arabic letters only — excludes combining diacritics (fatḥah, kasrah,
 // ḍammah, sukūn, shaddah, etc.), Qur'ānic annotations, and tatweel. We need
 // "letters" not "code points" because a single Arabic word can carry many
@@ -37,9 +37,6 @@ const classifyDirection = (text) => {
   if (latinCount >= 3) return 'en';
   return 'neutral';
 };
-
-// Back-compat export (unused internally now).
-const isArabicDominant = (text) => classifyDirection(text) === 'ar';
 
 /**
  * Direction for a plain text string (e.g. a chapter title rendered outside the

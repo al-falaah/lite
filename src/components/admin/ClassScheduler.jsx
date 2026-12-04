@@ -19,7 +19,7 @@ import {
   Video,
   RefreshCw
 } from 'lucide-react';
-import { applications, classSchedules, students } from '../../services/supabase';
+import { applications, classSchedules } from '../../services/supabase';
 import { supabase } from '../../services/supabase';
 import Card from '../common/Card';
 import Button from '../common/Button';
@@ -95,7 +95,7 @@ const ClassScheduler = () => {
   const [loadingProgress, setLoadingProgress] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [showApplicantList, setShowApplicantList] = useState(true);
-  const [viewMode, setViewMode] = useState('students'); // Only students view
+  const [viewMode] = useState('students'); // Only students view
   const [scheduleFilter, setScheduleFilter] = useState('all'); // 'all', 'with-schedules', 'without-schedules'
   const [selectedProgram, setSelectedProgram] = useState('essentials'); // 'essentials' or 'tajweed' - for viewing schedules
   const [progress, setProgress] = useState(null);
@@ -129,12 +129,6 @@ const ClassScheduler = () => {
 
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const DAYS_OF_WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const times = [
-    { label: 'Morning', range: '6:00 AM - 12:00 PM', hours: [6, 7, 8, 9, 10, 11], totalHours: 6 },
-    { label: 'Afternoon', range: '12:00 PM - 5:00 PM', hours: [12, 13, 14, 15, 16], totalHours: 5 },
-    { label: 'Evening', range: '5:00 PM - 9:00 PM', hours: [17, 18, 19, 20], totalHours: 4 },
-    { label: 'Night', range: '9:00 PM - 12:00 AM', hours: [21, 22, 23], totalHours: 3 }
-  ];
 
   // Helper to format time in 12-hour format
   const formatTime = (time24) => {
@@ -143,69 +137,6 @@ const ClassScheduler = () => {
     const period = hour >= 12 ? 'PM' : 'AM';
     const hour12 = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour;
     return `${hour12}:${minute.toString().padStart(2, '0')} ${period}`;
-  };
-
-  // Calculate which hours are booked and which are free within a time slot
-  const getSlotUtilization = (day, timeSlot, bookedClasses) => {
-    const bookedHours = new Set();
-
-    bookedClasses.forEach(schedule => {
-      if (schedule.class_time) {
-        const [startHour] = schedule.class_time.split(':').map(Number);
-        const duration = schedule.class_type === 'main' ? getMainSessionDuration(schedule.program) : 0.5;
-
-        // Mark hours as booked
-        for (let i = 0; i < duration; i++) {
-          bookedHours.add(startHour + i);
-        }
-      }
-    });
-
-    const freeHours = timeSlot.hours.filter(h => !bookedHours.has(h));
-    const bookedCount = bookedHours.size;
-    const freeCount = freeHours.length;
-    const utilizationPercent = (bookedCount / timeSlot.totalHours) * 100;
-
-    return {
-      bookedHours: Array.from(bookedHours).sort((a, b) => a - b),
-      freeHours,
-      bookedCount,
-      freeCount,
-      utilizationPercent,
-      hasPartialAvailability: freeCount > 0 && bookedCount > 0
-    };
-  };
-
-  // Open scheduling modal with pre-filled data
-  const openScheduleModal = (day, timeSlot) => {
-    // Only allow scheduling for enrolled students
-    if (viewMode !== 'students' || !selectedApplicant) {
-      toast.error('Please select an enrolled student to schedule a class');
-      return;
-    }
-
-    // Find a free hour in the time slot
-    const bookedClasses = getScheduledClassesForSlot(day, timeSlot);
-    const utilization = getSlotUtilization(day, timeSlot, bookedClasses);
-
-    if (utilization.freeHours.length === 0) {
-      toast.error('No free hours in this time slot');
-      return;
-    }
-
-    // Use the first free hour
-    const suggestedHour = utilization.freeHours[0];
-    const suggestedTime = `${suggestedHour.toString().padStart(2, '0')}:00`;
-
-    setScheduleForm({
-      student_id: selectedApplicant.id,
-      day_of_week: day,
-      class_time: suggestedTime,
-      class_type: 'main',
-      status: 'scheduled',
-      academic_year: 1
-    });
-    setShowScheduleModal(true);
   };
 
   // Load student progress
@@ -550,38 +481,6 @@ const ClassScheduler = () => {
       return true;
     });
   }
-
-  // Get scheduled classes for a specific day/time
-  const getScheduledClassesForSlot = (day, timeSlot) => {
-    return scheduledClasses.filter(schedule => {
-      if (schedule.day_of_week !== day) return false;
-
-      if (schedule.class_time && timeSlot.hours) {
-        const [hour] = schedule.class_time.split(':').map(Number);
-        return timeSlot.hours.includes(hour);
-      }
-
-      return false;
-    });
-  };
-
-  // Check if selected applicant/student is available for this slot
-  const isApplicantAvailable = (day, timeSlot) => {
-    if (!selectedApplicant) return false;
-    return (
-      selectedApplicant.preferred_days?.includes(day) &&
-      selectedApplicant.preferred_times?.includes(timeSlot.label)
-    );
-  };
-
-  // Get all applicants/students available for a slot (for showing count)
-  const getApplicantsForSlot = (day, timeSlot) => {
-    return currentList.filter(
-      item =>
-        item.preferred_days?.includes(day) &&
-        item.preferred_times?.includes(timeSlot.label)
-    );
-  };
 
   // Calculate summary statistics
   const stats = {

@@ -4,6 +4,7 @@
 // Usage:
 //   node scripts/createTMP201AndMoveMakhaarij.js
 
+import { adminClient } from './_lib/supabase.js';
 
 const supabase = adminClient();
 

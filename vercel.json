@@ -17,6 +17,7 @@
     { "source": "/tools/meaning-match", "destination": "/api/og?path=/tools/meaning-match" },
     { "source": "/tools/lens", "destination": "/api/og?path=/tools/lens" },
     { "source": "/tools/listen", "destination": "/api/og?path=/tools/listen" },
+    { "source": "/tools/collocations", "destination": "/api/og?path=/tools/collocations" },
     {
       "source": "/(.*)",
       "destination": "/index.html"

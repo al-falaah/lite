@@ -48,7 +48,7 @@ export default function DrillPlayer() {
 
   const [quiz, setQuiz] = useState(null);
   const [chapter, setChapter] = useState(null);
-  const [course, setCourse] = useState(null);
+  const [, setCourse] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [program, setProgram] = useState(null);
   const [loading, setLoading] = useState(true);

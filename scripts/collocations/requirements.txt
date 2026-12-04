@@ -1,0 +1,6 @@
+# Python env for the MSA layer (M2): python -m venv scripts/collocations/.venv
+# CPU torch: pip install torch --index-url https://download.pytorch.org/whl/cpu
+# then:      pip install -r scripts/collocations/requirements.txt
+stanza==1.15.1
+pyarrow==26.0.1
+torch==2.15.0

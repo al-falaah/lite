@@ -54,6 +54,7 @@ import HadithEncyclopedia from './pages/tools/HadithEncyclopedia';
 import MeaningMatch from './pages/tools/MeaningMatch';
 import TranslatorsLens from './pages/tools/TranslatorsLens';
 import ListenMeaning from './pages/tools/ListenMeaning';
+import Collocations from './pages/tools/Collocations';
 
 // Components
 import FloatingWhatsApp from './components/FloatingWhatsApp';
@@ -240,6 +241,7 @@ function AppRoutes() {
           <Route path="meaning-match" element={<MeaningMatch />} />
           <Route path="lens" element={<TranslatorsLens />} />
           <Route path="listen" element={<ListenMeaning />} />
+          <Route path="collocations" element={<Collocations />} />
           <Route path="tajweed-test/*" element={<TajweedTest />} />
         </Route>
 

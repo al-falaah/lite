@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { supabase } from '../services/supabase';
@@ -33,7 +33,7 @@ export default function MilestoneTest() {
 
   // Timer
   const [timeRemaining, setTimeRemaining] = useState(null); // seconds
-  const [timedOut, setTimedOut] = useState(false);
+  const [, setTimedOut] = useState(false);
 
   useEffect(() => {
     fetchTestSettings();

@@ -2,10 +2,11 @@ import { Helmet } from 'react-helmet-async';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, ArrowRight, ArrowLeft, X } from 'lucide-react';
+import { DONATION_LINK } from '../utils/donation';
 const OurMission = () => {
   const [founderBioExpanded, setFounderBioExpanded] = useState(false);
 
-  const donationLink = import.meta.env.VITE_STRIPE_DONATION_LINK || 'https://donate.stripe.com/dRm28t3WQ4Jacmj6gocAo00.com';
+  const donationLink = DONATION_LINK;
 
   return (
     <div className="min-h-screen bg-white">

@@ -5,26 +5,22 @@ import { BookOpen, Calendar, Video, Users, GraduationCap, Mic, CheckCircle, Menu
 import Button from '../components/common/Button';
 import { storage } from '../services/supabase';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
+import { DONATION_LINK } from '../utils/donation';
 
 const LandingPage = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentQuote, setCurrentQuote] = useState(0);
-  const [expandedProgram, setExpandedProgram] = useState(null);
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [latestArticles, setLatestArticles] = useState([]);
 
-  const [showScrollIndicator, setShowScrollIndicator] = useState(true);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [drillPreviewStep, setDrillPreviewStep] = useState(0);
   const [showCertPreview, setShowCertPreview] = useState(false);
 
   // Background image URL from Supabase with fallback to iStock
-  const bgImageUrl = storage.getPublicUrl('payment-documents', 'public/landing-bg.jpg');
   // Real lightboard teaching photo (a teacher writing tajwīd on the e-glass board)
   const lightboardImageUrl = storage.getPublicUrl('lesson-images', 'public/landing-lightboard.webp');
 
-  // Stripe donation link from environment variable
-  const donationLink = import.meta.env.VITE_STRIPE_DONATION_LINK || 'https://donate.stripe.com/dRm28t3WQ4Jacmj6gocAo00.com';
+  const donationLink = DONATION_LINK;
 
   const quotes = [
     {
@@ -60,8 +56,6 @@ const LandingPage = () => {
     const handleScroll = () => {
       const scrollY = window.scrollY;
       setShowBackToTop(scrollY > 500);
-      // Hide scroll indicator after scrolling 200px (when they've started exploring)
-      setShowScrollIndicator(scrollY < 200);
       // Change navbar to white after scrolling just a bit (50px)
       setIsScrolled(scrollY > 50);
     };
@@ -102,12 +96,6 @@ const LandingPage = () => {
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  // Drill preview animation cycle
-  useEffect(() => {
-    const t = setInterval(() => setDrillPreviewStep(s => (s + 1) % 3), 2000);
-    return () => clearInterval(t);
-  }, []);
 
   return (
     <div className="min-h-screen">

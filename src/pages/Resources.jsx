@@ -99,11 +99,6 @@ const Resources = () => {
     return program ? program.name : programId.toUpperCase();
   };
 
-  const getProgramShortName = (programId) => {
-    const program = Object.values(PROGRAMS).find(p => p.id === programId);
-    return program ? program.shortName : programId.toUpperCase();
-  };
-
   const coursesByProgram = {
     qari: courses.filter(c => c.program_id === 'qari'),
     tajweed: courses.filter(c => c.program_id === 'tajweed'),

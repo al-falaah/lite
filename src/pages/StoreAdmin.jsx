@@ -25,7 +25,6 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../services/supabase';
-import { useAuth } from '../context/AuthContext';
 import Button from '../components/common/Button';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -44,12 +43,10 @@ const statusConfig = {
 
 const StoreAdmin = () => {
   const navigate = useNavigate();
-  const { profile } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') || 'products';
 
   // Determine back link based on user role
-  const backLink = profile?.role === 'director' ? '/director' : '/registrar';
 
   // Helper function to get authenticated headers
   const getAuthHeaders = async () => {

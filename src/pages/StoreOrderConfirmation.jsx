@@ -4,7 +4,7 @@ import { Helmet } from 'react-helmet-async';
 
 const StoreOrderConfirmation = () => {
   const location = useLocation();
-  const { orderNumber, customerEmail, items, subtotal } = location.state || {};
+  const { orderNumber, items, subtotal } = location.state || {};
 
   // Redirect if no order data
   if (!orderNumber) {

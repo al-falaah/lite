@@ -44,7 +44,6 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
   const [uploading, setUploading] = useState(false);
   const [studentUrl, setStudentUrl] = useState(null);
   const [teacherUrl, setTeacherUrl] = useState(null);
-  // eslint-disable-next-line no-unused-vars
   const [_feedbackSeen, setFeedbackSeen] = useState(false);
   const [teacherRecording, setTeacherRecording] = useState(false);
 

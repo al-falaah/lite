@@ -79,6 +79,7 @@ supabase/.temp/
 
 # Quran data downloads (large JSON files, loaded into Supabase)
 scripts/data/
+scripts/collocations/.venv/
 
 
 # Claude Code local settings (may contain inline secrets in permission entries)

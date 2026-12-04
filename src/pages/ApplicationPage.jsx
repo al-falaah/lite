@@ -147,7 +147,7 @@ const ApplicationPage = () => {
 
   const validateStep = (step) => {
     switch (step) {
-      case 1:
+      case 1: {
         if (!formData.program) {
           toast.error('Please select a program');
           return false;
@@ -166,7 +166,7 @@ const ApplicationPage = () => {
           return false;
         }
         // Validate phone number
-        const phoneRegex = /^[\d\s\+\-\(\)]{8,}$/;
+        const phoneRegex = /^[\d\s+\-()]{8,}$/;
         if (!phoneRegex.test(formData.phone)) {
           toast.error('Please enter a valid phone number (at least 8 digits)');
           return false;
@@ -198,6 +198,7 @@ const ApplicationPage = () => {
           return false;
         }
         break;
+      }
       case 2:
         if (!formData.canReadQuran) {
           toast.error('Please indicate if you can read the Quran');

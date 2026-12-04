@@ -15,7 +15,7 @@ export default function ResetPassword() {
   const [validToken, setValidToken] = useState(false);
   const [checkingToken, setCheckingToken] = useState(true);
   const [passwordUpdated, setPasswordUpdated] = useState(false);
-  const [authSubscription, setAuthSubscription] = useState(null);
+  const [, setAuthSubscription] = useState(null);
   const [isFirstTime, setIsFirstTime] = useState(false);
 
   useEffect(() => {

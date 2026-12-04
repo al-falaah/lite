@@ -750,7 +750,6 @@ export default function BrandStudio() {
         window.open(url, '_blank');
       }
     } catch (err) {
-      // eslint-disable-next-line no-console
       console.error('Image export failed', err);
       alert('Could not generate the image. Please try again.');
     } finally {
