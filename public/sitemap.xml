@@ -101,6 +101,14 @@
     <priority>0.8</priority>
   </url>
 
+  <!-- Tools — Mutalazimat -->
+  <url>
+    <loc>https://www.tftmadrasah.nz/tools/collocations</loc>
+    <lastmod>2026-12-05</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
   <!-- Blog Posts -->
   <url>
     <loc>https://www.tftmadrasah.nz/blog/how-can-a-sinner-become-righteous</loc>

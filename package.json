@@ -10,7 +10,8 @@
     "update-sitemap": "node update-sitemap.js",
     "build-tajweed-drills": "node scripts/buildTajweedDrills.js",
     "build-nahw-drills": "node scripts/buildNahwDrills.js",
-    "build-root-index": "node scripts/buildRootIndex.js"
+    "build-root-index": "node scripts/buildRootIndex.js",
+    "build-collocations": "python scripts/collocations/build_quran.py"
   },
   "dependencies": {
     "@hello-pangea/dnd": "^18.0.1",
