@@ -396,6 +396,23 @@ const AdminStudentsList = () => {
     }
   };
 
+  // Lesson approach override (enrollments.curriculum_track): null = decided by
+  // the program's cutoff date (program_curriculum_tracks), else 'legacy'/'current'.
+  const handleUpdateEnrollmentTrack = async (enrollmentId, track) => {
+    const { error } = await supabase
+      .from('enrollments')
+      .update({ curriculum_track: track })
+      .eq('id', enrollmentId);
+    if (error) {
+      console.error('Error updating lesson approach:', error);
+      toast.error('Failed to update lesson approach');
+      return;
+    }
+    toast.success('Lesson approach updated');
+    setSelectedStudentEnrollments((list) => list.map((e) => (e.id === enrollmentId ? { ...e, curriculum_track: track } : e)));
+    setEnrollmentsData((list) => list.map((e) => (e.id === enrollmentId ? { ...e, curriculum_track: track } : e)));
+  };
+
   const handleUpdateEnrollmentStatus = async (enrollmentId, newStatus) => {
     try {
       const { error } = await supabase
@@ -1310,6 +1327,23 @@ const AdminStudentsList = () => {
                             </div>
                           </div>
                         )}
+
+                        {/* Lesson approach (old / new) */}
+                        <div className="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-300">
+                          <label className="block text-xs font-semibold text-gray-700 mb-1.5" htmlFor={`track-${enrollment.id}`}>
+                            Lesson approach
+                          </label>
+                          <select
+                            id={`track-${enrollment.id}`}
+                            value={enrollment.curriculum_track || ''}
+                            onChange={(e) => handleUpdateEnrollmentTrack(enrollment.id, e.target.value || null)}
+                            className="w-full sm:w-auto px-3 py-1.5 border border-gray-300 rounded-lg text-xs"
+                          >
+                            <option value="">Automatic (by enrollment date and the program&apos;s cutoff)</option>
+                            <option value="legacy">Old approach</option>
+                            <option value="current">New approach</option>
+                          </select>
+                        </div>
 
                         {/* Update Enrollment Status */}
                         <div className="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-300">
