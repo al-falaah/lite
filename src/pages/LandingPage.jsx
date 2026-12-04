@@ -5,6 +5,7 @@ import { BookOpen, Calendar, Video, Users, GraduationCap, Mic, CheckCircle, Menu
 import Button from '../components/common/Button';
 import { storage } from '../services/supabase';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
+import { DONATION_LINK } from '../utils/donation';
 
 const LandingPage = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -19,8 +20,7 @@ const LandingPage = () => {
   // Real lightboard teaching photo (a teacher writing tajwīd on the e-glass board)
   const lightboardImageUrl = storage.getPublicUrl('lesson-images', 'public/landing-lightboard.webp');
 
-  // Stripe donation link from environment variable
-  const donationLink = import.meta.env.VITE_STRIPE_DONATION_LINK || 'https://donate.stripe.com/dRm28t3WQ4Jacmj6gocAo00.com';
+  const donationLink = DONATION_LINK;
 
   const quotes = [
     {

@@ -5,6 +5,7 @@ import { ArrowRight, CheckCircle, ChevronDown, Mail, Phone, MessageCircle, Heart
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
 import usePricing from '../hooks/usePricing';
 import SubsidizedPrice from '../components/common/SubsidizedPrice';
+import { DONATION_LINK } from '../utils/donation';
 
 const Programs = () => {
   const [expandedProgram, setExpandedProgram] = useState(null);
@@ -20,8 +21,7 @@ const Programs = () => {
   const tmpP = pricing?.tajweed;
   const easiP = pricing?.essentials;
 
-  // Stripe donation link from environment variable
-  const donationLink = import.meta.env.VITE_STRIPE_DONATION_LINK || 'https://donate.stripe.com/dRm28t3WQ4Jacmj6gocAo00.com';
+  const donationLink = DONATION_LINK;
 
   return (
     <>

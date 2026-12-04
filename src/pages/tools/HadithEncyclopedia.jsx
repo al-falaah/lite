@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, ChevronDown, ChevronRight, X, Loader2, Languages, Link2, Check, BookOpen } from 'lucide-react';
+import ArabicKeyboard from '../../components/tools/ArabicKeyboard';
 
 /**
  * Mawsūʿah — Hadith Encyclopedia. Search and browse the translated Prophetic
@@ -260,6 +261,9 @@ export default function HadithEncyclopedia() {
               Search
             </button>
           </form>
+          {lang === 'ar' && (
+            <ArabicKeyboard inputRef={inputRef} value={query} onChange={setQuery} onEnter={() => runSearch()} />
+          )}
         </div>
       </div>
 

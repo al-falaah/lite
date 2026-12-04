@@ -2,10 +2,10 @@ import { Helmet } from 'react-helmet-async';
 import { Link } from 'react-router-dom';
 import { Home, Search, BookOpen, ArrowLeft, Heart } from 'lucide-react';
 import Button from '../components/common/Button';
+import { DONATION_LINK } from '../utils/donation';
 
 const NotFoundPage = () => {
-  // Stripe donation link from environment variable
-  const donationLink = import.meta.env.VITE_STRIPE_DONATION_LINK || 'https://donate.stripe.com/your-link';
+  const donationLink = DONATION_LINK;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-wine-50 via-white to-wine-50/30 flex flex-col">

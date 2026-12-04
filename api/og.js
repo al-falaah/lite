@@ -79,7 +79,7 @@ const META = {
     description: "Hear each āyah recited, then its meaning spoken in your language — English, French, Persian, Chinese, Somali and more — āyah by āyah through a sūrah. A memorisation companion for every family.",
   },
   '/tools/collocations': {
-    title: 'Mutalāzimāt — Arabic Collocation Dictionary | The FastTrack Madrasah',
+    title: 'Muʿjam al-Mutalāzimāt — Arabic Collocation Dictionary | The FastTrack Madrasah',
     description: "Search an Arabic word and see the words it combines with in the Qur'an — verbs and their objects, nouns and their adjectives, iḍāfah, verbs and their prepositions — each with its āyah.",
   },
   '/tools/pages': {

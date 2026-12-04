@@ -1,8 +1,9 @@
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Search, BookOpen, Info, ExternalLink } from 'lucide-react';
 import ToolSeo from '../../components/tools/ToolSeo';
 import VerseReader from '../../components/common/VerseReader';
+import ArabicKeyboard from '../../components/tools/ArabicKeyboard';
 import { SURAH_NAMES, toMushafFont } from '../../utils/quran';
 
 // Data: public/content/collocations/<layer>/ — built by scripts/collocations/
@@ -118,6 +119,7 @@ function Collocations() {
   const index = loaded?.layer === layer ? loaded.index : null;
   const [loadError, setLoadError] = useState(false);
   const [query, setQuery] = useState('');
+  const inputRef = useRef(null);
   const [result, setResult] = useState(null); // { type: 'none' | 'multi' | 'lemma', ... }
   const [open, setOpen] = useState(null); // "pattern:i" of the expanded collocation
   const [reading, setReading] = useState(null); // { s, a, words }
@@ -198,8 +200,8 @@ function Collocations() {
   const seo = (
     <ToolSeo
       path="/tools/collocations"
-      title="Mutalāzimāt — Arabic Collocation Dictionary | The FastTrack Madrasah"
-      name="Mutalāzimāt — Arabic Collocation Dictionary"
+      title="Muʿjam al-Mutalāzimāt — Arabic Collocation Dictionary | The FastTrack Madrasah"
+      name="Muʿjam al-Mutalāzimāt — Arabic Collocation Dictionary"
       description="Search an Arabic word and see the words it combines with — verbs and their objects, nouns and their adjectives, iḍāfah, verbs and their prepositions — with real examples from the Qur'an and from modern Arabic."
     />
   );
@@ -210,7 +212,7 @@ function Collocations() {
       <div className="border-b border-gray-200">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
           <h1 className="text-2xl sm:text-3xl font-semibold text-gray-900 mb-2 tracking-tight">
-            Mutalāzimāt (متلازمات)
+            Muʿjam al-Mutalāzimāt (معجم المتلازمات)
           </h1>
           <p className="text-sm sm:text-base text-gray-600">
             Collocation Dictionary — Search a word and see the words it combines with, grouped by grammatical
@@ -259,6 +261,7 @@ function Collocations() {
         <form onSubmit={(e) => { e.preventDefault(); goSearch(query); }} className="mb-6">
           <div className="relative">
             <input
+              ref={inputRef}
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -273,6 +276,7 @@ function Collocations() {
               <Search className="h-5 w-5" />
             </button>
           </div>
+          <ArabicKeyboard inputRef={inputRef} value={query} onChange={setQuery} onEnter={() => goSearch(query)} />
           <div className="flex flex-wrap gap-2 mt-3">
             {L10.examples.map((ex) => (
               <button
@@ -326,14 +330,14 @@ function Collocations() {
 
         {index && result?.type === 'lemma' && (
           <div>
-            <div className="bg-gray-200/80 px-4 sm:px-5 py-3 flex flex-wrap items-baseline gap-x-4">
+            <div className="bg-gray-200/80 px-4 sm:px-5 py-3 flex flex-wrap items-baseline gap-x-4" dir="rtl">
               <h2 className="font-arabic text-3xl sm:text-4xl text-wine-700 font-bold" dir="rtl" lang="ar">{result.L[0]}</h2>
               <span className="text-xl sm:text-2xl text-gray-600">
                 <span className="font-arabic" lang="ar">{POS_AR[result.L[1]]}</span>{' '}
-                <span className="italic text-base sm:text-lg text-gray-500">({POS_LABELS[result.L[1]]?.toLowerCase()})</span>
+                <bdi dir="ltr" className="italic text-base sm:text-lg text-gray-500">({POS_LABELS[result.L[1]]?.toLowerCase()})</bdi>
               </span>
             </div>
-            <div className="mt-2 mb-6 flex flex-wrap gap-x-4 gap-y-1 text-xs sm:text-sm text-gray-500">
+            <div className="mt-2 mb-6 flex flex-wrap justify-end gap-x-4 gap-y-1 text-xs sm:text-sm text-gray-500">
               <span>{result.L[3].toLocaleString()}× in {L10.corpus}</span>
               {result.L[2] && (
                 <Link to={`/tools/roots?root=${encodeURIComponent(result.L[2])}`} className="text-wine-700 hover:underline">

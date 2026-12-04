@@ -1,5 +1,7 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, ArrowLeft } from 'lucide-react';
+import { Home, ArrowLeft, Heart } from 'lucide-react';
+import SupportCard from './SupportCard';
+import { DONATION_LINK } from '../../utils/donation';
 
 function ToolsLayout() {
   const location = useLocation();
@@ -40,11 +42,20 @@ function ToolsLayout() {
               </div>
             </Link>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3 sm:gap-4">
+              <a
+                href={DONATION_LINK}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full border border-wine-200 px-3 py-1 text-sm font-medium text-wine-700 hover:bg-wine-50 transition-colors"
+              >
+                <Heart className="h-4 w-4" />
+                <span>Support</span>
+              </a>
               {!isHome && (
                 <Link
                   to="/tools"
-                  className="text-sm text-gray-600 hover:text-wine-600 transition-colors"
+                  className="hidden sm:inline text-sm text-gray-600 hover:text-wine-600 transition-colors"
                 >
                   All Tools
                 </Link>
@@ -64,6 +75,7 @@ function ToolsLayout() {
       {/* Main Content */}
       <main className="flex-1">
         <Outlet />
+        <SupportCard />
       </main>
 
       {/* Footer */}

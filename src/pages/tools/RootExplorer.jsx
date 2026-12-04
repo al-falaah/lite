@@ -3,6 +3,7 @@ import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { Search, ChevronDown, ChevronRight, BookOpen } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import VerseReader from '../../components/common/VerseReader';
+import ArabicKeyboard from '../../components/tools/ArabicKeyboard';
 import { toMushafFont } from '../../utils/quran';
 
 const SURAH_NAMES = {
@@ -238,6 +239,7 @@ function RootExplorer() {
               <Search className="h-5 w-5" />
             </button>
           </div>
+          <ArabicKeyboard inputRef={inputRef} value={query} onChange={setQuery} onEnter={() => goSearch(query)} />
           <div className="flex flex-wrap gap-2 mt-3">
             {['كتب', 'علم', 'رحم', 'قول', 'أمن', 'عبد'].map((example) => (
               <button

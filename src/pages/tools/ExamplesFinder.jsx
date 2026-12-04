@@ -11,6 +11,7 @@ import {
 } from '../../utils/topicMap';
 import HighlightableAyah from '../../components/common/HighlightableAyah';
 import VerseReader from '../../components/common/VerseReader';
+import ArabicKeyboard from '../../components/tools/ArabicKeyboard';
 import { decodeEntities } from '../../utils/text';
 
 // Surah names for display
@@ -526,7 +527,7 @@ function ExamplesFinder() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
       {/* Search bar */}
-      <div className="relative mb-6">
+      <div className="relative">
         <input
           ref={searchRef}
           type="text"
@@ -570,6 +571,9 @@ function ExamplesFinder() {
             ))}
           </div>
         )}
+      </div>
+      <div className="mb-6">
+        <ArabicKeyboard inputRef={searchRef} value={query} onChange={setQuery} />
       </div>
 
       {/* Mobile browse toggle — only shown on mobile */}
