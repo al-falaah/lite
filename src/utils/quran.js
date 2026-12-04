@@ -34,6 +34,16 @@ export function toArabicDigits(n) {
   return String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 }
 
+// Qur'anic Arabic Corpus text writes the small high rounded zero (on a silent
+// alif, e.g. قَالُوا۟) as U+06DF. The KFGQPC Hafs font draws U+06DF as a spacing
+// placeholder (a dotted circle) and has the rounded zero at U+06E0, so convert
+// corpus text with this before showing it in `font-quran`. Display only.
+const CORPUS_ROUNDED_ZERO = new RegExp(String.fromCharCode(0x06df), 'g');
+const KFGQPC_ROUNDED_ZERO = String.fromCharCode(0x06e0);
+export function toMushafFont(text) {
+  return String(text ?? '').replace(CORPUS_ROUNDED_ZERO, KFGQPC_ROUNDED_ZERO);
+}
+
 // Number of āyāt in each sūrah (Hafs count), index = sūrah number.
 export const AYAH_COUNTS = [0,
   7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,

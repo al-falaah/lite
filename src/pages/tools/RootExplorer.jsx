@@ -3,6 +3,7 @@ import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { Search, ChevronDown, ChevronRight, BookOpen } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import VerseReader from '../../components/common/VerseReader';
+import { toMushafFont } from '../../utils/quran';
 
 const SURAH_NAMES = {
   1: 'Al-Fatihah', 2: 'Al-Baqarah', 3: 'Aal-Imran', 4: 'An-Nisa', 5: 'Al-Maidah',
@@ -398,7 +399,7 @@ function RootExplorer() {
                           key={j}
                           className="inline-flex flex-col items-center gap-0.5 px-1.5 sm:px-2 py-1 rounded bg-wine-50 border border-wine-100"
                         >
-                          <span className="font-quran text-base sm:text-xl text-wine-800">{w.w}</span>
+                          <span className="font-quran text-base sm:text-xl text-wine-800">{toMushafFont(w.w)}</span>
                           <span className="text-[9px] sm:text-[10px] text-wine-600">
                             {POS_LABELS[w.pos] || w.pos}
                             {w.vf ? ` (${VERB_FORM_LABELS[w.vf]})` : ''}

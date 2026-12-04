@@ -1,9 +1,9 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, ChevronDown, ChevronRight, BookOpen, Info, ExternalLink } from 'lucide-react';
+import { Search, BookOpen, Info, ExternalLink } from 'lucide-react';
 import ToolSeo from '../../components/tools/ToolSeo';
 import VerseReader from '../../components/common/VerseReader';
-import { SURAH_NAMES } from '../../utils/quran';
+import { SURAH_NAMES, toMushafFont } from '../../utils/quran';
 
 // Data: public/content/collocations/<layer>/ — built by scripts/collocations/
 // (build_quran.py for the Qur'an; fetch_corpus → clean → parse → extract → export
@@ -36,27 +36,29 @@ function normalise(s) {
 }
 
 const POS_LABELS = { N: 'Noun', A: 'Adjective', V: 'Verb' };
+const POS_AR = { N: 'اسم', A: 'صفة', V: 'فعل' };
 const POS_STYLES = { N: 'bg-amber-50 text-amber-700', A: 'bg-emerald-50 text-emerald-700', V: 'bg-blue-50 text-blue-700' };
 
-// Pattern groups, in display order. `~` is the headword. `order` says how the
-// pair reads in Arabic: 'hc' = headword then collocate, 'ch' = collocate first.
+// Pattern groups, in display order. `~` is the headword. `ar` is the Arabic
+// heading shown first; `en` follows it in parentheses. `order` says how the pair
+// reads in Arabic: 'hc' = headword then collocate, 'ch' = collocate first.
 const PATTERNS = [
-  { key: 'subj', ar: 'الفعل + الفاعل', en: '~ + subject', order: 'hc' },
-  { key: 'obj', ar: 'الفعل + المفعول به', en: '~ + object', order: 'hc' },
-  { key: 'v_prep', ar: 'الفعل + حرف الجر', en: '~ + preposition', order: 'hc' },
-  { key: 'mutlaq', ar: 'المفعول المطلق', en: '~ + its verbal noun', order: 'hc' },
-  { key: 'amod', ar: 'الموصوف + الصفة', en: '~ + adjective', order: 'hc' },
-  { key: 'idafa', ar: 'إضافة: ~ مضاف', en: '~ + noun (iḍāfah)', order: 'hc' },
-  { key: 'idafa_of', ar: 'إضافة: ~ مضاف إليه', en: 'noun + ~ (iḍāfah)', order: 'ch' },
-  { key: 'n_prep', ar: 'الاسم + حرف الجر', en: '~ + preposition + noun', order: 'hc' },
-  { key: 'obj_of', ar: '~ مفعولًا به', en: 'verb + ~ as object', order: 'ch' },
-  { key: 'subj_of', ar: '~ فاعلًا', en: 'verb + ~ as subject', order: 'ch' },
-  { key: 'v_prep_of', ar: 'فعل + حرف جر + ~', en: 'verb + preposition + ~', order: 'ch' },
-  { key: 'n_prep_of', ar: 'اسم + حرف جر + ~', en: 'noun + preposition + ~', order: 'ch' },
-  { key: 'mutlaq_of', ar: '~ مفعولًا مطلقًا', en: 'verb + ~ as its verbal noun', order: 'ch' },
-  { key: 'amod_of', ar: '~ صفةً', en: 'noun + ~ as adjective', order: 'ch' },
-  { key: 'conj', ar: 'العطف بالواو', en: '~ and noun', order: 'hc', joiner: 'وَ' },
-  { key: 'conj_of', ar: 'العطف بالواو', en: 'noun and ~', order: 'ch', joiner: 'وَ' },
+  { key: 'subj', ar: '~ + فاعل', en: 'subject', order: 'hc' },
+  { key: 'obj', ar: '~ + مفعول به', en: 'object', order: 'hc' },
+  { key: 'v_prep', ar: '~ + حرف جر', en: 'prep.', order: 'hc' },
+  { key: 'mutlaq', ar: '~ + مفعول مطلق', en: 'verbal noun', order: 'hc' },
+  { key: 'amod', ar: '~ + صفة', en: 'adj.', order: 'hc' },
+  { key: 'idafa', ar: '~ + مضاف إليه', en: 'noun, iḍāfah', order: 'hc' },
+  { key: 'idafa_of', ar: 'مضاف + ~', en: 'noun + ~, iḍāfah', order: 'ch' },
+  { key: 'n_prep', ar: '~ + حرف جر + اسم', en: 'prep. + noun', order: 'hc' },
+  { key: 'obj_of', ar: 'فعل + ~ مفعولًا به', en: 'verb + ~ as object', order: 'ch' },
+  { key: 'subj_of', ar: 'فعل + ~ فاعلًا', en: 'verb + ~ as subject', order: 'ch' },
+  { key: 'v_prep_of', ar: 'فعل + حرف جر + ~', en: 'verb + prep. + ~', order: 'ch' },
+  { key: 'n_prep_of', ar: 'اسم + حرف جر + ~', en: 'noun + prep. + ~', order: 'ch' },
+  { key: 'mutlaq_of', ar: 'فعل + ~ مفعولًا مطلقًا', en: 'verb + ~ as verbal noun', order: 'ch' },
+  { key: 'amod_of', ar: 'موصوف + ~ صفةً', en: 'noun + ~ as adj.', order: 'ch' },
+  { key: 'conj', ar: '~ و …', en: '~ and …', order: 'hc', joiner: 'وَ' },
+  { key: 'conj_of', ar: '… و ~', en: '… and ~', order: 'ch', joiner: 'وَ' },
 ];
 const PREFIX_PREPS = new Set(['ب', 'ل', 'ك']); // written joined: بـ لـ كـ
 
@@ -313,7 +315,7 @@ function Collocations() {
                   className="w-full flex items-center justify-between gap-3 text-right bg-white border border-gray-200 rounded-lg p-3 sm:p-4 enabled:active:border-wine-300 enabled:sm:hover:border-wine-300 enabled:sm:hover:shadow-sm disabled:opacity-60 transition-all"
                 >
                   <span className="text-xs sm:text-sm text-gray-500 text-left">
-                    {POS_LABELS[L[1]]} · {L[3].toLocaleString()}× in {L10.corpus}{!L[4] && ' · no collocations recorded'}
+                    <span className="font-arabic" lang="ar">{POS_AR[L[1]]}</span> ({POS_LABELS[L[1]]}) · {L[3].toLocaleString()}× in {L10.corpus}{!L[4] && ' · no collocations recorded'}
                   </span>
                   <span className="font-arabic text-lg sm:text-xl text-wine-700 font-semibold" dir="rtl" lang="ar">{L[0]}</span>
                 </button>
@@ -323,23 +325,21 @@ function Collocations() {
         )}
 
         {index && result?.type === 'lemma' && (
-          <div className="space-y-6">
-            <div className="bg-white border border-gray-200 rounded-lg p-4 sm:p-5">
+          <div>
+            <div className="bg-gray-200/80 px-4 sm:px-5 py-3 flex flex-wrap items-baseline gap-x-4">
               <h2 className="font-arabic text-3xl sm:text-4xl text-wine-700 font-bold" dir="rtl" lang="ar">{result.L[0]}</h2>
-              <div className="mt-3 flex flex-wrap gap-2 text-xs sm:text-sm text-gray-600">
-                <span className={`px-2 sm:px-2.5 py-0.5 rounded-full ${POS_STYLES[result.L[1]] || 'bg-gray-100'}`}>
-                  {POS_LABELS[result.L[1]]}
-                </span>
-                <span className="bg-gray-100 px-2 sm:px-2.5 py-0.5 rounded-full">{result.L[3].toLocaleString()}× in {L10.corpus}</span>
-                {result.L[2] && (
-                  <Link
-                    to={`/tools/roots?root=${encodeURIComponent(result.L[2])}`}
-                    className="bg-wine-50 text-wine-700 px-2 sm:px-2.5 py-0.5 rounded-full hover:bg-wine-100"
-                  >
-                    Root <span className="font-arabic" lang="ar">{result.L[2].split('').join(' ')}</span> in Tasreef →
-                  </Link>
-                )}
-              </div>
+              <span className="text-xl sm:text-2xl text-gray-600">
+                <span className="font-arabic" lang="ar">{POS_AR[result.L[1]]}</span>{' '}
+                <span className="italic text-base sm:text-lg text-gray-500">({POS_LABELS[result.L[1]]?.toLowerCase()})</span>
+              </span>
+            </div>
+            <div className="mt-2 mb-6 flex flex-wrap gap-x-4 gap-y-1 text-xs sm:text-sm text-gray-500">
+              <span>{result.L[3].toLocaleString()}× in {L10.corpus}</span>
+              {result.L[2] && (
+                <Link to={`/tools/roots?root=${encodeURIComponent(result.L[2])}`} className="text-wine-700 hover:underline">
+                  Root <span className="font-arabic" lang="ar">{result.L[2].split('').join(' ')}</span> in Tasreef →
+                </Link>
+              )}
             </div>
 
             {!result.entry && (
@@ -348,37 +348,21 @@ function Collocations() {
               </p>
             )}
 
-            {groups.map((g) => (
-              <section key={g.key}>
-                <h3 className="flex flex-wrap items-baseline justify-between gap-x-3 mb-2">
-                  <span className="text-sm font-semibold text-gray-900">
-                    {g.en.split('~').map((part, i, arr) => (
-                      <span key={i}>
-                        {part}
-                        {i < arr.length - 1 && <bdi dir="rtl" lang="ar" className="font-arabic text-wine-700">{result.L[0]}</bdi>}
-                      </span>
-                    ))}
-                  </span>
-                  <span className="font-arabic text-sm text-gray-500" dir="rtl" lang="ar">{g.ar.replace('~', result.L[0])}</span>
-                </h3>
-                <div className="bg-white border border-gray-200 rounded-lg divide-y divide-gray-100">
-                  {g.items.map((item, i) => (
-                    <CollocationRow
-                      key={`${item.c}-${item.prep || ''}`}
-                      layer={layer}
-                      group={g}
-                      item={item}
-                      head={result.L}
-                      col={item.c === null ? null : lemmaById(item.c)}
-                      expanded={open === `${g.key}:${i}`}
-                      onToggle={() => setOpen(open === `${g.key}:${i}` ? null : `${g.key}:${i}`)}
-                      onOpenLemma={() => item.c !== null && lemmaById(item.c)[4] && goLemma(item.c)}
-                      onRead={(ex) => setReading({ s: ex.s, a: ex.a, words: ex.t.split(' ').filter((_, k) => ex.h.includes(k)) })}
-                    />
-                  ))}
-                </div>
-              </section>
-            ))}
+            <div className="space-y-5">
+              {groups.map((g) => (
+                <PatternBlock
+                  key={`${result.id}:${g.key}`}
+                  layer={layer}
+                  group={g}
+                  head={result.L}
+                  lemmaById={lemmaById}
+                  openIdx={open?.startsWith(`${g.key}:`) ? Number(open.split(':')[1]) : null}
+                  onToggle={(i) => setOpen(open === `${g.key}:${i}` ? null : `${g.key}:${i}`)}
+                  onOpenLemma={(id) => lemmaById(id)?.[4] && goLemma(id)}
+                  onRead={(ex) => setReading({ s: ex.s, a: ex.a, words: ex.t.split(' ').filter((_, k) => ex.h.includes(k)) })}
+                />
+              ))}
+            </div>
           </div>
         )}
 
@@ -430,18 +414,25 @@ function Collocations() {
   );
 }
 
+const TATWEEL = String.fromCharCode(0x0640);
 function prepText(prep) {
-  return PREFIX_PREPS.has(prep) ? `${prep}\u0640` : prep;
+  return PREFIX_PREPS.has(prep) ? `${prep}${TATWEEL}` : prep;
 }
 
-function ExampleText({ ex, className }) {
+const INLINE_EXAMPLES = 3; // collocates in a pattern that show an example inline
+const SHOWN = 15; // collocates listed before "more"
+
+// `muted` keeps the pair only slightly darker (inline examples); otherwise it is highlighted.
+function ExampleText({ ex, className, muted }) {
   return (
     <span className={className} dir="rtl" lang="ar">
       {ex.pre ? '… ' : ''}
-      {ex.t.split(' ').map((w, k) => (
+      {toMushafFont(ex.t).split(' ').map((w, k) => (
         <span key={k}>
           {k > 0 && ' '}
-          {ex.h.includes(k) ? <span className="text-wine-700 bg-wine-50 rounded px-0.5">{w}</span> : w}
+          {ex.h.includes(k)
+            ? <span className={muted ? 'text-gray-800' : 'text-wine-700 bg-wine-50 rounded px-0.5'}>{w}</span>
+            : w}
         </span>
       ))}
       {ex.post ? ' …' : ''}
@@ -449,82 +440,135 @@ function ExampleText({ ex, className }) {
   );
 }
 
-function CollocationRow({ layer, group, item, head, col, expanded, onToggle, onOpenLemma, onRead }) {
-  const colText = col ? col[0] : null;
-  const canOpen = col && col[4];
-  // Build the pair in reading order (RTL): e.g. آمَنَ بـ اللَّه, عَذاب أَلِيم, أَقامَ صَلاة.
-  const headEl = <span className="text-gray-500">{head[0]}</span>;
-  const colEl = colText ? (
-    <span className="text-gray-900 font-semibold">{colText}</span>
-  ) : (
-    <span className="text-gray-400 text-sm font-sans" dir="ltr">(pronoun)</span>
-  );
-  const prepEl = item.prep ? <span className="text-wine-700">{prepText(item.prep)}</span> : null;
-  const joinEl = group.joiner ? <span className="text-gray-400">{group.joiner}</span> : null;
-  const mid = prepEl || joinEl;
-  const parts = group.order === 'hc' ? [headEl, mid, colEl] : [colEl, mid, headEl];
+// The collocate as it reads beside the headword: آمَنَ [بـ اللَّه], [أَقامَ] الصَّلاة.
+function CollocateText({ group, item, col }) {
+  const colEl = col ? col[0] : <span className="font-normal text-gray-400">ضمير <span className="font-sans text-xs">(pronoun)</span></span>;
+  if (!item.prep) return colEl;
+  const prepEl = <span className="text-wine-700">{prepText(item.prep)}</span>;
+  return group.order === 'hc' ? <>{prepEl} {colEl}</> : <>{colEl} {prepEl}</>;
+}
 
-  return (
-    <div>
+function ExampleRef({ layer, ex, onRead }) {
+  if (layer === 'quran') {
+    return (
       <button
         type="button"
-        onClick={onToggle}
-        aria-expanded={expanded}
-        className="w-full flex items-center justify-between gap-3 p-3 text-left active:bg-gray-50 sm:hover:bg-gray-50 transition-colors"
+        onClick={() => onRead(ex)}
+        className="font-sans text-xs text-gray-400 hover:text-wine-700 align-middle"
+        title={`Read ${SURAH_NAMES[ex.s] || `Surah ${ex.s}`} ${ex.s}:${ex.a}`}
+        dir="ltr"
       >
-        <span className="flex items-center gap-1.5 shrink-0 text-[11px] sm:text-xs text-gray-400">
-          {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-          {item.freq}×
-        </span>
-        <span className="font-arabic text-lg sm:text-xl flex flex-wrap gap-x-2" dir="rtl" lang="ar">
-          {parts.filter(Boolean).map((p, k) => <span key={k}>{p}</span>)}
-        </span>
+        ({ex.s}:{ex.a})
       </button>
-      {expanded && (
-        <div className="border-t border-gray-100 bg-gray-50 p-3 space-y-2">
-          {layer === 'quran'
-            ? item.ex.map((ex) => (
-              <button
-                type="button"
-                key={`${ex.s}:${ex.a}`}
-                onClick={() => onRead(ex)}
-                className="group block w-full text-left bg-white border border-gray-200 rounded-lg p-3 hover:border-wine-300 focus-visible:ring-2 focus-visible:ring-wine-600/40 outline-none transition"
-              >
-                <span className="flex items-center justify-between mb-1">
-                  <span className="text-[11px] sm:text-xs text-gray-400 font-medium">
-                    {SURAH_NAMES[ex.s] || `Surah ${ex.s}`} ({ex.s}:{ex.a})
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-medium text-wine-700 opacity-70 group-hover:opacity-100">
-                    <BookOpen className="h-3.5 w-3.5" /> Read āyah
-                  </span>
-                </span>
-                <ExampleText ex={ex} className="block font-quran text-xl sm:text-2xl leading-[2.1] text-gray-800" />
-              </button>
-            ))
-            : item.ex.map((ex, k) => (
-              <div key={k} className="bg-white border border-gray-200 rounded-lg p-3">
-                <ExampleText ex={ex} className="block font-arabic text-lg sm:text-xl leading-[2] text-gray-800" />
-                {ex.w && (
-                  <a
-                    href={wikiUrl(ex.w)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-1 inline-flex items-center gap-1 text-[11px] sm:text-xs text-gray-400 hover:text-wine-700"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                    Wikipedia: <bdi dir="rtl" lang="ar" className="font-arabic">{ex.w}</bdi>
-                  </a>
-                )}
-              </div>
-            ))}
-          {canOpen && (
-            <button type="button" onClick={onOpenLemma} className="text-sm text-wine-600 hover:text-wine-700 font-medium">
-              Collocations of <bdi dir="rtl" lang="ar" className="font-arabic">{colText}</bdi> →
+    );
+  }
+  if (!ex.w) return null;
+  return (
+    <a
+      href={wikiUrl(ex.w)}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex align-middle text-gray-400 hover:text-wine-700"
+      title={`Wikipedia: ${ex.w}`}
+      aria-label={`Source: Wikipedia, ${ex.w}`}
+    >
+      <ExternalLink className="h-3 w-3" />
+    </a>
+  );
+}
+
+function PatternBlock({ layer, group, head, lemmaById, openIdx, onToggle, onOpenLemma, onRead }) {
+  const [all, setAll] = useState(false);
+  const items = group.items;
+  const shown = all ? items : items.slice(0, SHOWN);
+  const exFont = layer === 'quran' ? 'font-quran' : 'font-arabic';
+  const opened = openIdx !== null ? items[openIdx] : null;
+  const openedCol = opened && opened.c !== null ? lemmaById(opened.c) : null;
+
+  return (
+    <section>
+      <p className="font-arabic text-lg sm:text-xl leading-[2.3] text-gray-800" dir="rtl" lang="ar">
+        <span className="text-orange-600 underline underline-offset-[6px] decoration-orange-300 ml-1.5">
+          {group.ar.split('~').map((part, i, arr) => (
+            <span key={i}>
+              {part}
+              {i < arr.length - 1 && head[0]}
+            </span>
+          ))}
+        </span>
+        <bdi dir="ltr" className="font-sans text-[11px] sm:text-xs uppercase tracking-wide text-orange-600/80 ml-2">
+          ({group.en.replace('~', 'word')})
+        </bdi>{' '}
+        {shown.map((item, i) => (
+          <span key={`${item.c}-${item.prep || ''}`}>
+            {i > 0 && <span className="text-gray-400 mx-1.5">|</span>}
+            <button
+              type="button"
+              onClick={() => onToggle(i)}
+              aria-expanded={openIdx === i}
+              title={`${item.freq}× — show examples`}
+              className={`font-bold rounded hover:text-wine-700 ${openIdx === i ? 'text-wine-700 bg-wine-50 px-0.5' : 'text-gray-900'}`}
+            >
+              <CollocateText group={group} item={item} col={item.c === null ? null : lemmaById(item.c)} />
             </button>
-          )}
+            {i < INLINE_EXAMPLES && item.ex[0] && (
+              <>
+                {' '}
+                <ExampleText ex={item.ex[0]} muted className={`${exFont} text-gray-500`} />{' '}
+                <ExampleRef layer={layer} ex={item.ex[0]} onRead={onRead} />
+              </>
+            )}
+          </span>
+        ))}
+        {items.length > shown.length && (
+          <>
+            <span className="text-gray-400 mx-1.5">|</span>
+            <button type="button" onClick={() => setAll(true)} className="font-sans text-xs sm:text-sm text-wine-600 hover:underline" dir="ltr">
+              +{items.length - shown.length} more
+            </button>
+          </>
+        )}
+      </p>
+
+      {opened && (
+        <div className="mt-2 bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-2">
+          <div className="flex items-baseline justify-between gap-3 text-xs text-gray-500">
+            <span>{opened.freq}× in this pattern</span>
+            <button type="button" onClick={() => onToggle(openIdx)} className="hover:text-wine-700">Close</button>
+          </div>
+          {opened.ex.map((ex, k) => (
+            <div key={k} className="bg-white border border-gray-200 rounded-lg p-3">
+              <ExampleText ex={ex} className={`block ${exFont} ${layer === 'quran' ? 'text-xl sm:text-2xl leading-[2.1]' : 'text-lg sm:text-xl leading-[2]'} text-gray-800`} />
+              {layer === 'quran' ? (
+                <button
+                  type="button"
+                  onClick={() => onRead(ex)}
+                  className="mt-1 inline-flex items-center gap-1 text-[11px] sm:text-xs text-gray-400 hover:text-wine-700"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  {SURAH_NAMES[ex.s] || `Surah ${ex.s}`} ({ex.s}:{ex.a}) · Read āyah
+                </button>
+              ) : ex.w && (
+                <a
+                  href={wikiUrl(ex.w)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 inline-flex items-center gap-1 text-[11px] sm:text-xs text-gray-400 hover:text-wine-700"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                  Wikipedia: <bdi dir="rtl" lang="ar" className="font-arabic">{ex.w}</bdi>
+                </a>
+              )}
+            </div>
+          ))}
+          {openedCol?.[4] ? (
+            <button type="button" onClick={() => onOpenLemma(opened.c)} className="text-sm text-wine-600 hover:text-wine-700 font-medium">
+              Collocations of <bdi dir="rtl" lang="ar" className="font-arabic">{openedCol[0]}</bdi> →
+            </button>
+          ) : null}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
