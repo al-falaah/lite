@@ -1,20 +1,30 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, ChevronDown, ChevronRight, BookOpen, Info } from 'lucide-react';
+import { Search, ChevronDown, ChevronRight, BookOpen, Info, ExternalLink } from 'lucide-react';
 import ToolSeo from '../../components/tools/ToolSeo';
 import VerseReader from '../../components/common/VerseReader';
 import { SURAH_NAMES } from '../../utils/quran';
 
-// Data: public/content/collocations/<layer>/ — built by
-// scripts/collocations/build_quran.py (see docs/COLLOCATIONS_PLAN.md).
-const LAYERS = [
-  { key: 'quran', label: "Qur'an", available: true },
-  { key: 'msa', label: 'Modern', available: false },
-  { key: 'classical', label: 'Classical', available: false },
-];
+// Data: public/content/collocations/<layer>/ — built by scripts/collocations/
+// (build_quran.py for the Qur'an; fetch_corpus → clean → parse → extract → export
+// for Modern). layers.json lists the layers that have been built.
+const LAYERS = {
+  quran: {
+    label: "Qur'an",
+    corpus: "the Qur'an",
+    examples: ['عذاب', 'صلاة', 'يوم', 'آمن', 'صراط', 'أرض'],
+  },
+  msa: {
+    label: 'Modern',
+    corpus: 'the Modern Arabic corpus',
+    examples: ['دور', 'حرب', 'قرار', 'نظام', 'تاريخ', 'حصل'],
+  },
+  classical: { label: 'Classical', corpus: 'the Classical Arabic corpus', examples: [] },
+};
+const LAYER_ORDER = ['quran', 'msa', 'classical'];
 
 // Same normalisation as RootExplorer / buildRootIndex.js.
-const DIACRITICS_RE = /[ً-ٰٟۖ-ۭـ]/g;
+const DIACRITICS_RE = /[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
 function normalise(s) {
   return s
     .replace(DIACRITICS_RE, '')
@@ -25,7 +35,8 @@ function normalise(s) {
     .trim();
 }
 
-const POS_LABELS = { N: 'Noun', V: 'Verb' };
+const POS_LABELS = { N: 'Noun', A: 'Adjective', V: 'Verb' };
+const POS_STYLES = { N: 'bg-amber-50 text-amber-700', A: 'bg-emerald-50 text-emerald-700', V: 'bg-blue-50 text-blue-700' };
 
 // Pattern groups, in display order. `~` is the headword. `order` says how the
 // pair reads in Arabic: 'hc' = headword then collocate, 'ch' = collocate first.
@@ -37,15 +48,17 @@ const PATTERNS = [
   { key: 'amod', ar: 'الموصوف + الصفة', en: '~ + adjective', order: 'hc' },
   { key: 'idafa', ar: 'إضافة: ~ مضاف', en: '~ + noun (iḍāfah)', order: 'hc' },
   { key: 'idafa_of', ar: 'إضافة: ~ مضاف إليه', en: 'noun + ~ (iḍāfah)', order: 'ch' },
+  { key: 'n_prep', ar: 'الاسم + حرف الجر', en: '~ + preposition + noun', order: 'hc' },
   { key: 'obj_of', ar: '~ مفعولًا به', en: 'verb + ~ as object', order: 'ch' },
   { key: 'subj_of', ar: '~ فاعلًا', en: 'verb + ~ as subject', order: 'ch' },
   { key: 'v_prep_of', ar: 'فعل + حرف جر + ~', en: 'verb + preposition + ~', order: 'ch' },
+  { key: 'n_prep_of', ar: 'اسم + حرف جر + ~', en: 'noun + preposition + ~', order: 'ch' },
   { key: 'mutlaq_of', ar: '~ مفعولًا مطلقًا', en: 'verb + ~ as its verbal noun', order: 'ch' },
   { key: 'amod_of', ar: '~ صفةً', en: 'noun + ~ as adjective', order: 'ch' },
   { key: 'conj', ar: 'العطف بالواو', en: '~ and noun', order: 'hc', joiner: 'وَ' },
   { key: 'conj_of', ar: 'العطف بالواو', en: 'noun and ~', order: 'ch', joiner: 'وَ' },
 ];
-const PREFIX_PREPS = new Set(['ب', 'ل', 'ك']); // written joined: بِـ لِـ كَـ
+const PREFIX_PREPS = new Set(['ب', 'ل', 'ك']); // written joined: بـ لـ كـ
 
 const dataCache = new Map(); // url → Promise<json>
 function loadJson(url) {
@@ -89,10 +102,18 @@ function lemmaParam(L) {
   return `${L[0]}|${L[1]}`;
 }
 
+function wikiUrl(title) {
+  return `https://ar.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
+}
+
 function Collocations() {
   const [params, setParams] = useSearchParams();
-  const layer = 'quran';
-  const [index, setIndex] = useState(null);
+  const [available, setAvailable] = useState(['quran']);
+  const urlLayer = params.get('layer');
+  const layer = urlLayer && LAYERS[urlLayer] && available.includes(urlLayer) ? urlLayer : 'quran';
+  const L10 = LAYERS[layer];
+  const [loaded, setLoaded] = useState(null); // { layer, index }
+  const index = loaded?.layer === layer ? loaded.index : null;
   const [loadError, setLoadError] = useState(false);
   const [query, setQuery] = useState('');
   const [result, setResult] = useState(null); // { type: 'none' | 'multi' | 'lemma', ... }
@@ -100,7 +121,18 @@ function Collocations() {
   const [reading, setReading] = useState(null); // { s, a, words }
 
   useEffect(() => {
-    loadJson(`${base(layer)}/index.json`).then(setIndex).catch(() => setLoadError(true));
+    loadJson('/content/collocations/layers.json')
+      .then((l) => Array.isArray(l) && l.length && setAvailable(l))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    setLoadError(false);
+    loadJson(`${base(layer)}/index.json`)
+      .then((idx) => alive && setLoaded({ layer, index: idx }))
+      .catch(() => alive && setLoadError(true));
+    return () => { alive = false; };
   }, [layer]);
 
   const lemmaById = useCallback((id) => index?.lemmas[id], [index]);
@@ -112,8 +144,8 @@ function Collocations() {
     setOpen(null);
   }, [index, layer]);
 
-  // The URL is the source of truth: ?q=<word> for a search, ?lemma=<lemma|POS>
-  // for an entry. Every change pushes a history entry, so Back/Forward work.
+  // The URL is the source of truth: ?layer=, then ?q=<word> for a search or
+  // ?lemma=<lemma|POS> for an entry. Every change pushes a history entry.
   const urlQ = params.get('q');
   const urlLemma = params.get('lemma');
   useEffect(() => {
@@ -122,26 +154,35 @@ function Collocations() {
       const id = index.lemmas.findIndex((L) => lemmaParam(L) === urlLemma);
       if (id >= 0) { setQuery(index.lemmas[id][0]); showLemma(id); return; }
     }
-    if (urlQ) {
-      setQuery(urlQ);
-      const ids = findLemmas(index, urlQ);
+    const q = urlQ || (urlLemma ? urlLemma.split('|')[0] : '');
+    if (q) {
+      setQuery(q);
+      const ids = findLemmas(index, q);
       const withEntries = ids.filter((id) => index.lemmas[id][4]);
       if (ids.length === 0) setResult({ type: 'none' });
       else if (withEntries.length === 1) showLemma(withEntries[0]);
-      else setResult({ type: 'multi', ids: [...ids].sort((p, q) => index.lemmas[q][4] - index.lemmas[p][4] || index.lemmas[q][3] - index.lemmas[p][3]) });
+      else setResult({ type: 'multi', ids: [...ids].sort((p, r) => index.lemmas[r][4] - index.lemmas[p][4] || index.lemmas[r][3] - index.lemmas[p][3]) });
       return;
     }
     setResult(null);
     setQuery('');
   }, [index, urlQ, urlLemma, showLemma]);
 
+  const withLayer = (p, l = layer) => (l === 'quran' ? p : { layer: l, ...p });
   const goSearch = (q) => {
     const t = q.trim();
-    if (t) setParams({ q: t });
+    if (t) setParams(withLayer({ q: t }));
   };
   const goLemma = (id) => {
-    setParams({ lemma: lemmaParam(index.lemmas[id]) });
+    setParams(withLayer({ lemma: lemmaParam(index.lemmas[id]) }));
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  // Switching corpus keeps the word being looked at.
+  const goLayer = (l) => {
+    if (l === layer) return;
+    const t = (result?.type === 'lemma' ? result.L[0] : query).trim();
+    setResult(null);
+    setParams(withLayer(t ? { q: t } : {}, l));
   };
 
   const groups = useMemo(() => {
@@ -152,25 +193,18 @@ function Collocations() {
     }));
   }, [result]);
 
-  if (loadError) {
-    return <div className="max-w-3xl mx-auto px-4 py-16 text-center text-gray-500">Could not load the collocation data. Please refresh the page.</div>;
-  }
-  if (!index) {
-    return (
-      <div className="max-w-3xl mx-auto px-4 py-16 text-center">
-        <div className="animate-pulse text-gray-500">Loading collocation data...</div>
-      </div>
-    );
-  }
+  const seo = (
+    <ToolSeo
+      path="/tools/collocations"
+      title="Mutalāzimāt — Arabic Collocation Dictionary | The FastTrack Madrasah"
+      name="Mutalāzimāt — Arabic Collocation Dictionary"
+      description="Search an Arabic word and see the words it combines with — verbs and their objects, nouns and their adjectives, iḍāfah, verbs and their prepositions — with real examples from the Qur'an and from modern Arabic."
+    />
+  );
 
   return (
     <>
-      <ToolSeo
-        path="/tools/collocations"
-        title="Mutalāzimāt — Arabic Collocation Dictionary | The FastTrack Madrasah"
-        name="Mutalāzimāt — Arabic Collocation Dictionary"
-        description="Search an Arabic word and see the words it combines with in the Qur'an — verbs and their objects, nouns and their adjectives, iḍāfah, verbs and their prepositions — each with its āyah."
-      />
+      {seo}
       <div className="border-b border-gray-200">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
           <h1 className="text-2xl sm:text-3xl font-semibold text-gray-900 mb-2 tracking-tight">
@@ -178,35 +212,45 @@ function Collocations() {
           </h1>
           <p className="text-sm sm:text-base text-gray-600">
             Collocation Dictionary — Search a word and see the words it combines with, grouped by grammatical
-            pattern, each with the āyāt it occurs in.
+            pattern, each with real examples.
           </p>
-          <p className="text-xs text-gray-400 mt-2">
-            {index.meta.pairs.toLocaleString()} word pairs for {index.meta.lemmasWithEntries.toLocaleString()} words, each occurring at least {index.meta.minFreq} times
-          </p>
+          {index && (
+            <p className="text-xs text-gray-400 mt-2">
+              {L10.label}: {index.meta.pairs.toLocaleString()} word pairs for {index.meta.lemmasWithEntries.toLocaleString()} words,
+              each occurring at least {index.meta.minFreq} times
+              {index.meta.words ? ` in ${index.meta.words.toLocaleString()} words of text` : ''}
+            </p>
+          )}
         </div>
       </div>
 
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6">
         {/* Layers */}
         <div className="flex gap-1 mb-4 border-b border-gray-200" role="tablist" aria-label="Corpus">
-          {LAYERS.map((l) => (
-            <button
-              key={l.key}
-              type="button"
-              role="tab"
-              aria-selected={l.key === layer}
-              disabled={!l.available}
-              title={l.available ? undefined : 'In preparation'}
-              className={`px-3 py-2 text-sm -mb-px border-b-2 transition-colors ${
-                l.key === layer
-                  ? 'border-wine-600 text-wine-700 font-medium'
-                  : 'border-transparent text-gray-400 cursor-not-allowed'
-              }`}
-            >
-              {l.label}
-              {!l.available && <span className="ml-1 text-[10px] uppercase tracking-wide">soon</span>}
-            </button>
-          ))}
+          {LAYER_ORDER.map((key) => {
+            const on = available.includes(key);
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={key === layer}
+                disabled={!on}
+                onClick={() => goLayer(key)}
+                title={on ? undefined : 'In preparation'}
+                className={`px-3 py-2 text-sm -mb-px border-b-2 transition-colors ${
+                  key === layer
+                    ? 'border-wine-600 text-wine-700 font-medium'
+                    : on
+                      ? 'border-transparent text-gray-600 hover:text-wine-700'
+                      : 'border-transparent text-gray-400 cursor-not-allowed'
+                }`}
+              >
+                {LAYERS[key].label}
+                {!on && <span className="ml-1 text-[10px] uppercase tracking-wide">soon</span>}
+              </button>
+            );
+          })}
         </div>
 
         {/* Search */}
@@ -216,7 +260,7 @@ function Collocations() {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Type a word, with or without tashkīl (عذاب، صلاة، آمن)..."
+              placeholder="Type a word, with or without tashkīl..."
               dir="rtl"
               lang="ar"
               aria-label="Arabic word"
@@ -228,7 +272,7 @@ function Collocations() {
             </button>
           </div>
           <div className="flex flex-wrap gap-2 mt-3">
-            {['عذاب', 'صلاة', 'يوم', 'آمن', 'صراط', 'أرض'].map((ex) => (
+            {L10.examples.map((ex) => (
               <button
                 key={ex}
                 type="button"
@@ -241,14 +285,21 @@ function Collocations() {
           </div>
         </form>
 
-        {result?.type === 'none' && (
+        {loadError && (
+          <p className="text-center py-12 text-gray-500">Could not load the collocation data. Please refresh the page.</p>
+        )}
+        {!index && !loadError && (
+          <p className="text-center py-12 animate-pulse text-gray-500">Loading collocation data...</p>
+        )}
+
+        {index && result?.type === 'none' && (
           <div className="text-center py-12 text-gray-500">
-            <p className="text-lg mb-1">Word not found in the Qur'an</p>
+            <p className="text-lg mb-1">Word not found in {L10.corpus}</p>
             <p className="text-sm">Check the spelling, or try the word without prefixes</p>
           </div>
         )}
 
-        {result?.type === 'multi' && (
+        {index && result?.type === 'multi' && (
           <div className="space-y-2">
             <p className="text-sm text-gray-500 mb-3">More than one word matches — select one:</p>
             {result.ids.slice(0, 20).map((id) => {
@@ -262,7 +313,7 @@ function Collocations() {
                   className="w-full flex items-center justify-between gap-3 text-right bg-white border border-gray-200 rounded-lg p-3 sm:p-4 enabled:active:border-wine-300 enabled:sm:hover:border-wine-300 enabled:sm:hover:shadow-sm disabled:opacity-60 transition-all"
                 >
                   <span className="text-xs sm:text-sm text-gray-500 text-left">
-                    {POS_LABELS[L[1]]} · {L[3]}× in the Qur'an{!L[4] && ' · no collocations recorded'}
+                    {POS_LABELS[L[1]]} · {L[3].toLocaleString()}× in {L10.corpus}{!L[4] && ' · no collocations recorded'}
                   </span>
                   <span className="font-arabic text-lg sm:text-xl text-wine-700 font-semibold" dir="rtl" lang="ar">{L[0]}</span>
                 </button>
@@ -271,15 +322,15 @@ function Collocations() {
           </div>
         )}
 
-        {result?.type === 'lemma' && (
+        {index && result?.type === 'lemma' && (
           <div className="space-y-6">
             <div className="bg-white border border-gray-200 rounded-lg p-4 sm:p-5">
               <h2 className="font-arabic text-3xl sm:text-4xl text-wine-700 font-bold" dir="rtl" lang="ar">{result.L[0]}</h2>
               <div className="mt-3 flex flex-wrap gap-2 text-xs sm:text-sm text-gray-600">
-                <span className={`px-2 sm:px-2.5 py-0.5 rounded-full ${result.L[1] === 'V' ? 'bg-blue-50 text-blue-700' : 'bg-amber-50 text-amber-700'}`}>
+                <span className={`px-2 sm:px-2.5 py-0.5 rounded-full ${POS_STYLES[result.L[1]] || 'bg-gray-100'}`}>
                   {POS_LABELS[result.L[1]]}
                 </span>
-                <span className="bg-gray-100 px-2 sm:px-2.5 py-0.5 rounded-full">{result.L[3]}× in the Qur'an</span>
+                <span className="bg-gray-100 px-2 sm:px-2.5 py-0.5 rounded-full">{result.L[3].toLocaleString()}× in {L10.corpus}</span>
                 {result.L[2] && (
                   <Link
                     to={`/tools/roots?root=${encodeURIComponent(result.L[2])}`}
@@ -293,7 +344,7 @@ function Collocations() {
 
             {!result.entry && (
               <p className="text-center py-8 text-gray-500 text-sm">
-                No pattern with this word occurs {index.meta.minFreq} or more times in the Qur'an.
+                No pattern with this word occurs {index.meta.minFreq} or more times in {L10.corpus}.
               </p>
             )}
 
@@ -314,6 +365,7 @@ function Collocations() {
                   {g.items.map((item, i) => (
                     <CollocationRow
                       key={`${item.c}-${item.prep || ''}`}
+                      layer={layer}
                       group={g}
                       item={item}
                       head={result.L}
@@ -330,25 +382,44 @@ function Collocations() {
           </div>
         )}
 
-        {!result && (
+        {index && !result && (
           <div className="text-center py-12 text-gray-400">
             <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-50" />
-            <p className="text-base">Search for a noun or verb to see the words that go with it</p>
+            <p className="text-base">Search for a noun, adjective or verb to see the words that go with it</p>
           </div>
         )}
 
         {/* Method and sources */}
         <div className="mt-10 flex gap-2 text-xs text-gray-500 border-t border-gray-200 pt-4">
           <Info className="h-4 w-4 shrink-0 mt-0.5" />
-          <p>
-            Automatically extracted, not yet reviewed. Pairs are taken from neighbouring words in each āyah using the
-            word-by-word grammatical tags of the{' '}
-            <a href="https://corpus.quran.com" target="_blank" rel="noopener noreferrer" className="text-wine-600 hover:underline">
-              Qur'anic Arabic Corpus
-            </a>{' '}
-            (morphology v0.4). Only pairs that occur at least {index.meta.minFreq} times are listed, ranked by logDice.
-            Some pairs will be wrong — read each one in its āyah.
-          </p>
+          {layer === 'quran' ? (
+            <p>
+              Automatically extracted, not yet reviewed. Pairs are taken from neighbouring words in each āyah using the
+              word-by-word grammatical tags of the{' '}
+              <a href="https://corpus.quran.com" target="_blank" rel="noopener noreferrer" className="text-wine-600 hover:underline">
+                Qur'anic Arabic Corpus
+              </a>{' '}
+              (morphology v0.4). Only pairs that occur at least {index?.meta.minFreq ?? 2} times are listed, ranked by logDice.
+              Some pairs will be wrong — read each one in its āyah.
+            </p>
+          ) : (
+            <p>
+              Automatically extracted, not yet reviewed. Sentences come from{' '}
+              <a href="https://ar.wikipedia.org" target="_blank" rel="noopener noreferrer" className="text-wine-600 hover:underline">
+                Arabic Wikipedia
+              </a>{' '}
+              (via the ArabicText-Large collection) and are used under{' '}
+              <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" className="text-wine-600 hover:underline">
+                CC BY-SA 4.0
+              </a>
+              ; each example links to its article. They were parsed automatically with the{' '}
+              <a href="https://stanfordnlp.github.io/stanza/" target="_blank" rel="noopener noreferrer" className="text-wine-600 hover:underline">
+                Stanza
+              </a>{' '}
+              Arabic parser. Only pairs that occur at least {index?.meta.minFreq ?? 5} times are listed, ranked by logDice.
+              Some pairs will be wrong — check each against its sentences.
+            </p>
+          )}
         </div>
       </div>
 
@@ -360,10 +431,25 @@ function Collocations() {
 }
 
 function prepText(prep) {
-  return PREFIX_PREPS.has(prep) ? `${prep}ـ` : prep;
+  return PREFIX_PREPS.has(prep) ? `${prep}\u0640` : prep;
 }
 
-function CollocationRow({ group, item, head, col, expanded, onToggle, onOpenLemma, onRead }) {
+function ExampleText({ ex, className }) {
+  return (
+    <span className={className} dir="rtl" lang="ar">
+      {ex.pre ? '… ' : ''}
+      {ex.t.split(' ').map((w, k) => (
+        <span key={k}>
+          {k > 0 && ' '}
+          {ex.h.includes(k) ? <span className="text-wine-700 bg-wine-50 rounded px-0.5">{w}</span> : w}
+        </span>
+      ))}
+      {ex.post ? ' …' : ''}
+    </span>
+  );
+}
+
+function CollocationRow({ layer, group, item, head, col, expanded, onToggle, onOpenLemma, onRead }) {
   const colText = col ? col[0] : null;
   const canOpen = col && col[4];
   // Build the pair in reading order (RTL): e.g. آمَنَ بـ اللَّه, عَذاب أَلِيم, أَقامَ صَلاة.
@@ -374,11 +460,9 @@ function CollocationRow({ group, item, head, col, expanded, onToggle, onOpenLemm
     <span className="text-gray-400 text-sm font-sans" dir="ltr">(pronoun)</span>
   );
   const prepEl = item.prep ? <span className="text-wine-700">{prepText(item.prep)}</span> : null;
-  let parts;
-  if (group.key === 'v_prep') parts = [headEl, prepEl, colEl];
-  else if (group.key === 'v_prep_of') parts = [colEl, prepEl, headEl];
-  else if (group.joiner) parts = group.order === 'hc' ? [headEl, <span key="j" className="text-gray-400">{group.joiner}</span>, colEl] : [colEl, <span key="j" className="text-gray-400">{group.joiner}</span>, headEl];
-  else parts = group.order === 'hc' ? [headEl, colEl] : [colEl, headEl];
+  const joinEl = group.joiner ? <span className="text-gray-400">{group.joiner}</span> : null;
+  const mid = prepEl || joinEl;
+  const parts = group.order === 'hc' ? [headEl, mid, colEl] : [colEl, mid, headEl];
 
   return (
     <div>
@@ -393,38 +477,46 @@ function CollocationRow({ group, item, head, col, expanded, onToggle, onOpenLemm
           {item.freq}×
         </span>
         <span className="font-arabic text-lg sm:text-xl flex flex-wrap gap-x-2" dir="rtl" lang="ar">
-          {parts.map((p, k) => <span key={k}>{p}</span>)}
+          {parts.filter(Boolean).map((p, k) => <span key={k}>{p}</span>)}
         </span>
       </button>
       {expanded && (
         <div className="border-t border-gray-100 bg-gray-50 p-3 space-y-2">
-          {item.ex.map((ex) => (
-            <button
-              type="button"
-              key={`${ex.s}:${ex.a}`}
-              onClick={() => onRead(ex)}
-              className="group block w-full text-left bg-white border border-gray-200 rounded-lg p-3 hover:border-wine-300 focus-visible:ring-2 focus-visible:ring-wine-600/40 outline-none transition"
-            >
-              <span className="flex items-center justify-between mb-1">
-                <span className="text-[11px] sm:text-xs text-gray-400 font-medium">
-                  {SURAH_NAMES[ex.s] || `Surah ${ex.s}`} ({ex.s}:{ex.a})
-                </span>
-                <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-medium text-wine-700 opacity-70 group-hover:opacity-100">
-                  <BookOpen className="h-3.5 w-3.5" /> Read āyah
-                </span>
-              </span>
-              <span className="block font-quran text-xl sm:text-2xl leading-[2.1] text-gray-800" dir="rtl" lang="ar">
-                {ex.pre ? '… ' : ''}
-                {ex.t.split(' ').map((w, k) => (
-                  <span key={k}>
-                    {k > 0 && ' '}
-                    {ex.h.includes(k) ? <span className="text-wine-700 bg-wine-50 rounded px-0.5">{w}</span> : w}
+          {layer === 'quran'
+            ? item.ex.map((ex) => (
+              <button
+                type="button"
+                key={`${ex.s}:${ex.a}`}
+                onClick={() => onRead(ex)}
+                className="group block w-full text-left bg-white border border-gray-200 rounded-lg p-3 hover:border-wine-300 focus-visible:ring-2 focus-visible:ring-wine-600/40 outline-none transition"
+              >
+                <span className="flex items-center justify-between mb-1">
+                  <span className="text-[11px] sm:text-xs text-gray-400 font-medium">
+                    {SURAH_NAMES[ex.s] || `Surah ${ex.s}`} ({ex.s}:{ex.a})
                   </span>
-                ))}
-                {ex.post ? ' …' : ''}
-              </span>
-            </button>
-          ))}
+                  <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs font-medium text-wine-700 opacity-70 group-hover:opacity-100">
+                    <BookOpen className="h-3.5 w-3.5" /> Read āyah
+                  </span>
+                </span>
+                <ExampleText ex={ex} className="block font-quran text-xl sm:text-2xl leading-[2.1] text-gray-800" />
+              </button>
+            ))
+            : item.ex.map((ex, k) => (
+              <div key={k} className="bg-white border border-gray-200 rounded-lg p-3">
+                <ExampleText ex={ex} className="block font-arabic text-lg sm:text-xl leading-[2] text-gray-800" />
+                {ex.w && (
+                  <a
+                    href={wikiUrl(ex.w)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 inline-flex items-center gap-1 text-[11px] sm:text-xs text-gray-400 hover:text-wine-700"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    Wikipedia: <bdi dir="rtl" lang="ar" className="font-arabic">{ex.w}</bdi>
+                  </a>
+                )}
+              </div>
+            ))}
           {canOpen && (
             <button type="button" onClick={onOpenLemma} className="text-sm text-wine-600 hover:text-wine-700 font-medium">
               Collocations of <bdi dir="rtl" lang="ar" className="font-arabic">{colText}</bdi> →

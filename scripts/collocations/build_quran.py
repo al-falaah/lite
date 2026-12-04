@@ -34,6 +34,8 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from common import register_layer
+
 HERE = Path(__file__).resolve().parent
 INPUT = HERE.parent / 'data' / 'quran-morphology.txt'
 OUT_DIR = HERE.parent.parent / 'public' / 'content' / 'collocations' / 'quran'
@@ -45,7 +47,7 @@ CONTEXT = 3           # words of context either side of the pair
 BUCKETS = 64
 
 # --- Normalisation (same rules as buildRootIndex.js / RootExplorer.jsx) -----
-DIACRITICS_RE = re.compile('[ً-ٰٟۖ-ۭـ]')
+DIACRITICS_RE = re.compile('[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]')
 
 
 def normalise(s):
@@ -57,8 +59,8 @@ def normalise(s):
 
 def plain_variant(s):
     """Uthmani spellings -> the spelling a user types (صلوٰة -> صلاة, كتٰب -> كتاب, ءامن -> آمن)."""
-    s = s.replace('ىٰ', 'ى').replace('وٰ', 'ا').replace('ٰ', 'ا')
-    return re.sub('ء([ً-ْ]*)ا', 'آ', s)
+    s = s.replace('ىٰ', 'ى').replace('وٰ', 'ا').replace('\u0670', 'ا')
+    return re.sub('ء([\u064B-\u0652]*)ا', 'آ', s)
 
 
 def search_forms(s):
@@ -348,6 +350,7 @@ def main():
         'roots': roots,
     }
     index_bytes = dump(OUT_DIR / 'index.json', index)
+    register_layer(OUT_DIR.parent, 'quran')
 
     print(f'{len(lemmas_out)} lemmas, {len(entries)} with collocations, {kept} pairs (freq >= {MIN_FREQ})')
     print('pairs by pattern:', dict(sorted(by_pattern.items())))
