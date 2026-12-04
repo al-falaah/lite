@@ -1,9 +1,9 @@
 import { Helmet } from 'react-helmet-async';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Navigate, Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { BookOpen, LogOut, Users, UserX, Calendar, X, Mail, Send, Settings, Mic, Home } from 'lucide-react';
-import { supabase, teachers, teacherAssignments, students, classSchedules } from '../services/supabase';
+import { supabase, teachers, teacherAssignments } from '../services/supabase';
 import { usePullToRefresh, PullIndicator } from '../hooks/usePullToRefresh.jsx';
 import TeacherClassGuidelines from '../components/admin/TeacherClassGuidelines';
 import TeacherLessons from '../components/teacher/TeacherLessons';
@@ -33,7 +33,7 @@ export default function TeacherPortal() {
   const navigate = useNavigate();
   const [teacher, setTeacher] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [loadingProgress, setLoadingProgress] = useState(0);
+  const [, setLoadingProgress] = useState(0);
 
   // Data
   const [assignedStudents, setAssignedStudents] = useState([]);
@@ -57,7 +57,6 @@ export default function TeacherPortal() {
   const [pendingRecitations, setPendingRecitations] = useState({});
 
   // Scoped action loading states (to avoid hijacking the global page spinner)
-  const [saving, setSaving] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
   const [updatingProfile, setUpdatingProfile] = useState(false);
 
@@ -316,29 +315,6 @@ export default function TeacherPortal() {
       month: 'short',
       day: 'numeric'
     });
-  };
-
-  const getDayName = (dayNumber) => {
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    return days[dayNumber] || 'N/A';
-  };
-
-  const formatTime = (timeString) => {
-    if (!timeString) return 'N/A';
-    return new Date(`1970-01-01T${timeString}`).toLocaleTimeString('en-NZ', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true
-    });
-  };
-
-  const formatMeetingLink = (link) => {
-    if (!link) return null;
-    // Add https:// if the link doesn't already have a protocol
-    if (!link.startsWith('http://') && !link.startsWith('https://')) {
-      return `https://${link}`;
-    }
-    return link;
   };
 
   const handleOpenEmailModal = (student, program) => {

@@ -1,11 +1,12 @@
- import js from '@eslint/js'
+import js from '@eslint/js'
 import globals from 'globals'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // supabase/functions is Deno TypeScript, linted by the Supabase CLI, not here.
+  globalIgnores(['dist', 'dev-dist', 'supabase/functions', 'scripts/collocations/.venv']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -23,7 +24,15 @@ export default defineConfig([
       },
     },
     rules: {
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // Capitalised names are components used only as JSX (<Icon />), which this rule cannot see.
+      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^[A-Z_]' }],
+    },
+  },
+  // Code that runs in Node: one-off scripts, the Vercel function, build config.
+  {
+    files: ['scripts/**/*.js', 'api/**/*.js', '*.js'],
+    languageOptions: {
+      globals: globals.node,
     },
   },
 ])

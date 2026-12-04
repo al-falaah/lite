@@ -2,7 +2,7 @@ import { Helmet } from 'react-helmet-async';
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { UserCheck, Plus, Edit2, Trash2, Mail, Phone, Globe, UserCircle, X } from 'lucide-react';
-import { supabase, teachers, supabaseUrl, supabaseAnonKey } from '../services/supabase';
+import { teachers, supabaseUrl, supabaseAnonKey } from '../services/supabase';
 
 export default function AdminTeachersList() {
   const [teachersList, setTeachersList] = useState([]);
@@ -116,7 +116,7 @@ export default function AdminTeachersList() {
       }
 
       // Create teacher record with auth_user_id
-      const { data, error } = await teachers.create({
+      const { error } = await teachers.create({
         ...formData,
         staff_id: staffId,
         auth_user_id: authResult.auth_user_id,
@@ -194,7 +194,7 @@ export default function AdminTeachersList() {
 
     setLoading(true);
 
-    const { data, error } = await teachers.update(selectedTeacher.id, {
+    const { error } = await teachers.update(selectedTeacher.id, {
       full_name: formData.full_name,
       email: formData.email,
       phone: formData.phone,

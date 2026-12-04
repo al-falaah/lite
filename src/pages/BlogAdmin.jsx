@@ -27,7 +27,6 @@ const BlogAdmin = () => {
   const { user, profile, loading: authLoading, signIn, signOut } = useAuth();
 
   // Determine back link based on user role
-  const backLink = profile?.role === 'director' ? '/director' : '/academic-dean';
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingProgress, setLoadingProgress] = useState(0);
@@ -677,7 +676,7 @@ const BlogAdmin = () => {
                 await signIn(email, password);
                 toast.success('Signed in successfully');
                 // Don't set loggingIn to false here - let the component re-render with user
-              } catch (error) {
+              } catch {
                 toast.error('Invalid credentials');
                 setLoggingIn(false);
               }

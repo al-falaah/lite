@@ -12,6 +12,11 @@ import Stripe from 'stripe';
 import { adminClient } from './_lib/supabase.js';
 
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY;
+if (!STRIPE_SECRET_KEY) {
+  console.error('Set STRIPE_SECRET_KEY.');
+  process.exit(1);
+}
+const stripe = new Stripe(STRIPE_SECRET_KEY);
 const supabase = adminClient();
 
 async function run() {

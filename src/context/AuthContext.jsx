@@ -1,9 +1,10 @@
 // src/context/AuthContext.jsx
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { supabase, auth, profiles } from '../services/supabase';
+import { supabase, auth } from '../services/supabase';
 
 const AuthContext = createContext({});
 
+// eslint-disable-next-line react-refresh/only-export-components -- the hook lives beside its provider
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {
@@ -111,7 +112,7 @@ export const AuthProvider = ({ children }) => {
       // On timeout, sign out locally to clear the stale session that's blocking requests
       if (error.message?.includes('timeout')) {
         console.log('[checkUser] Timeout — clearing stale session');
-        try { await supabase.auth.signOut({ scope: 'local' }); } catch (_) {}
+        try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* already signed out locally */ }
       }
       setUser(null);
       setProfile(null);

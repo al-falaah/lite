@@ -517,7 +517,7 @@ const AdminStudentsList = () => {
 
     try {
       // Check if there's already an assignment for this student-program combo
-      const { data: existing, error: checkError } = await supabase
+      const { data: existing } = await supabase // .single() errors when no row exists; that case is fine
         .from('teacher_student_assignments')
         .select('id, teacher_id, status')
         .eq('student_id', selectedStudent.id)

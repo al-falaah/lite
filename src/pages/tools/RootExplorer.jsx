@@ -376,7 +376,7 @@ function RootExplorer() {
                 Qur'anic Occurrences
               </h3>
               <div className="space-y-2">
-                {visibleAyahs.map((ayah, i) => (
+                {visibleAyahs.map((ayah) => (
                   <button
                     type="button"
                     key={`${ayah.s}:${ayah.a}`}

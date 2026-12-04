@@ -39,7 +39,7 @@ const generateSlug = (text) => {
 
 const ResearchAdmin = () => {
   const navigate = useNavigate();
-  const { profile, signOut } = useAuth();
+  const { signOut } = useAuth();
   const [loading, setLoading] = useState(true);
   const [loadingProgress, setLoadingProgress] = useState(0);
   const [courses, setCourses] = useState([]);

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 
 const THRESHOLD = 80;
 
+// eslint-disable-next-line react-refresh/only-export-components -- hook and its indicator ship together
 export function usePullToRefresh(onRefresh = () => window.location.reload()) {
   const [pullDistance, setPullDistance] = useState(0);
   const startY = useRef(0);

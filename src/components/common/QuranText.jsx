@@ -10,7 +10,8 @@ const ARABIC_RUN = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-
 // open/stacked tanwīn (U+0656/0657/065E), or the small high/low Qur'anic
 // signs incl. the ʿUthmānī sukūn (U+06D6–06ED). Plain MSA vowelling alone
 // (fatḥa, ḍamma, kasra, sukūn, shadda, tanwīn) is NOT enough.
-const QURANIC = /[\uFD3E\uFD3F\u0671\u0670\u0656\u0657\u065E\u06D6-\u06ED]/;
+// (Combining marks sit outside any character class: same matches, and no "combined character" ambiguity.)
+const QURANIC = /[\uFD3E\uFD3F\u0671]|\u0656|\u0657|\u065E|\u0670|[\u06D6-\u06ED]/;
 // Bidi isolate controls some stored text already carries (RLI…PDI); <bdi>
 // replaces them, so they are dropped to avoid double isolation.
 const BIDI_CTRL = /[\u2066-\u2069]/g;

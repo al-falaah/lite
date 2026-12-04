@@ -5,7 +5,7 @@ import { PROGRAMS } from '../../config/programs';
 
 export default function TestResultsDashboard() {
   const [results, setResults] = useState([]);
-  const [attempts, setAttempts] = useState([]);
+  
   const [loading, setLoading] = useState(true);
   const [filterProgram, setFilterProgram] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');

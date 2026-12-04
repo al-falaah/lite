@@ -46,7 +46,7 @@ import {
 
 const DirectorDashboard = () => {
   const navigate = useNavigate();
-  const { profile, signOut } = useAuth();
+  const { signOut } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
   const [showInviteForm, setShowInviteForm] = useState(false);
   const [inviteForm, setInviteForm] = useState({ full_name: '', email: '', role: 'registrar' });
@@ -142,7 +142,7 @@ const DirectorDashboard = () => {
         pendingApplicationsRes,
 
         // For teachers with students, we need actual data
-        teachersData,
+        , // teachersData (not used)
         applicationsData,
         trackData,
         referralData,

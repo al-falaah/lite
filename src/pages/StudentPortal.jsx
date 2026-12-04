@@ -37,8 +37,7 @@ import {
 import {
   PROGRAMS,
   PROGRAM_IDS,
-  getProgramName as getConfigProgramName,
-  getProgramDuration as getConfigProgramDuration
+  getProgramName as getConfigProgramName
 } from '../config/programs';
 
 // Get milestones from centralized config
@@ -432,19 +431,6 @@ const StudentPortal = () => {
     return availablePrograms.every(program => enrolledPrograms.includes(program));
   };
 
-  const formatScheduleTime = (time) => {
-    return new Date(`2000-01-01T${time}`).toLocaleTimeString('en-US', {
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true
-    });
-  };
-
-  const getDayName = (dayNum) => {
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    return days[dayNum] || `Day ${dayNum}`;
-  };
-
 
   const handleOpenSettings = () => {
     setSettingsFormData({
@@ -511,17 +497,6 @@ const StudentPortal = () => {
     }
   };
 
-  const handleOpenEmailModal = (teacher, program) => {
-    setEmailRecipient({
-      name: teacher.full_name,
-      email: teacher.email,
-      staffId: teacher.staff_id,
-      program: program
-    });
-    setEmailMessage('');
-    setShowEmailModal(true);
-  };
-
   const handleSendEmail = async () => {
     if (!emailMessage.trim()) {
       toast.error('Please enter a message');
@@ -572,7 +547,6 @@ const StudentPortal = () => {
 
   // Use centralized config functions
   const getProgramName = (program) => getConfigProgramName(program);
-  const getProgramDuration = (program) => getConfigProgramDuration(program);
 
   // Compute active week for a given enrollment (reused across tabs)
   const getActiveWeekForEnrollment = (enrollment) => {
@@ -605,23 +579,6 @@ const StudentPortal = () => {
     }
 
     return { year: totalYears, week: weeksPerYear, weeksPerYear, totalWeeks, totalYears, programSchedules };
-  };
-
-  const getStatusBadge = (status) => {
-    // Status-in-Text Rule (the Lightboard world): status is a marker dot + a
-    // mono specimen label, never a filled pill. Green = active/live, faint = past.
-    const badges = {
-      active: { dot: 'bg-[var(--mq-accent)]', text: 'text-[var(--mq-accent)]', label: 'Active' },
-      completed: { dot: 'bg-[var(--mq-ink-faint)]', text: 'text-[var(--mq-ink-faint)]', label: 'Completed' },
-      withdrawn: { dot: 'bg-[var(--mq-ink-faint)]', text: 'text-[var(--mq-ink-faint)]', label: 'Withdrawn' },
-    };
-    const badge = badges[status] || badges.active;
-    return (
-      <span className={`inline-flex items-center gap-1.5 font-['JetBrains_Mono',monospace] text-[10px] sm:text-[11px] uppercase tracking-[0.14em] ${badge.text}`}>
-        <span className={`h-1.5 w-1.5 rounded-full ${badge.dot}`} aria-hidden="true" />
-        {badge.label}
-      </span>
-    );
   };
 
   // Redirect to login if not authenticated

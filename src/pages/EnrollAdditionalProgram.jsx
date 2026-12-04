@@ -140,18 +140,7 @@ const EnrollAdditionalProgram = () => {
     setProcessingPayment(true);
 
     try {
-      const program = PROGRAMS[selectedProgram];
-      let amount;
-
-      if (program?.pricing.type === 'one-time') {
-        amount = program.pricing.oneTimeCents;
-      } else if (paymentType === 'monthly') {
-        amount = program.pricing.monthlyCents;
-      } else {
-        amount = program.pricing.annualCents;
-      }
-
-      // Create Stripe checkout session
+      // Create Stripe checkout session (the edge function prices the program server-side)
       const response = await fetch(
         `${supabaseUrl}/functions/v1/create-stripe-checkout`,
         {
