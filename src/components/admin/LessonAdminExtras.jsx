@@ -255,7 +255,7 @@ export function ChapterPdfUploader({ chapter, onChange }) {
         Export your PowerPoint as PDF first (File → Export → Create PDF). Every page is stamped
         “© The FastTrack Madrasah. All rights reserved.” on upload; each student’s copy also carries
         their name and email. Students view the slides in the lesson and can download only this PDF.
-        Uploads are saved immediately.
+        PDF uploads are saved immediately; the other fields (video link, text) still need Save.
       </p>
     </div>
   );

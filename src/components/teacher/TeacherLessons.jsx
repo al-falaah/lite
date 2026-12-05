@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { supabase } from '../../services/supabase';
 import { PROGRAMS } from '../../config/programs';
 import StudentLessons from '../student/StudentLessons';
+import ErrorBoundary from '../common/ErrorBoundary';
 import {
   CARD, CARD_OVERFLOW, HEADING_LG, HEADING_SM, LABEL_TINY,
   CHIP, CHIP_SELECTED, BTN_GHOST,
@@ -189,12 +190,15 @@ export default function TeacherLessons({ programs = [], students = [] }) {
   // ── Preview: hand the chapter to the real student reader ────────
   if (preview) {
     return (
-      <StudentLessons
-        forceTheme="light"
-        previewProgram={preview.program}
-        previewChapterId={preview.chapterId}
-        onPreviewClose={() => setPreview(null)}
-      />
+      <ErrorBoundary onReset={() => setPreview(null)} resetLabel="Back to lessons">
+        <StudentLessons
+          forceTheme="light"
+          previewProgram={preview.program}
+          previewChapterId={preview.chapterId}
+          previewCourseIds={preview.courseIds}
+          onPreviewClose={() => setPreview(null)}
+        />
+      </ErrorBoundary>
     );
   }
 
@@ -247,7 +251,12 @@ export default function TeacherLessons({ programs = [], students = [] }) {
         <div className="flex items-center gap-1 shrink-0">
           <button
             className={BTN_GHOST}
-            onClick={() => setPreview({ program, chapterId: ch.id })}
+            onClick={() => setPreview({
+              program,
+              chapterId: ch.id,
+              // Viewing a plan or a student: the reader shows only that plan's courses.
+              courseIds: filtering && viewPlan ? [...viewPlan.courseIds] : null,
+            })}
           >
             <Eye className="h-3.5 w-3.5 mr-1" /> Lesson
           </button>

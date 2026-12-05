@@ -13,7 +13,8 @@
 // (Vimeo, Cloudflare Stream, or a self-hosted MP4).
 export const getYouTubeEmbedUrl = (url) => {
   if (!url) return null;
-  const match = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube-nocookie\.com\/embed\/)([\w-]+)/);
+  // watch?v= (v anywhere in the query), youtu.be/, embed/, shorts/, live/
+  const match = String(url).match(/(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/|youtube-nocookie\.com\/embed\/)([\w-]{6,})/);
   if (!match) return null;
   const params = new URLSearchParams({
     rel: '0',

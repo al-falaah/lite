@@ -14,6 +14,7 @@ import Button from '../components/common/Button';
 import Card from '../components/common/Card';
 import { EmptyState, Spinner } from '../components/common/DataStates';
 import StudentClassEtiquette from '../components/student/StudentClassEtiquette';
+import ErrorBoundary from '../components/common/ErrorBoundary';
 import StudentLessons from '../components/student/StudentLessons';
 import StudentQuizLeaderboards from '../components/student/StudentQuizLeaderboards';
 import TestProgressCard from '../components/student/TestProgressCard';
@@ -1238,6 +1239,7 @@ const StudentPortal = () => {
             </div>
 
             {lessonsSubTab === 'lessons' && (
+              <ErrorBoundary resetLabel="Try again">
               <StudentLessons
                 enrollments={enrollments}
                 autoResume
@@ -1253,6 +1255,7 @@ const StudentPortal = () => {
                   })
                 )}
               />
+              </ErrorBoundary>
             )}
 
             {lessonsSubTab === 'reading' && (
