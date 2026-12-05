@@ -729,7 +729,15 @@ export default function StudentLessons({
               className="h-5 w-5 flex-shrink-0"
             />
             <button
-              onClick={() => { setSelectedChapter(null); setSelectedCourse(null); onPreviewClose?.(); }}
+              onClick={() => {
+                setSelectedChapter(null);
+                setSelectedCourse(null);
+                onPreviewClose?.();
+                // The bar is sticky, so this is often clicked far down a long
+                // lesson; without this the short list renders above the view
+                // and the page looks blank.
+                window.scrollTo(0, 0);
+              }}
               className={`inline-flex items-center gap-1.5 text-sm font-medium px-2.5 py-1.5 rounded-md ${t.muted} ${t.hover} transition-colors`}
             >
               <ChevronLeft className="h-4 w-4" />
