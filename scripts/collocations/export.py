@@ -25,9 +25,9 @@ from common import register_layer
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / 'data' / 'collocations' / 'msa'
 OUT = HERE.parent.parent / 'public' / 'content' / 'collocations' / 'msa'
-BUCKETS = 64
+BUCKETS = 512
 MAX_PER_PATTERN = 40
-MAX_EXAMPLES = 3
+MAX_EXAMPLES = 1
 MIN_FORM_COUNT = 3   # surface forms seen fewer times are not indexed for search
 
 

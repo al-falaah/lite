@@ -485,7 +485,10 @@ function PatternBlock({ layer, group, head, lemmaById, openIdx, onToggle, onOpen
   const [all, setAll] = useState(false);
   const items = group.items;
   const shown = all ? items : items.slice(0, SHOWN);
-  const exFont = layer === 'quran' ? 'font-quran' : 'font-arabic';
+  // Examples are set apart from the bold Naskh collocates: Mushaf script for
+  // āyāt, a smaller sans for modern sentences.
+  const exFont = layer === 'quran' ? 'font-quran' : 'font-arabic-sans';
+  const inlineEx = layer === 'quran' ? 'text-gray-500' : 'text-[0.82em] text-gray-500';
   const opened = openIdx !== null ? items[openIdx] : null;
   const openedCol = opened && opened.c !== null ? lemmaById(opened.c) : null;
 
@@ -518,7 +521,7 @@ function PatternBlock({ layer, group, head, lemmaById, openIdx, onToggle, onOpen
             {i < INLINE_EXAMPLES && item.ex[0] && (
               <>
                 {' '}
-                <ExampleText ex={item.ex[0]} muted className={`${exFont} text-gray-500`} />{' '}
+                <ExampleText ex={item.ex[0]} muted className={`${exFont} ${inlineEx}`} />{' '}
                 <ExampleRef layer={layer} ex={item.ex[0]} onRead={onRead} />
               </>
             )}
@@ -542,7 +545,7 @@ function PatternBlock({ layer, group, head, lemmaById, openIdx, onToggle, onOpen
           </div>
           {opened.ex.map((ex, k) => (
             <div key={k} className="bg-white border border-gray-200 rounded-lg p-3">
-              <ExampleText ex={ex} className={`block ${exFont} ${layer === 'quran' ? 'text-xl sm:text-2xl leading-[2.1]' : 'text-lg sm:text-xl leading-[2]'} text-gray-800`} />
+              <ExampleText ex={ex} className={`block ${exFont} ${layer === 'quran' ? 'text-xl sm:text-2xl leading-[2.1]' : 'text-base sm:text-lg leading-[2]'} text-gray-800`} />
               {layer === 'quran' ? (
                 <button
                   type="button"
