@@ -90,6 +90,7 @@ export default function StudentLessons({
   previewProgram,           // teacher preview: force the program to load (skip enrollment derive)
   previewChapterId,         // teacher preview: open straight into the reader for this chapter
   onPreviewClose,           // () => void — reader "All lessons" returns to the teacher list
+  previewCourseIds,         // teacher preview "view as" a lesson plan: only these course ids
 }) {
   // Accept a single preview program (teacher preview), a direct programs array
   // (teacher use), or derive from enrollments (student use).
@@ -152,7 +153,7 @@ export default function StudentLessons({
       setLoading(true);
       setFetchError(false);
       const fetchedChapterIds = new Set(); // filled below; used to preserve a valid open chapter
-      const { data: coursesData, error: coursesError } = await supabase
+      const { data: coursesRaw, error: coursesError } = await supabase
         .from('lesson_courses')
         .select('*')
         .eq('program_id', selectedProgram)
@@ -163,6 +164,10 @@ export default function StudentLessons({
         setLoading(false);
         return;
       }
+      // Teachers can read every course; a plan preview narrows to the plan's
+      // courses so the reader matches what the student sees.
+      const planIds = previewCourseIds ? new Set(previewCourseIds) : null;
+      const coursesData = planIds ? (coursesRaw || []).filter(c => planIds.has(c.id)) : coursesRaw;
       setCourses(coursesData || []);
 
       if (coursesData?.length) {
@@ -244,6 +249,8 @@ export default function StudentLessons({
       setLoading(false);
     };
     fetchAll();
+    // previewCourseIds is fixed for the life of a preview
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedProgram, reloadKey]);
 
   // Auto-expand the milestone the student is currently in (falls back to the
@@ -932,11 +939,13 @@ export default function StudentLessons({
 
             {/* Lesson PDFs (slides/notes) — viewed in place, downloaded only as the stamped PDF */}
             {selectedChapter.attachments?.length > 0 && (
-              <div className="px-4 sm:px-8 pt-4 max-w-[72ch] mx-auto w-full">
+              <div className="px-3 sm:px-8 pt-4 w-full">
                 <LessonPdfs
                   key={selectedChapter.id}
                   attachments={selectedChapter.attachments}
-                  openFirst={!selectedChapter.content?.replace(/<[^>]*>/g, '').trim()}
+                  // Open the slides straight away only when they are the lesson;
+                  // with a video they wait under it as a card.
+                  openFirst={!videoUrl && !selectedChapter.content?.replace(/<[^>]*>/g, '').trim()}
                 />
               </div>
             )}

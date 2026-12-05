@@ -12,6 +12,7 @@ import TestSettingsPanel from '../components/admin/TestSettingsPanel';
 import TestQuestionManager from '../components/admin/TestQuestionManager';
 import TestResultsDashboard from '../components/admin/TestResultsDashboard';
 import { LessonPlansPanel, ChapterPdfUploader } from '../components/admin/LessonAdminExtras';
+import { getYouTubeEmbedUrl } from '../utils/youtube';
 
 // Helper function to generate URL-friendly slugs (supports Arabic via transliteration)
 const AR_TRANSLIT = {
@@ -315,6 +316,26 @@ const ResearchAdmin = () => {
       toast.error('Failed to create chapter');
     }
   };
+
+  // Unsaved edits in the chapter editor (PDF uploads save themselves; the
+  // other fields, e.g. the video link, only save with the Save button).
+  const chapterIsDirty = () => {
+    if (!editingChapter) return false;
+    const o = chapters.find(c => c.id === editingChapter.id);
+    if (!o) return false;
+    return ['title', 'content', 'video_url', 'week_number', 'is_published', 'content_type']
+      .some(k => String(o[k] ?? '') !== String(editingChapter[k] ?? ''));
+  };
+  const closeChapterEditor = () => {
+    if (chapterIsDirty() && !confirm('You have unsaved changes (for example the video link). Discard them?')) return;
+    setEditingChapter(null);
+  };
+  useEffect(() => {
+    if (!editingChapter) return undefined;
+    const warn = (e) => { if (chapterIsDirty()) { e.preventDefault(); e.returnValue = ''; } };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  });
 
   const handleSaveChapter = async () => {
     if (!editingChapter) return;
@@ -900,7 +921,7 @@ const ResearchAdmin = () => {
                             Save
                           </button>
                           <button
-                            onClick={() => setEditingChapter(null)}
+                            onClick={closeChapterEditor}
                             className="inline-flex items-center gap-2 px-5 py-2.5 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 font-semibold transition-all"
                           >
                             <X className="h-4 w-4" />
@@ -928,7 +949,11 @@ const ResearchAdmin = () => {
                           className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-shadow text-sm"
                           placeholder="https://www.youtube.com/watch?v=..."
                         />
-                        <p className="text-xs text-gray-400 mt-1">Short summary video shown to students before the lesson text</p>
+                        {editingChapter.video_url && !getYouTubeEmbedUrl(editingChapter.video_url) ? (
+                          <p className="text-xs text-red-600 mt-1">This is not a YouTube link students can play. Use the link from YouTube&apos;s Share button.</p>
+                        ) : (
+                          <p className="text-xs text-gray-400 mt-1">Shown to students above the slides and the lesson text. Click Save to keep it.</p>
+                        )}
                       </div>
 
                       <div>
