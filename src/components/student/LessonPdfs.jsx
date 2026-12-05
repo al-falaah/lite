@@ -129,12 +129,14 @@ function PdfViewer({ file, onCollapse }) {
   // Load and stamp the PDF, then read every page's size (cheap, no drawing).
   useEffect(() => {
     let cancelled = false;
-    let loaded = null;
+    let task = null; // pdf.js loading task; in pdf.js 6 it (not the document) has destroy()
     (async () => {
       try {
         const bytes = await loadStamped(file.path);
         const lib = await pdfjs();
-        loaded = await lib.getDocument({ data: bytes.slice() }).promise;
+        if (cancelled) return;
+        task = lib.getDocument({ data: bytes.slice() });
+        const loaded = await task.promise;
         const s = [];
         for (let i = 1; i <= loaded.numPages; i++) {
           const v = (await loaded.getPage(i)).getViewport({ scale: 1 });
@@ -151,7 +153,8 @@ function PdfViewer({ file, onCollapse }) {
     })();
     return () => {
       cancelled = true;
-      loaded?.destroy();
+      // Never let clean-up break leaving the lesson.
+      try { task?.destroy()?.catch?.(() => {}); } catch { /* ignore */ }
     };
   }, [file.path]);
 
