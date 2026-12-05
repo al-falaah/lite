@@ -30,11 +30,52 @@ MAX_PER_PATTERN = 40
 MAX_EXAMPLES = 1
 MIN_FORM_COUNT = 3   # surface forms seen fewer times are not indexed for search
 
+# Cleanup found by the spot-check (docs/COLLOCATIONS_SPOTCHECK_MSA.md):
+# filler verbs that pair with everything, lemmas the parser built with a
+# preposition or "wa" still glued on, and other broken lemmas.
+FILLER = {'كان|V', 'ليس|V'}
+JUNK_STEMS = {
+    # glued wa- / li- forms (the clean word exists separately)
+    'ولغه', 'وعاده', 'وقوه', 'وكليه', 'وخط', 'وسيده', 'وصيد', 'ووسط', 'وطب', 'وشاعر',
+    'وفاز', 'وليله', 'وكره', 'وليل', 'وابنه', 'وبث', 'وحل',
+    'لجهه', 'لجزء', 'لحل', 'لسنه', 'لشب', 'لطب', 'لسد', 'لرد', 'لكره', 'لشن', 'لمره', 'لذره',
+    # broken lemmas (e.g. فقا from وفقا, لد from ولد, غنين, مقلاد for مقاليد)
+    'فقا', 'طوله', 'لد', 'كمل', 'محركه', 'مبار', 'غنين', 'زمم', 'وشق', 'سماوه', 'اهام',
+    'اطر', 'داوون', 'مقلاد',
+}
+GLUED_OK = {'بذره', 'بذري', 'كاهل', 'كبد', 'باسط', 'بدين'}  # real words that start with b-/k-
+
+
+def is_junk(k, lemma_freq):
+    """A lemma the parser got wrong: on the junk list, or bi-/ka- glued to a far commoner word."""
+    stem = k.split('|')[0]
+    if stem in JUNK_STEMS:
+        return True
+    if stem[:1] in ('ب', 'ك') and len(stem) >= 3 and stem not in GLUED_OK:
+        rest = stem[1:]
+        if rest.startswith('ال') and len(rest) > 3:
+            rest = rest[2:]
+        return any(lemma_freq.get(f'{rest}|{p}', 0) >= 20 * lemma_freq[k] for p in ('N', 'V', 'A'))
+    return False
+
 
 def main():
     with open(DATA / 'pairs.pkl', 'rb') as fh:
         d = pickle.load(fh)
     lemma_freq, pairs = d['lemma_freq'], d['pairs']
+
+    def keep(pat, hk, ck):
+        if ck == hk or hk in FILLER or ck in FILLER:
+            return False
+        # قام is intransitive: its "objects" are the parser reading قام بـX with
+        # the bi- glued on (بضخ، برش، بدور); the real قام بـ pairs are under v_prep.
+        if pat == 'obj' and hk == 'قام|V':
+            return False
+        return not (is_junk(hk, lemma_freq) or (ck and is_junk(ck, lemma_freq)))
+
+    before = len(pairs)
+    pairs = {p: v for p, v in pairs.items() if keep(p[0], p[1], p[2])}
+    print(f'dropped {before - len(pairs):,} pairs (self, filler verb or broken lemma)')
 
     # lemmas that take part in at least one kept pair
     used = set()
