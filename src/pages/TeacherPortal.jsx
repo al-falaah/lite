@@ -682,6 +682,7 @@ export default function TeacherPortal() {
           <div className="mt-8">
             <TeacherLessons
               programs={[...new Set(assignedStudents.map(a => a.program).filter(Boolean))]}
+              students={assignedStudents}
             />
           </div>
         </div>

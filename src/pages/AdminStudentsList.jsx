@@ -58,6 +58,12 @@ const AdminStudentsList = () => {
   const [allTeachers, setAllTeachers] = useState([]);
   const [selectedTeacherId, setSelectedTeacherId] = useState('');
   const [assignedTeachers, setAssignedTeachers] = useState({});
+  const [lessonPlans, setLessonPlans] = useState([]); // lesson_plans, all programs
+
+  useEffect(() => {
+    supabase.from('lesson_plans').select('id, program, name, is_default').order('name')
+      .then(({ data }) => setLessonPlans(data || []));
+  }, []);
 
   useEffect(() => {
     loadStudents();
@@ -396,21 +402,21 @@ const AdminStudentsList = () => {
     }
   };
 
-  // Lesson approach override (enrollments.curriculum_track): null = decided by
-  // the program's cutoff date (program_curriculum_tracks), else 'legacy'/'current'.
-  const handleUpdateEnrollmentTrack = async (enrollmentId, track) => {
+  // Lesson plan for one enrollment (enrollments.lesson_plan_id): null = the
+  // program's default plan (or every course if the program has none).
+  const handleUpdateEnrollmentPlan = async (enrollmentId, planId) => {
     const { error } = await supabase
       .from('enrollments')
-      .update({ curriculum_track: track })
+      .update({ lesson_plan_id: planId })
       .eq('id', enrollmentId);
     if (error) {
-      console.error('Error updating lesson approach:', error);
-      toast.error('Failed to update lesson approach');
+      console.error('Error updating lesson plan:', error);
+      toast.error('Failed to update lesson plan');
       return;
     }
-    toast.success('Lesson approach updated');
-    setSelectedStudentEnrollments((list) => list.map((e) => (e.id === enrollmentId ? { ...e, curriculum_track: track } : e)));
-    setEnrollmentsData((list) => list.map((e) => (e.id === enrollmentId ? { ...e, curriculum_track: track } : e)));
+    toast.success('Lesson plan updated');
+    setSelectedStudentEnrollments((list) => list.map((e) => (e.id === enrollmentId ? { ...e, lesson_plan_id: planId } : e)));
+    setEnrollmentsData((list) => list.map((e) => (e.id === enrollmentId ? { ...e, lesson_plan_id: planId } : e)));
   };
 
   const handleUpdateEnrollmentStatus = async (enrollmentId, newStatus) => {
@@ -1328,22 +1334,29 @@ const AdminStudentsList = () => {
                           </div>
                         )}
 
-                        {/* Lesson approach (old / new) */}
-                        <div className="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-300">
-                          <label className="block text-xs font-semibold text-gray-700 mb-1.5" htmlFor={`track-${enrollment.id}`}>
-                            Lesson approach
-                          </label>
-                          <select
-                            id={`track-${enrollment.id}`}
-                            value={enrollment.curriculum_track || ''}
-                            onChange={(e) => handleUpdateEnrollmentTrack(enrollment.id, e.target.value || null)}
-                            className="w-full sm:w-auto px-3 py-1.5 border border-gray-300 rounded-lg text-xs"
-                          >
-                            <option value="">Automatic (by enrollment date and the program&apos;s cutoff)</option>
-                            <option value="legacy">Old approach</option>
-                            <option value="current">New approach</option>
-                          </select>
-                        </div>
+                        {/* Lesson plan: which of the program's courses this student sees */}
+                        {lessonPlans.some((p) => p.program === enrollment.program) && (() => {
+                          const plans = lessonPlans.filter((p) => p.program === enrollment.program);
+                          const def = plans.find((p) => p.is_default);
+                          return (
+                            <div className="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-300">
+                              <label className="block text-xs font-semibold text-gray-700 mb-1.5" htmlFor={`plan-${enrollment.id}`}>
+                                Lesson plan
+                              </label>
+                              <select
+                                id={`plan-${enrollment.id}`}
+                                value={enrollment.lesson_plan_id || ''}
+                                onChange={(e) => handleUpdateEnrollmentPlan(enrollment.id, e.target.value || null)}
+                                className="w-full sm:w-auto px-3 py-1.5 border border-gray-300 rounded-lg text-xs"
+                              >
+                                <option value="">{def ? `Program default (${def.name})` : 'Program default (all courses)'}</option>
+                                {plans.map((p) => (
+                                  <option key={p.id} value={p.id}>{p.name}</option>
+                                ))}
+                              </select>
+                            </div>
+                          );
+                        })()}
 
                         {/* Update Enrollment Status */}
                         <div className="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-gray-300">

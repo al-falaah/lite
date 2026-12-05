@@ -1,95 +1,154 @@
-import { useEffect, useState } from 'react';
-import { FileText, Upload, Trash2, Loader2, GitBranch } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { FileText, Upload, Trash2, Loader2, Layers, Star, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../services/supabase';
 import { stampCopyright, pdfFileName } from '../../utils/pdfStamp';
-import { TRACK_LABELS } from '../../config/tracks';
 
 
-// "Who sees this lesson" — lesson_chapters.track (null = everyone).
-export function TrackSelect({ value, onChange }) {
-  return (
-    <div>
-      <label className="block text-sm font-semibold text-gray-900 mb-2">Shown to</label>
-      <select
-        value={value || ''}
-        onChange={(e) => onChange(e.target.value || null)}
-        className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent text-sm"
-      >
-        <option value="">All students</option>
-        <option value="legacy">{TRACK_LABELS.legacy} only (enrolled before the cutoff)</option>
-        <option value="current">{TRACK_LABELS.current} only (enrolled on or after the cutoff)</option>
-      </select>
-    </div>
-  );
-}
+// Lesson plans for a program (lesson_plans + lesson_plan_courses): named groups
+// of the program's courses. Each student is on one plan (their own choice in
+// enrollments.lesson_plan_id, else the default plan); with no plans, students
+// see every course.
+export function LessonPlansPanel({ program, programName, courses }) {
+  const [plans, setPlans] = useState(null); // null = loading
+  const [links, setLinks] = useState([]); // [{ plan_id, course_id }]
+  const [newName, setNewName] = useState('');
+  const [busy, setBusy] = useState(false);
 
-// Per-program cutoff date (program_curriculum_tracks). Shown above a course's chapters.
-export function TrackCutoffPanel({ program }) {
-  const [row, setRow] = useState(undefined); // undefined = loading, null = no split
-  const [date, setDate] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    let alive = true;
-    supabase.from('program_curriculum_tracks').select('*').eq('program', program).maybeSingle()
-      .then(({ data }) => {
-        if (!alive) return;
-        setRow(data || null);
-        setDate(data?.cutoff ? data.cutoff.slice(0, 10) : '');
-      });
-    return () => { alive = false; };
+  const load = useCallback(async () => {
+    const { data: p, error } = await supabase
+      .from('lesson_plans').select('*').eq('program', program).order('created_at');
+    if (error) { console.error('Could not load lesson plans:', error); setPlans([]); return; }
+    setPlans(p || []);
+    const ids = (p || []).map((x) => x.id);
+    if (!ids.length) { setLinks([]); return; }
+    const { data: l } = await supabase.from('lesson_plan_courses').select('plan_id, course_id').in('plan_id', ids);
+    setLinks(l || []);
   }, [program]);
 
-  const save = async () => {
-    if (!date) return;
-    setSaving(true);
-    const cutoff = new Date(`${date}T00:00:00`).toISOString();
-    const { data, error } = await supabase.from('program_curriculum_tracks')
-      .upsert({ program, cutoff, updated_at: new Date().toISOString() }).select().single();
-    setSaving(false);
-    if (error) { toast.error('Could not save the cutoff date'); return; }
-    setRow(data);
-    toast.success('Cutoff date saved');
+  useEffect(() => { load(); }, [load]);
+
+  const run = async (fn, failMsg) => {
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      console.error(failMsg, e);
+      toast.error(failMsg);
+    } finally {
+      setBusy(false);
+      load();
+    }
+  };
+  const check = ({ error }) => { if (error) throw error; };
+
+  const addPlan = () => {
+    const name = newName.trim();
+    if (!name) return;
+    run(async () => {
+      check(await supabase.from('lesson_plans').insert({
+        program, name, is_default: !plans?.length,
+      }));
+      setNewName('');
+    }, 'Could not add the plan (is the name already used?)');
   };
 
-  const remove = async () => {
-    if (!confirm('Remove the cutoff? Every student will then see the "New approach" lessons, and "Old approach" lessons will be hidden from everyone (unless a student is switched by hand).')) return;
-    setSaving(true);
-    const { error } = await supabase.from('program_curriculum_tracks').delete().eq('program', program);
-    setSaving(false);
-    if (error) { toast.error('Could not remove the cutoff'); return; }
-    setRow(null);
-    setDate('');
+  const rename = (plan, name) => {
+    const n = name.trim();
+    if (!n || n === plan.name) return;
+    run(async () => check(await supabase.from('lesson_plans').update({ name: n }).eq('id', plan.id)),
+      'Could not rename the plan');
   };
 
-  if (row === undefined) return null;
+  const makeDefault = (plan) => run(async () => {
+    check(await supabase.from('lesson_plans').update({ is_default: false }).eq('program', program).eq('is_default', true));
+    if (!plan.is_default) check(await supabase.from('lesson_plans').update({ is_default: true }).eq('id', plan.id));
+  }, 'Could not change the default plan');
+
+  const toggleCourse = (plan, courseId, on) => run(async () => {
+    if (on) check(await supabase.from('lesson_plan_courses').insert({ plan_id: plan.id, course_id: courseId }));
+    else check(await supabase.from('lesson_plan_courses').delete().eq('plan_id', plan.id).eq('course_id', courseId));
+  }, 'Could not update the plan');
+
+  const removePlan = (plan) => {
+    if (!confirm(`Delete the plan "${plan.name}"? Students on it go back to the default plan.`)) return;
+    run(async () => check(await supabase.from('lesson_plans').delete().eq('id', plan.id)), 'Could not delete the plan');
+  };
+
+  if (plans === null) return null;
+  const hasDefault = plans.some((p) => p.is_default);
   return (
-    <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <GitBranch className="h-4 w-4 text-gray-500" />
-        <span className="font-semibold text-gray-800">Old / new approach cutoff</span>
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          className="px-2 py-1 border border-gray-300 rounded text-sm"
-        />
-        <button type="button" onClick={save} disabled={saving || !date} className="px-3 py-1 rounded bg-slate-800 text-white text-xs font-semibold disabled:opacity-50">
-          Save
-        </button>
-        {row && (
-          <button type="button" onClick={remove} disabled={saving} className="px-3 py-1 rounded border border-gray-300 text-gray-600 text-xs">
-            Remove
+    <details className="mt-4 rounded-lg border border-gray-200 bg-gray-50 text-sm" open={plans.length > 0}>
+      <summary className="cursor-pointer select-none px-3 py-2.5 flex items-center gap-2">
+        <Layers className="h-4 w-4 text-gray-500" />
+        <span className="font-semibold text-gray-800">Lesson plans for {programName}</span>
+        <span className="text-xs text-gray-500">
+          {plans.length ? `${plans.length} plan${plans.length === 1 ? '' : 's'}` : 'none: every student sees all courses'}
+        </span>
+      </summary>
+      <div className="px-3 pb-3 space-y-3">
+        <p className="text-xs text-gray-500">
+          A plan is a set of this program&apos;s courses. Students see only the courses in their plan.
+          New students go on the default plan{hasDefault ? '' : ' (none set, so students not given a plan see all courses)'};
+          you or their teacher can move a student to another plan.
+        </p>
+        {plans.map((plan) => {
+          const inPlan = new Set(links.filter((l) => l.plan_id === plan.id).map((l) => l.course_id));
+          return (
+            <div key={plan.id} className="rounded-lg border border-gray-200 bg-white p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  defaultValue={plan.name}
+                  onBlur={(e) => rename(plan, e.target.value)}
+                  className="flex-1 min-w-[10rem] font-semibold text-gray-900 border border-transparent hover:border-gray-200 focus:border-gray-300 rounded px-1.5 py-0.5"
+                  aria-label="Plan name"
+                />
+                <button
+                  type="button"
+                  onClick={() => makeDefault(plan)}
+                  disabled={busy}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${plan.is_default ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}`}
+                  title={plan.is_default ? 'Click to remove the default' : 'New students go on this plan'}
+                >
+                  <Star className={`h-3 w-3 ${plan.is_default ? 'fill-current' : ''}`} />
+                  {plan.is_default ? 'Default' : 'Make default'}
+                </button>
+                <span className="text-xs text-gray-400 tabular-nums">{inPlan.size} of {courses.length} courses</span>
+                <button type="button" onClick={() => removePlan(plan)} disabled={busy} className="p-1 text-gray-400 hover:text-red-600" aria-label={`Delete ${plan.name}`}>
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="mt-2 grid sm:grid-cols-2 gap-x-4 gap-y-1">
+                {courses.map((c) => (
+                  <label key={c.id} className="flex items-center gap-2 text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={inPlan.has(c.id)}
+                      disabled={busy}
+                      onChange={(e) => toggleCourse(plan, c.id, e.target.checked)}
+                      className="rounded border-gray-300 text-indigo-600"
+                    />
+                    <span className="truncate">{c.title}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+        <div className="flex gap-2">
+          <input
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') addPlan(); }}
+            placeholder="New plan name, e.g. TMP Group A"
+            className="flex-1 px-2.5 py-1.5 border border-gray-300 rounded text-sm"
+          />
+          <button type="button" onClick={addPlan} disabled={busy || !newName.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-slate-800 text-white text-xs font-semibold disabled:opacity-50">
+            <Plus className="h-3.5 w-3.5" /> Add plan
           </button>
-        )}
+        </div>
       </div>
-      <p className="text-xs text-gray-500 mt-1.5">
-        {row
-          ? `Students who enrolled before ${new Date(row.cutoff).toLocaleDateString()} see "${TRACK_LABELS.legacy}" lessons; later students see "${TRACK_LABELS.current}" lessons. "All students" lessons are seen by both. A single student can be switched in Students → enrollment.`
-          : `No cutoff set: every student is on the "${TRACK_LABELS.current}". Set a date to keep earlier students on the "${TRACK_LABELS.legacy}".`}
-      </p>
-    </div>
+    </details>
   );
 }
 
