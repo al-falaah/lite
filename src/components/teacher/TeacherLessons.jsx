@@ -11,7 +11,8 @@
  * so there is one reader implementation. Quiz preview opens the drill route.
  */
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { BookOpen, ChevronDown, Video, FileText, HelpCircle, Eye, PlayCircle } from 'lucide-react';
+import { BookOpen, ChevronDown, Video, FileText, HelpCircle, Eye, PlayCircle, Layers } from 'lucide-react';
+import { toast } from 'sonner';
 import { supabase } from '../../services/supabase';
 import { PROGRAMS } from '../../config/programs';
 import StudentLessons from '../student/StudentLessons';
@@ -22,7 +23,7 @@ import {
 
 const isArabic = (s) => /[؀-ۿ]/.test(s || '');
 
-export default function TeacherLessons({ programs = [] }) {
+export default function TeacherLessons({ programs = [], students = [] }) {
   const uniquePrograms = useMemo(
     () => [...new Set((programs || []).filter(Boolean))],
     [programs]
@@ -37,6 +38,10 @@ export default function TeacherLessons({ programs = [] }) {
   const [openMilestones, setOpenMilestones] = useState({});
   const [showComingSoon, setShowComingSoon] = useState(false);
   const [preview, setPreview] = useState(null); // { program, chapterId } | null
+  // Lesson plans (named sets of courses) and which plan each of my students is on.
+  const [plans, setPlans] = useState([]); // [{ id, name, is_default, courseIds: Set }]
+  const [myStudents, setMyStudents] = useState([]); // [{ id, name, planId (own choice or null) }]
+  const [viewAs, setViewAs] = useState('all'); // 'all' | 'plan:<id>' | '<student id>'
 
   useEffect(() => {
     if (!program && uniquePrograms.length) setProgram(uniquePrograms[0]);
@@ -59,12 +64,44 @@ export default function TeacherLessons({ programs = [] }) {
 
       const { data: chapterRows, error: chErr } = await supabase
         .from('lesson_chapters')
-        .select('id, title, week_number, course_id, content_type, video_url')
+        .select('id, title, week_number, course_id, content_type, video_url, attachments')
         .in('course_id', courseIds)
         .eq('is_published', true)
         .order('week_number', { ascending: true, nullsFirst: false });
       if (chErr) throw chErr;
       setChapters(chapterRows || []);
+
+      const { data: planRows } = await supabase
+        .from('lesson_plans').select('id, name, is_default').eq('program', program).order('name');
+      const planIds = (planRows || []).map(p => p.id);
+      const { data: planLinks } = planIds.length
+        ? await supabase.from('lesson_plan_courses').select('plan_id, course_id').in('plan_id', planIds)
+        : { data: [] };
+      setPlans((planRows || []).map(p => ({
+        ...p,
+        courseIds: new Set((planLinks || []).filter(l => l.plan_id === p.id).map(l => l.course_id)),
+      })));
+
+      const mine = students.filter(a => a.program === program && a.student?.id);
+      if (mine.length && planIds.length) {
+        const { data: enr } = await supabase
+          .from('enrollments')
+          .select('student_id, lesson_plan_id')
+          .eq('program', program)
+          .eq('status', 'active')
+          .in('student_id', mine.map(a => a.student.id));
+        const byStudent = new Map((enr || []).map(e => [e.student_id, e]));
+        setMyStudents(mine
+          .filter(a => byStudent.has(a.student.id))
+          .map(a => ({
+            id: a.student.id,
+            name: a.student.full_name || 'Student',
+            planId: byStudent.get(a.student.id).lesson_plan_id || null,
+          }))
+          .sort((x, y) => x.name.localeCompare(y.name)));
+      } else {
+        setMyStudents([]);
+      }
 
       const chapterIds = (chapterRows || []).map(c => c.id);
       if (chapterIds.length) {
@@ -85,24 +122,38 @@ export default function TeacherLessons({ programs = [] }) {
     } finally {
       setLoading(false);
     }
-  }, [program]);
+  }, [program, students]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { setViewAs('all'); }, [program]);
 
   const meta = PROGRAMS[program];
   const milestones = meta?.milestones || [];
+
+  // "View as": the plan whose courses to show (null = every course).
+  const defaultPlan = plans.find(p => p.is_default) || null;
+  const planOf = (st) => plans.find(p => p.id === st.planId) || defaultPlan;
+  const viewStudent = myStudents.find(st => st.id === viewAs) || null;
+  const viewPlan = viewAs.startsWith('plan:')
+    ? plans.find(p => `plan:${p.id}` === viewAs) || null
+    : viewStudent ? planOf(viewStudent) : null;
+  const filtering = viewAs !== 'all';
+  const shown = useMemo(
+    () => (filtering && viewPlan ? chapters.filter(ch => viewPlan.courseIds.has(ch.course_id)) : chapters),
+    [chapters, filtering, viewPlan]
+  );
 
   // Group chapters by milestone (by week range), then by course inside.
   const byMilestone = useMemo(() => {
     const map = {};
     milestones.forEach(m => { map[m.id] = []; });
     const ungrouped = [];
-    chapters.forEach(ch => {
+    shown.forEach(ch => {
       const m = milestones.find(x => ch.week_number >= x.weekStart && ch.week_number <= x.weekEnd);
       if (m) map[m.id].push(ch); else ungrouped.push(ch);
     });
     return { map, ungrouped };
-  }, [chapters, milestones]);
+  }, [shown, milestones]);
 
   // Open the first milestone that actually holds content, once loaded.
   useEffect(() => {
@@ -114,7 +165,25 @@ export default function TeacherLessons({ programs = [] }) {
 
   const liveMilestones = milestones.filter(m => (byMilestone.map[m.id] || []).length);
   const comingMilestones = milestones.filter(m => !(byMilestone.map[m.id] || []).length);
-  const quizCount = chapters.filter(ch => quizByChapter[ch.id]).length;
+  const quizCount = shown.filter(ch => quizByChapter[ch.id]).length;
+
+  // A teacher can move one of their students to another plan.
+  const [savingPlan, setSavingPlan] = useState(false);
+  const changePlan = async (st, planId) => {
+    setSavingPlan(true);
+    const { error: e } = await supabase.rpc('set_student_lesson_plan', {
+      p_student_id: st.id, p_program: program, p_plan_id: planId || null,
+    });
+    setSavingPlan(false);
+    if (e) {
+      console.error('set_student_lesson_plan failed:', e);
+      toast.error('Could not change this student’s lesson plan');
+      return;
+    }
+    setMyStudents(list => list.map(x => (x.id === st.id ? { ...x, planId: planId || null } : x)));
+    const now = plans.find(p => p.id === planId) || defaultPlan;
+    toast.success(`${st.name} now sees ${now ? `the “${now.name}” plan` : 'every course'}`);
+  };
   const courseTitle = (id) => courses.find(c => c.id === id)?.title;
 
   // ── Preview: hand the chapter to the real student reader ────────
@@ -172,6 +241,7 @@ export default function TeacherLessons({ programs = [] }) {
               {ch.video_url ? <Video className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
               {ch.video_url ? 'Video + notes' : 'Notes'}
             </span>
+            {ch.attachments?.length > 0 && <span>PDF</span>}
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
@@ -270,12 +340,73 @@ export default function TeacherLessons({ programs = [] }) {
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-slate-600">
             <span className="font-semibold text-slate-900">{meta?.shortName || program}</span>
             <span className="text-slate-400">·</span>
-            <span className="tabular-nums">{chapters.length} published lesson{chapters.length === 1 ? '' : 's'}</span>
+            <span className="tabular-nums">
+              {shown.length} published lesson{shown.length === 1 ? '' : 's'}
+              {shown.length !== chapters.length ? ` of ${chapters.length}` : ''}
+            </span>
             <span className="text-slate-400">·</span>
             <span className="tabular-nums">{quizCount} with a quiz</span>
             <span className="text-slate-400">·</span>
             <span className="tabular-nums">{liveMilestones.length} of {milestones.length} milestones live</span>
           </div>
+
+          {plans.length > 0 && (
+            <div className={`${CARD} px-4 sm:px-5 py-3.5`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <Layers className="h-4 w-4 text-slate-400" />
+                <span className="text-sm font-medium text-slate-900 mr-1">View as</span>
+                <button onClick={() => setViewAs('all')} className={viewAs === 'all' ? CHIP_SELECTED : CHIP}>
+                  All courses
+                </button>
+                {plans.map(p => (
+                  <button key={p.id} onClick={() => setViewAs(`plan:${p.id}`)} className={viewAs === `plan:${p.id}` ? CHIP_SELECTED : CHIP}>
+                    {p.name}{p.is_default ? ' (default)' : ''}
+                  </button>
+                ))}
+                {myStudents.length > 0 && (
+                  <select
+                    value={viewStudent ? viewStudent.id : ''}
+                    onChange={e => setViewAs(e.target.value || 'all')}
+                    className="text-sm border border-slate-200 rounded-md px-2 py-1.5 text-slate-700 bg-white"
+                    aria-label="View as one of your students"
+                  >
+                    <option value="">One of my students…</option>
+                    {myStudents.map(st => (
+                      <option key={st.id} value={st.id}>{st.name} ({planOf(st)?.name || 'all courses'})</option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {viewStudent && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm">
+                  <span className="text-slate-700">Lesson plan for <span className="font-medium text-slate-900">{viewStudent.name}</span>:</span>
+                  <select
+                    value={viewStudent.planId || ''}
+                    onChange={e => changePlan(viewStudent, e.target.value)}
+                    disabled={savingPlan}
+                    className="text-sm border border-slate-200 rounded-md px-2 py-1 bg-white text-slate-700 disabled:opacity-60"
+                  >
+                    <option value="">Program default ({defaultPlan ? defaultPlan.name : 'all courses'})</option>
+                    {plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                  {savingPlan && <span className="text-xs text-slate-400">Saving…</span>}
+                </div>
+              )}
+
+              <p className="mt-2 text-xs text-slate-500">
+                {filtering
+                  ? (viewPlan
+                    ? <>Showing the courses in <span className="font-medium text-slate-700">{viewPlan.name}</span>: {courses.filter(c => viewPlan.courseIds.has(c.id)).map(c => c.title).join(', ') || 'none yet'}.</>
+                    : <>No default plan, so this student sees every course.</>)
+                  : <>Each student sees only the courses in their plan. Choose a plan or one of your students to see exactly what they get.</>}
+                {viewPlan && !viewStudent && (() => {
+                  const on = myStudents.filter(st => planOf(st)?.id === viewPlan.id);
+                  return on.length ? <> Your students on it: {on.map(st => st.name).join(', ')}.</> : null;
+                })()}
+              </p>
+            </div>
+          )}
 
           {chapters.length === 0 ? (
             <div className={`${CARD} px-6 py-12 text-center`}>
