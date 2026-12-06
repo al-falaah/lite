@@ -34,7 +34,7 @@ function generateEmailHTML(studentData: any, baseUrl: string, inviteLink: string
       'Lessons, drills and progress',
       'Enrolment details and payment history',
     ]),
-    referral_code ? h('Referral code') + p(`Your code is ${code(esc(referral_code))}. Friends who use it get 25% off their enrolment. For every 3 friends who enrol with it, we send you $50 NZD.`) : '',
+    h('Referral program') + p('Join from the Refer tab in your portal. New students who use your code get 25% off their first payment, and we pay you $50 NZD for every 3 who enrol.'),
     p(`Questions: ${a('admin@tftmadrasah.nz', 'mailto:admin@tftmadrasah.nz')}`),
     signoff(),
   ].join('');

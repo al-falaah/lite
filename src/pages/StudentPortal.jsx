@@ -8,7 +8,7 @@ import {
   Clock, Video, CheckCircle, BookOpen,
   User, LogOut, ExternalLink, CreditCard,
   DollarSign, AlertCircle, GraduationCap, X, UserCheck, Mail, Send, Settings, Gamepad2,
-  Home, CalendarDays, BookMarked, TrendingUp, ArrowRight, ChevronDown, Mic
+  Home, CalendarDays, BookMarked, TrendingUp, ArrowRight, ChevronDown, Mic, Gift
 } from 'lucide-react';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
@@ -20,6 +20,7 @@ import StudentQuizLeaderboards from '../components/student/StudentQuizLeaderboar
 import TestProgressCard from '../components/student/TestProgressCard';
 import StudentCertificateCard from '../components/student/StudentCertificateCard';
 import RecitationPractice from '../components/student/RecitationPractice';
+import StudentReferrals from '../components/student/StudentReferrals';
 import * as M from '../design/mashq';
 import HomeHero from '../components/student/mashq/HomeHero';
 import { Sheet, SpecLabel } from '../components/student/mashq/Sheet';
@@ -147,7 +148,7 @@ const StudentPortal = () => {
       let saved = sessionStorage.getItem('studentTab');
       // Migrate the retired 'practice'/'results' tabs to the merged 'progress' tab.
       if (saved === 'practice' || saved === 'results') saved = 'progress';
-      if (saved && ['home', 'classes', 'lessons', 'progress'].includes(saved)) return saved;
+      if (saved && ['home', 'classes', 'lessons', 'progress', 'referrals'].includes(saved)) return saved;
     } catch { /* ignore */ }
     return 'home';
   });
@@ -642,6 +643,7 @@ const StudentPortal = () => {
     { id: 'classes', label: 'Classes', icon: CalendarDays },
     { id: 'lessons', label: 'Lessons', icon: BookMarked },
     { id: 'progress', label: 'Progress', icon: TrendingUp },
+    { id: 'referrals', label: 'Refer', icon: Gift },
   ];
 
   return (
@@ -1330,6 +1332,15 @@ const StudentPortal = () => {
             ) : (
               <StudentQuizLeaderboards enrollments={enrollments} />
             )}
+          </div>
+
+          {/* === REFERRALS TAB === */}
+          <div className={activeTab !== 'referrals' ? 'hidden' : ''}>
+            <div className="mb-5">
+              <h1 className="text-xl sm:text-2xl font-semibold text-[var(--mq-ink)] tracking-[-0.01em]">Referrals</h1>
+              <p className="text-sm text-[var(--mq-ink-faint)] mt-1">Your code, your referrals and what you are owed.</p>
+            </div>
+            {activeTab === 'referrals' && <StudentReferrals />}
           </div>
         </div>
         )}
