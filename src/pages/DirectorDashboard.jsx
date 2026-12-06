@@ -2,30 +2,8 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useAuth } from '../context/AuthContext';
-import {
-  GraduationCap,
-  BookOpen,
-  ShoppingBag,
-  Shield,
-  Users,
-  LogOut,
-  ArrowRight,
-  UserCheck,
-  UserX,
-  DollarSign,
-  CheckCircle,
-  XCircle,
-  Clock,
-  TrendingUp,
-  BarChart3,
-  FileText,
-  RefreshCw,
-  ClipboardList,
-  Calendar,
-  Home,
-  ArrowLeft,
-  Gift
-} from 'lucide-react';
+import { GraduationCap, BookOpen, ShoppingBag, Shield, Users, ArrowRight, UserCheck, UserX, DollarSign, CheckCircle, XCircle, Clock, TrendingUp, BarChart3, FileText, RefreshCw, ClipboardList, Calendar, Gift } from 'lucide-react';
+import PortalHeader from '../components/layout/PortalHeader';
 import { supabase } from '../services/supabase';
 import DirectorPlanner from '../components/director/DirectorPlanner';
 import PricingSettings from '../components/director/PricingSettings';
@@ -46,7 +24,7 @@ import {
 
 const DirectorDashboard = () => {
   const navigate = useNavigate();
-  const { signOut } = useAuth();
+  const { signOut, profile } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
   const [showInviteForm, setShowInviteForm] = useState(false);
   const [inviteForm, setInviteForm] = useState({ full_name: '', email: '', role: 'registrar' });
@@ -581,60 +559,20 @@ const DirectorDashboard = () => {
       </Helmet>
 
       <div className="min-h-screen bg-gray-50">
-        {/* Header */}
-        <div className="border-b border-gray-200 sticky top-0 z-50 bg-white">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="flex items-center justify-between h-14">
-              <div className="flex items-center gap-3">
-                <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-wine-600 transition-colors">
-                  <ArrowLeft className="h-4 w-4" />
-                  <span className="hidden sm:inline">Home</span>
-                </Link>
-                <h1 className="text-base font-semibold text-gray-900">Director Dashboard</h1>
-              </div>
-              <div className="flex items-center gap-4">
-                <button
-                  onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-900 transition-colors"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  Log out
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Tabs */}
-        <div className="border-b border-gray-200 bg-white">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="flex gap-6 overflow-x-auto">
-              {[
-                { key: 'overview', label: 'Overview', icon: BarChart3 },
-                { key: 'calendar', label: 'Calendar', icon: Calendar },
-                { key: 'links', label: 'Manage', icon: Shield },
-                { key: 'planner', label: 'Planner', icon: ClipboardList },
-                { key: 'referrals', label: 'Referrals', icon: Gift }
-              ].map(tab => {
-                const TabIcon = tab.icon;
-                return (
-                  <button
-                    key={tab.key}
-                    onClick={() => setActiveTab(tab.key)}
-                    className={`inline-flex items-center gap-2 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-                      activeTab === tab.key
-                        ? 'border-gray-900 text-gray-900'
-                        : 'border-transparent text-gray-500 hover:text-gray-700'
-                    }`}
-                  >
-                    <TabIcon className="h-4 w-4" />
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        <PortalHeader
+          title="Director"
+          user={profile?.full_name}
+          onSignOut={handleLogout}
+          tabs={[
+            { id: 'overview', label: 'Overview', icon: BarChart3 },
+            { id: 'calendar', label: 'Calendar', icon: Calendar },
+            { id: 'links', label: 'Manage', icon: Shield },
+            { id: 'planner', label: 'Planner', icon: ClipboardList },
+            { id: 'referrals', label: 'Referrals', icon: Gift },
+          ]}
+          active={activeTab}
+          onTab={setActiveTab}
+        />
 
         {/* Main Content */}
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">

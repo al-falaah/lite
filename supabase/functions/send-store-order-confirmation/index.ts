@@ -4,7 +4,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { sendEmail } from '../_shared/email.ts';
-import { EMAIL_STYLES, getHeaderHTML, getFooterHTML } from '../_shared/email-template.ts';
+import { renderEmail, esc, p, h, details, orderTable, a, signoff } from '../_shared/layout.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -24,98 +24,37 @@ const escapeHtml = (s) =>
 
 function paymentInstructions(method) {
   if (method === 'bank_transfer') {
-    return `
-      <p class="paragraph"><strong>How to pay:</strong> Please make a bank transfer using your order number as the reference. Our team will email you the bank details and confirm receipt as soon as the transfer arrives.</p>
-    `;
+    return p('<strong>Payment:</strong> bank transfer, with your order number as the reference. We will email you the bank details and confirm when the transfer arrives.');
   }
   if (method === 'cash_on_delivery') {
-    return `
-      <p class="paragraph"><strong>How to pay:</strong> Payment is due in cash when your order is delivered.</p>
-    `;
+    return p('<strong>Payment:</strong> cash on delivery.');
   }
-  return `
-    <p class="paragraph"><strong>What happens next:</strong> Our team will be in touch shortly with payment and delivery details.</p>
-  `;
+  return p('We will contact you with payment and delivery details.');
 }
 
 function generateEmailHTML(order, items) {
-  const itemRows = (items || []).map((it) => `
-    <tr>
-      <td style="padding: 10px 0; border-bottom: 1px solid #e5e7eb;">
-        <div style="font-weight: 500; color: #1f2937;">${escapeHtml(it.product_name)}</div>
-        <div style="font-size: 13px; color: #6b7280;">Qty ${it.quantity} × ${formatNZD(it.product_price_nzd)}</div>
-      </td>
-      <td style="padding: 10px 0; border-bottom: 1px solid #e5e7eb; text-align: right; color: #1f2937; font-weight: 500; white-space: nowrap;">
-        ${formatNZD(it.subtotal_nzd)}
-      </td>
-    </tr>
-  `).join('');
-
   const addressLines = [
     order.delivery_address_line1,
     order.delivery_address_line2,
     [order.delivery_city, order.delivery_postal_code].filter(Boolean).join(' '),
     order.delivery_country,
-  ].filter(Boolean).map(escapeHtml).join('<br>');
+  ].filter(Boolean).map(esc).join('<br>');
 
-  return `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <style>${EMAIL_STYLES}</style>
-    </head>
-    <body>
-      <div class="email-wrapper">
-        <div class="container">
-          ${getHeaderHTML('Order Received', `Order #${escapeHtml(order.order_number)}`)}
+  const body = [
+    p(`As-salāmu ʿalaykum ${esc(order.customer_name)},`),
+    p(`Jazākumullāhu khayran for your order. We have received order <strong>#${esc(order.order_number)}</strong>.`),
+    orderTable(
+      (items || []).map((it) => ({ name: it.product_name, qty: it.quantity, unit: formatNZD(it.product_price_nzd), line: formatNZD(it.subtotal_nzd) })),
+      { subtotal: formatNZD(order.subtotal_nzd), shipping: formatNZD(order.shipping_cost_nzd), total: formatNZD(order.total_nzd) },
+    ),
+    h('Delivery'),
+    details([['Address', addressLines || 'Not provided']]),
+    paymentInstructions(order.payment_method),
+    p(`Questions: reply to this email or write to ${a('admin@tftmadrasah.nz', 'mailto:admin@tftmadrasah.nz')}.`),
+    signoff(),
+  ].join('');
 
-          <div class="content">
-            <h2 class="greeting">As-salāmu ʿalaykum ${escapeHtml(order.customer_name)},</h2>
-
-            <p class="paragraph">Jazaakumullaahu Khayran for your order. We've received it and will be in touch shortly.</p>
-
-            <div class="info-box">
-              <div class="info-box-title">Order Summary</div>
-              <table>
-                ${itemRows}
-                <tr>
-                  <td class="label">Subtotal</td>
-                  <td class="value" style="text-align: right;">${formatNZD(order.subtotal_nzd)}</td>
-                </tr>
-                <tr>
-                  <td class="label">Shipping</td>
-                  <td class="value" style="text-align: right;">${formatNZD(order.shipping_cost_nzd)}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 12px 0 0; color: #1f2937; font-weight: 700; border-top: 2px solid #e5e7eb; font-size: 15px;">Total</td>
-                  <td style="padding: 12px 0 0; text-align: right; color: #059669; font-weight: 700; font-size: 16px; border-top: 2px solid #e5e7eb;">${formatNZD(order.total_nzd)}</td>
-                </tr>
-              </table>
-            </div>
-
-            <div class="info-box">
-              <div class="info-box-title">Delivery Address</div>
-              <p style="margin: 0; line-height: 1.6; color: #1f2937; font-size: 14px;">${addressLines || '<em>No address provided</em>'}</p>
-            </div>
-
-            ${paymentInstructions(order.payment_method)}
-
-            <p class="paragraph">If you have any questions, reply to this email or contact us at <a href="mailto:admin@tftmadrasah.nz" style="color: #059669; text-decoration: none; font-weight: 600;">admin@tftmadrasah.nz</a>. Please quote your order number <strong>#${escapeHtml(order.order_number)}</strong>.</p>
-
-            <p class="paragraph" style="margin-top: 36px; padding-top: 24px; border-top: 2px solid #e5e7eb;">
-              Jazaakumullaahu Khayran,<br>
-              <strong style="color: #059669;">The FastTrack Madrasah Team</strong>
-            </p>
-          </div>
-
-          ${getFooterHTML()}
-        </div>
-      </div>
-    </body>
-    </html>
-  `;
+  return renderEmail({ preheader: `Order #${order.order_number} received.`, heading: `Order #${esc(order.order_number)} received`, body });
 }
 
 serve(async (req) => {
@@ -166,7 +105,7 @@ serve(async (req) => {
 
     const result = await sendEmail({
       to: order.customer_email,
-      subject: `Order Received - #${order.order_number} - The FastTrack Madrasah`,
+      subject: `Order #${order.order_number} received | The FastTrack Madrasah`,
       html: emailHTML,
     });
 

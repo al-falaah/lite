@@ -1,6 +1,7 @@
 // @ts-nocheck — Deno edge function (URL imports + Deno global are valid)
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { renderEmail, esc, p, button, a as link } from '../_shared/layout.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
@@ -92,85 +93,23 @@ serve(async (req) => {
     const sendEmail = async (subscriber: Subscriber) => {
       const unsubscribeUrl = `${unsubscribeBaseUrl}?email=${encodeURIComponent(subscriber.email)}`
 
-      const emailHtml = `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${post.title}</title>
-</head>
-<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f3f4f6;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff;">
-    <!-- Header -->
-    <div style="background: linear-gradient(to right, #059669, #0d9488); padding: 40px 20px; text-align: center;">
-      <h1 style="color: #ffffff; margin: 0; font-size: 28px; font-weight: bold;">
-        The FastTrack Madrasah
-      </h1>
-      <p style="color: #ecfdf5; margin: 10px 0 0 0; font-size: 14px;">
-        New Blog Post Published
-      </p>
-    </div>
-
-    <!-- Content -->
-    <div style="padding: 40px 30px;">
-      ${subscriber.full_name ? `<p style="color: #374151; font-size: 16px; margin: 0 0 20px 0;">As-salāmu ʿalaykum ${subscriber.full_name},</p>` : '<p style="color: #374151; font-size: 16px; margin: 0 0 20px 0;">As-salāmu ʿalaykum,</p>'}
-
-      <p style="color: #374151; font-size: 16px; line-height: 1.6; margin: 0 0 30px 0;">
-        We've just published a new article that you might find beneficial:
-      </p>
-
-      ${post.featured_image ? `
-      <div style="margin-bottom: 30px; border-radius: 12px; overflow: hidden;">
-        <img src="${post.featured_image}" alt="${post.title}" style="width: 100%; height: auto; display: block;" />
-      </div>
-      ` : ''}
-
-      <h2 style="color: #111827; font-size: 24px; font-weight: bold; margin: 0 0 15px 0; line-height: 1.3;">
-        ${post.title}
-      </h2>
-
-      ${post.excerpt ? `
-      <p style="color: #6b7280; font-size: 16px; line-height: 1.6; margin: 0 0 25px 0;">
-        ${post.excerpt}
-      </p>
-      ` : ''}
-
-      <div style="margin: 30px 0;">
-        <a href="${postUrl}" style="display: inline-block; background-color: #059669; color: #ffffff; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 16px;">
-          Read Full Article
-        </a>
-      </div>
-
-      <div style="border-top: 1px solid #e5e7eb; padding-top: 25px; margin-top: 40px;">
-        <p style="color: #6b7280; font-size: 14px; line-height: 1.6; margin: 0 0 10px 0;">
-          <strong>Author:</strong> ${post.author_name}<br>
-          <strong>Published:</strong> ${new Date(post.published_at).toLocaleDateString('en-NZ', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric'
-          })}
-        </p>
-      </div>
-    </div>
-
-    <!-- Footer -->
-    <div style="background-color: #f9fafb; padding: 30px; text-align: center; border-top: 1px solid #e5e7eb;">
-      <p style="color: #6b7280; font-size: 14px; margin: 0 0 15px 0;">
-        You're receiving this email because you subscribed to The FastTrack Madrasah blog updates.
-      </p>
-      <p style="margin: 0;">
-        <a href="${postUrl}" style="color: #059669; text-decoration: none; font-size: 14px; margin-right: 15px;">Visit Blog</a>
-        <a href="${unsubscribeUrl}" style="color: #9ca3af; text-decoration: none; font-size: 14px;">Unsubscribe</a>
-      </p>
-    </div>
-  </div>
-</body>
-</html>
-`
+      const published = new Date(post.published_at).toLocaleDateString('en-NZ', { year: 'numeric', month: 'long', day: 'numeric' })
+      const emailHtml = renderEmail({
+        preheader: post.excerpt || post.title,
+        heading: esc(post.title),
+        body: [
+          p(`${esc(post.author_name)} · ${published}`, { muted: true, small: true }),
+          post.featured_image
+            ? `<a href="${postUrl}"><img src="${esc(post.featured_image)}" alt="" width="504" style="display:block;width:100%;max-width:504px;height:auto;border:0;border-radius:8px;margin:0 0 20px;"></a>`
+            : '',
+          post.excerpt ? p(esc(post.excerpt)) : '',
+          button('Read the article', postUrl),
+        ].join(''),
+        footerNote: `You subscribed to articles from The FastTrack Madrasah. ${link('Unsubscribe', unsubscribeUrl)}`,
+      })
 
       const emailText = `
-The FastTrack Madrasah - New Blog Post
+The FastTrack Madrasah: new article
 
 ${post.title}
 
@@ -195,7 +134,7 @@ Unsubscribe: ${unsubscribeUrl}
         body: JSON.stringify({
           from: 'The FastTrack Madrasah <blog@tftmadrasah.nz>',
           to: [subscriber.email],
-          subject: `New Article: ${post.title}`,
+          subject: post.title,
           html: emailHtml,
           text: emailText,
         }),

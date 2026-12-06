@@ -25,7 +25,7 @@ import { students, teachers, teacherAssignments, supabase, supabaseUrl, supabase
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
 import { PROGRAMS, PROGRAM_IDS, getProgramName as getConfigProgramName } from '../config/programs';
-import { MARKETING_TEMPLATES, getTemplate } from '../emails/marketingTemplates';
+import { MARKETING_TEMPLATES, getTemplate, previewShell } from '../emails/marketingTemplates';
 
 const AdminStudentsList = () => {
   const [loading, setLoading] = useState(true);
@@ -1486,7 +1486,7 @@ const AdminStudentsList = () => {
                 {emailTemplateKey ? (
                   <iframe
                     title="Email preview"
-                    srcDoc={previewBody}
+                    srcDoc={previewShell(previewSubject, previewBody)}
                     className="w-full min-h-[500px] bg-white rounded border border-gray-200"
                   />
                 ) : (

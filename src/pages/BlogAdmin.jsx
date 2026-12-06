@@ -1,9 +1,10 @@
 import { Helmet } from 'react-helmet-async';
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { supabase } from '../services/supabase';
 import { toast } from 'sonner';
-import { Save, Eye, Trash2, Edit2, Home, ArrowLeft, Pin, PinOff } from 'lucide-react';
+import { Save, Eye, Trash2, Edit2, Home, Pin, PinOff } from 'lucide-react';
+import PortalHeader from '../components/layout/PortalHeader';
 import Button from '../components/common/Button';
 import { useAuth } from '../context/AuthContext';
 import Card from '../components/common/Card';
@@ -23,7 +24,6 @@ const CATEGORIES = [
 ];
 
 const BlogAdmin = () => {
-  const navigate = useNavigate();
   const { user, profile, loading: authLoading, signIn, signOut } = useAuth();
 
   // Determine back link based on user role
@@ -769,55 +769,16 @@ const BlogAdmin = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <Helmet><title>Blog Admin | The FastTrack Madrasah</title></Helmet>
-      {/* Navigation Bar */}
-      <nav className="bg-white border-b border-gray-200 sticky top-0 z-50 backdrop-blur-sm bg-white/95">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <Link to="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-              <img
-                src="/favicon-wine.svg"
-                alt="The FastTrack Madrasah"
-                className="h-8 w-8"
-              />
-              <div className="flex flex-col leading-none -space-y-1">
-                <div className="flex flex-col leading-none -space-y-1">
-                  <span className="text-xs sm:text-sm font-semibold text-gray-900" style={{letterSpacing: "0.0005em"}}>The FastTrack</span>
-                  <span className="text-xs sm:text-sm font-semibold text-gray-900" style={{letterSpacing: "0.28em"}}>Madrasah</span>
-                </div>
-                <span className="text-xs text-gray-500 mt-0.5">Blog Admin</span>
-              </div>
-            </Link>
-            <div className="flex items-center gap-4">
-              <button
-                onClick={() => navigate(-1)}
-                className="flex items-center gap-1.5 px-3 py-2 text-sm text-wine-600 hover:text-wine-700 hover:bg-wine-50 rounded-lg transition-colors font-medium"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span className="hidden sm:inline">Back</span>
-              </button>
-              <Link
-                to="/blog"
-                className="text-sm text-gray-600 hover:text-wine-600 transition-colors hidden sm:inline"
-              >
-                View Blog
-              </Link>
-              <button
-                onClick={signOut}
-                className="text-sm text-gray-600 hover:text-red-600 transition-colors"
-              >
-                Sign Out
-              </button>
-            </div>
-          </div>
-        </div>
-      </nav>
+      <PortalHeader
+        title="Blog"
+        user={profile?.full_name}
+        back={{ to: profile?.role === 'director' ? '/director' : '/academic-dean', label: 'Hub' }}
+        onSignOut={signOut}
+        actions={<Link to="/blog" className="hidden sm:inline-flex h-9 items-center rounded-lg px-2.5 text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-900">View blog</Link>}
+        width="max-w-7xl"
+      />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Create & Manage Posts</h1>
-          <p className="text-gray-600">Write and publish articles for The FastTrack Madrasah blog</p>
-        </div>
-
         <div className="grid lg:grid-cols-3 gap-8">
           {/* Editor Section */}
           <div className="lg:col-span-2">

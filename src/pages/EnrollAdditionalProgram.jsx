@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { supabase, supabaseUrl, supabaseAnonKey } from '../services/supabase';
 import { toast } from 'sonner';
-import { GraduationCap, User, Mail, Phone, MapPin, Calendar, DollarSign } from 'lucide-react';
+import { GraduationCap, User, Phone, DollarSign } from 'lucide-react';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
 import { PROGRAMS, PROGRAM_IDS, getAllPrograms } from '../config/programs';
@@ -234,10 +234,10 @@ const EnrollAdditionalProgram = () => {
         {/* Header */}
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-gray-900 mb-2">
-            Enroll in Additional Program
+            Enrol in another program
           </h1>
           <p className="text-lg text-gray-600">
-            Welcome back! Add another program to your learning journey
+            Your details are filled in. Choose the program to add.
           </p>
         </div>
 

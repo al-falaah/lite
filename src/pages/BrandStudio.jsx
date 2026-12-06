@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Download, Loader2, Image as ImageIcon, BookOpen } from 'lucide-react';
+import { Download, Loader2, BookOpen } from 'lucide-react';
+import PortalHeader from '../components/layout/PortalHeader';
 import VersePicker from '../components/common/VersePicker';
 import { normalizeUthmani } from '../utils/uthmani';
 
@@ -593,7 +593,6 @@ function useMeasuredWidth() {
 }
 
 export default function BrandStudio() {
-  const navigate = useNavigate();
   const cardRef = useRef(null);
 
   const [layout, setLayout] = useState(LAYOUTS[0]);
@@ -789,34 +788,21 @@ export default function BrandStudio() {
       </Helmet>
 
       <div className="min-h-screen bg-gray-50">
-        {/* Header */}
-        <div className="border-b border-gray-200 bg-white sticky top-0 z-10">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6">
-            <div className="flex items-center justify-between h-14">
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => navigate('/academic-dean')}
-                  className="inline-flex items-center gap-1.5 text-sm text-wine-600 hover:text-wine-700 font-medium"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  <span className="hidden sm:inline">Back</span>
-                </button>
-                <h1 className="text-base font-semibold text-gray-900 flex items-center gap-2">
-                  <ImageIcon className="h-4 w-4 text-wine-600" />
-                  Brand Studio
-                </h1>
-              </div>
-              <button
-                onClick={download}
-                disabled={busy}
-                className="inline-flex items-center gap-2 rounded-lg bg-wine-600 px-4 py-2 text-sm font-semibold text-white hover:bg-wine-700 disabled:opacity-60"
-              >
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                Download PNG
-              </button>
-            </div>
-          </div>
-        </div>
+        <PortalHeader
+          title="Brand Studio"
+          back={{ to: '/academic-dean', label: 'Hub' }}
+          width="max-w-6xl"
+          actions={
+            <button
+              onClick={download}
+              disabled={busy}
+              className="inline-flex items-center gap-2 rounded-lg bg-wine-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-wine-800 disabled:opacity-60"
+            >
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              Download PNG
+            </button>
+          }
+        />
 
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 lg:py-8 grid lg:grid-cols-[1fr_400px] lg:gap-8 items-start">
           {/* ---- Preview ----

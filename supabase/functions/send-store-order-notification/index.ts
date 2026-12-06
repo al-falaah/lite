@@ -1,6 +1,7 @@
 // @ts-nocheck — Deno edge function (URL imports + Deno global are valid)
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { renderEmail, esc, p, h, details, panel, orderTable, button } from '../_shared/layout.ts'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
 const ADMIN_EMAIL = Deno.env.get('ADMIN_EMAIL') || 'admin@tftmadrasah.nz'
@@ -61,17 +62,6 @@ serve(async (req) => {
       throw new Error(`Failed to load order items: ${itemsErr.message}`)
     }
 
-    const itemRows = (items || []).map((it) => `
-      <tr>
-        <td style="padding: 10px 0; border-bottom: 1px solid #e5e7eb;">
-          <div style="font-weight: 500; color: #1f2937;">${escapeHtml(it.product_name)}</div>
-          <div style="font-size: 13px; color: #6b7280;">Qty ${it.quantity} × ${formatNZD(it.product_price_nzd)}</div>
-        </td>
-        <td style="padding: 10px 0; border-bottom: 1px solid #e5e7eb; text-align: right; color: #1f2937; font-weight: 500; white-space: nowrap;">
-          ${formatNZD(it.subtotal_nzd)}
-        </td>
-      </tr>
-    `).join('')
 
     const addressLines = [
       order.delivery_address_line1,
@@ -91,78 +81,31 @@ serve(async (req) => {
       body: JSON.stringify({
         from: 'The FastTrack Madrasah <noreply@tftmadrasah.nz>',
         to: [ADMIN_EMAIL],
-        subject: `New Store Order: #${order.order_number} — ${order.customer_name}`,
-        html: `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-            <h2 style="color: #059669;">New Store Order</h2>
-
-            <p>A new order has been placed and is awaiting your review.</p>
-
-            <div style="background-color: #d1fae5; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #059669;">
-              <p style="margin: 0; font-size: 16px; font-weight: 600; color: #065f46;">
-                Order #${escapeHtml(order.order_number)}
-              </p>
-              <p style="margin: 4px 0 0; font-size: 14px; color: #047857;">
-                Total: <strong>${formatNZD(order.total_nzd)}</strong> · ${escapeHtml(order.payment_method || 'Payment method not set')}
-              </p>
-            </div>
-
-            <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
-              <h3 style="margin-top: 0;">Customer</h3>
-              <p><strong>Name:</strong> ${escapeHtml(order.customer_name)}</p>
-              <p><strong>Email:</strong> ${escapeHtml(order.customer_email)}</p>
-              ${order.customer_phone ? `<p><strong>Phone:</strong> ${escapeHtml(order.customer_phone)}</p>` : ''}
-              ${order.customer_whatsapp ? `<p><strong>WhatsApp:</strong> ${escapeHtml(order.customer_whatsapp)}</p>` : ''}
-            </div>
-
-            <div style="background-color: #f9fafb; padding: 20px; border-radius: 8px; margin: 20px 0;">
-              <h3 style="margin-top: 0;">Delivery Address</h3>
-              <p style="line-height: 1.6;">${addressLines || '<em>No address provided</em>'}</p>
-            </div>
-
-            <div style="background-color: #ffffff; border: 1px solid #e5e7eb; padding: 20px; border-radius: 8px; margin: 20px 0;">
-              <h3 style="margin-top: 0;">Items</h3>
-              <table style="width: 100%; border-collapse: collapse;">
-                ${itemRows || '<tr><td><em>No items</em></td></tr>'}
-                <tr>
-                  <td style="padding: 12px 0 4px; color: #6b7280; font-size: 14px;">Subtotal</td>
-                  <td style="padding: 12px 0 4px; text-align: right; color: #1f2937; font-size: 14px;">${formatNZD(order.subtotal_nzd)}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 4px 0; color: #6b7280; font-size: 14px;">Shipping</td>
-                  <td style="padding: 4px 0; text-align: right; color: #1f2937; font-size: 14px;">${formatNZD(order.shipping_cost_nzd)}</td>
-                </tr>
-                <tr>
-                  <td style="padding: 8px 0 0; color: #1f2937; font-weight: 600; border-top: 2px solid #e5e7eb;">Total</td>
-                  <td style="padding: 8px 0 0; text-align: right; color: #059669; font-weight: 700; font-size: 16px; border-top: 2px solid #e5e7eb;">${formatNZD(order.total_nzd)}</td>
-                </tr>
-              </table>
-            </div>
-
-            ${order.customer_notes ? `
-              <div style="background-color: #fef3c7; padding: 20px; border-radius: 8px; margin: 20px 0;">
-                <h3 style="margin-top: 0;">Customer Notes</h3>
-                <p style="white-space: pre-wrap; margin: 0;">${escapeHtml(order.customer_notes)}</p>
-              </div>
-            ` : ''}
-
-            <div style="margin: 30px 0;">
-              <p><strong>Placed:</strong> ${new Date(order.created_at).toLocaleString()}</p>
-            </div>
-
-            <div style="margin: 30px 0; text-align: center;">
-              <a href="${appUrl}/admin"
-                 style="display: inline-block; background-color: #059669; color: white; padding: 16px 32px; text-decoration: none; border-radius: 8px; font-size: 16px; font-weight: 600;">
-                Manage Orders in Admin Dashboard
-              </a>
-            </div>
-
-            <hr style="margin: 30px 0; border: none; border-top: 1px solid #e5e7eb;">
-            <p style="font-size: 12px; color: #6b7280;">
-              This is an automated notification. Update fulfilment status from the admin dashboard.
-            </p>
-          </div>
-        `,
+        subject: `New order #${order.order_number}: ${order.customer_name}`,
+        html: renderEmail({
+          preheader: `Order #${order.order_number} from ${order.customer_name}, ${formatNZD(order.total_nzd)}.`,
+          heading: `New order #${esc(order.order_number)}`,
+          body: [
+            p(`<strong>${esc(order.customer_name)}</strong> placed an order for <strong>${formatNZD(order.total_nzd)}</strong>. Payment: ${esc((order.payment_method || 'not set').replace(/_/g, ' '))}.`),
+            button('Manage orders', `${appUrl}/store/admin`),
+            h('Items'),
+            orderTable(
+              (items || []).map((it) => ({ name: it.product_name, qty: it.quantity, unit: formatNZD(it.product_price_nzd), line: formatNZD(it.subtotal_nzd) })),
+              { subtotal: formatNZD(order.subtotal_nzd), shipping: formatNZD(order.shipping_cost_nzd), total: formatNZD(order.total_nzd) },
+            ),
+            h('Customer'),
+            details([
+              ['Name', esc(order.customer_name)],
+              ['Email', esc(order.customer_email)],
+              order.customer_phone ? ['Phone', esc(order.customer_phone)] : null,
+              order.customer_whatsapp ? ['WhatsApp', esc(order.customer_whatsapp)] : null,
+              ['Address', addressLines || 'Not provided'],
+              ['Placed', new Date(order.created_at).toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland' })],
+            ]),
+            order.customer_notes ? h('Notes') + panel(`<span style="white-space:pre-wrap;">${esc(order.customer_notes)}</span>`) : '',
+          ].join(''),
+          footerNote: 'Automatic notification for the store.',
+        }),
       }),
     })
 

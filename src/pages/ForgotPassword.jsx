@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Loader2, ArrowLeft, CheckCircle } from 'lucide-react';
+import FocusLayout from '../components/layout/FocusLayout';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -48,14 +49,14 @@ export default function ForgotPassword() {
 
   if (emailSent) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4 py-10">
+      <FocusLayout>
         <Helmet><title>Check your email | The FastTrack Madrasah</title></Helmet>
-        <div className="w-full max-w-md">
-          <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 sm:p-8 text-center">
-            <div className="inline-flex items-center justify-center h-14 w-14 rounded-full bg-wine-50 mb-5">
-              <CheckCircle className="h-7 w-7 text-wine-600" />
-            </div>
-            <h2 className="text-xl font-semibold text-slate-900 mb-2">Check your email</h2>
+        <div>
+          <div className="bg-white border border-gray-200 rounded-xl p-6 sm:p-8">
+            <p className="inline-flex items-center gap-1.5 text-sm font-medium text-green-700 mb-2">
+              <CheckCircle className="h-4 w-4" /> Sent
+            </p>
+            <h1 className="text-xl font-semibold text-slate-900 mb-2">Check your email</h1>
             <p className="text-sm text-slate-600 mb-1">
               If an account exists for <strong className="text-slate-900">{email}</strong>, a reset link is on its way.
             </p>
@@ -64,31 +65,26 @@ export default function ForgotPassword() {
             </p>
             <Link
               to="/login"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-wine-700 hover:text-wine-800"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-900 hover:text-wine-700"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to login
+              Back to sign in
             </Link>
           </div>
         </div>
-      </div>
+      </FocusLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center px-4 py-10">
-      <Helmet><title>Forgot Password | The FastTrack Madrasah</title></Helmet>
-      <div className="w-full max-w-md">
-        <div className="text-center mb-6">
-          <h1 className="text-2xl font-semibold text-slate-900">The FastTrack Madrasah</h1>
-          <p className="text-sm text-slate-500 mt-1">Flexible. Structured. Tailored.</p>
-        </div>
-
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+    <FocusLayout>
+      <Helmet><title>Reset password | The FastTrack Madrasah</title></Helmet>
+      <div>
+        <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
           <div className="px-6 py-5 border-b border-slate-100">
-            <h2 className="text-base font-semibold text-slate-900">Forgot your password?</h2>
+            <h1 className="text-xl font-semibold text-slate-900">Reset your password</h1>
             <p className="text-sm text-slate-600 mt-1">
-              Enter your email and we'll send you a link to reset it.
+              We will email you a link to set a new one.
             </p>
           </div>
 
@@ -112,7 +108,7 @@ export default function ForgotPassword() {
             <button
               type="submit"
               disabled={loading || !email.trim()}
-              className="w-full inline-flex items-center justify-center px-4 py-2 bg-wine-600 text-white text-sm font-medium rounded-md hover:bg-wine-700 active:bg-wine-800 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors"
+              className="w-full inline-flex items-center justify-center px-4 py-3 bg-wine-700 text-white text-sm font-medium rounded-lg hover:bg-wine-800 active:bg-wine-900 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition-colors"
             >
               {loading ? (
                 <>
@@ -131,15 +127,12 @@ export default function ForgotPassword() {
               className="inline-flex items-center gap-1.5 text-sm text-slate-600 hover:text-slate-900"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to login
+              Back to sign in
             </Link>
           </div>
         </div>
 
-        <p className="text-center text-xs text-slate-500 mt-6">
-          Need help? Email <a href="mailto:salam@tftmadrasah.nz" className="text-wine-700 hover:text-wine-800">salam@tftmadrasah.nz</a>
-        </p>
       </div>
-    </div>
+    </FocusLayout>
   );
 }

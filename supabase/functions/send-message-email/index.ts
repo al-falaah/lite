@@ -2,66 +2,27 @@
 // Edge Function: Send Message Email (Teacher <-> Student Communication)
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { sendEmail } from '../_shared/email.ts';
-import { EMAIL_STYLES, getHeaderHTML, getFooterHTML } from '../_shared/email-template.ts';
+import { a, esc, p, panel, renderEmail } from '../_shared/layout.ts';
 import { getProgram } from '../_shared/programs.ts';
 
 function generateEmailHTML(messageData: any, recipientType: string): string {
-  const { senderName, senderEmail, recipientName, recipientEmail, message, program } = messageData;
-
-  // Get program details from centralized config
+  const { senderName, senderEmail, recipientName, message, program } = messageData;
   const programConfig = getProgram(program);
   const programName = programConfig ? `${programConfig.name} (${programConfig.shortName})` : program;
   const senderRole = recipientType === 'teacher' ? 'Student' : 'Teacher';
 
-  return `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <style>${EMAIL_STYLES}</style>
-    </head>
-    <body>
-      <div class="email-wrapper">
-        <div class="container">
-          ${getHeaderHTML('New Message')}
-
-          <div class="content">
-            <h2 class="greeting">As-salāmu ʿalaykum ${recipientName},</h2>
-
-            <p class="paragraph">
-              You have received a new message from your ${senderRole.toLowerCase()}.
-            </p>
-
-            <div class="from-box">
-              <div class="from-title">From</div>
-              <div class="from-info">
-                <strong>${senderName}</strong><br>
-                ${senderRole}<br>
-                ${programName}
-              </div>
-            </div>
-
-            <div class="message-box">
-              <div class="message-title">Message</div>
-              <div class="message-content">${message}</div>
-            </div>
-
-            <p class="paragraph">
-              You can reply to this message by emailing <a href="mailto:${senderEmail}" style="color: #059669; text-decoration: none; font-weight: 600;">${senderEmail}</a>
-            </p>
-
-            <p class="paragraph" style="font-size: 14px; color: #6b7280; margin-top: 32px;">
-              <strong>Note:</strong> This message was sent through the The FastTrack Madrasah portal. Please maintain professional and respectful communication at all times.
-            </p>
-          </div>
-
-          ${getFooterHTML()}
-        </div>
-      </div>
-    </body>
-    </html>
-  `;
+  const body = [
+    p(`As-salāmu ʿalaykum ${esc(recipientName)},`),
+    p(`New message from your ${senderRole.toLowerCase()}, <strong>${esc(senderName)}</strong>${programName ? ` (${esc(programName)})` : ''}.`),
+    panel(`<span style="white-space:pre-wrap;">${esc(message)}</span>`),
+    p(`Reply by emailing ${a(esc(senderEmail), `mailto:${senderEmail}`)}.`),
+  ].join('');
+  return renderEmail({
+    preheader: `Message from ${senderName}`,
+    heading: `Message from ${esc(senderName)}`,
+    body,
+    footerNote: 'Sent through the madrasah portal.',
+  });
 }
 
 serve(async (req) => {
@@ -97,7 +58,7 @@ serve(async (req) => {
 
     const result = await sendEmail({
       to: messageData.recipientEmail,
-      subject: `Message from ${messageData.senderName} - The FastTrack Madrasah`,
+      subject: `Message from ${messageData.senderName} | The FastTrack Madrasah`,
       html: emailHTML,
       replyTo: messageData.senderEmail,
     });
