@@ -38,7 +38,7 @@ export const MARKETING_TEMPLATES = [
         'They get <strong>25% off</strong> their enrolment when they use it at checkout.',
         'For every <strong>3</strong> who enrol with your code, we send you <strong>$50 NZD</strong>.',
       ]),
-      p('There is no limit on the number of referrals.'),
+      p('Each code can be used up to 10 times. When someone uses your code, we keep a record and contact you when a payment is due.'),
       p(`Questions: reply to this email or write to <a href="mailto:admin@tftmadrasah.nz" style="${LINK}">admin@tftmadrasah.nz</a>.`),
       signoff,
     ].join('\n'),
