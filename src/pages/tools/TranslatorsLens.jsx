@@ -8,6 +8,7 @@ import { supabase } from '../../services/supabase';
 import { getAya, listTranslations, credit } from '../../services/quranenc';
 import { getSuraArabic } from '../../services/quranText';
 import { SURAH_NAMES, AYAH_COUNTS, toArabicDigits } from '../../utils/quran';
+import ToolTitle from '../../components/tools/ToolTitle';
 
 /**
  * Translator's Lens — one āyah, several translations side by side. Words a
@@ -124,13 +125,9 @@ export default function TranslatorsLens() {
         description="See one āyah in several Qur'an translations side by side, with each translator's distinctive word choices and footnotes marked — then tap the Arabic for each word's root."
       />
 
-      <div className="border-b border-gray-200">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-          <h1 className="text-xl sm:text-3xl font-semibold text-gray-900 mb-1.5 tracking-tight">Translator&apos;s Lens</h1>
-          <p className="text-sm sm:text-base text-gray-600 max-w-2xl">
-            One āyah, several translations. See where translators choose different words — every translation is an
-            interpretation — then go back to the Arabic.
-          </p>
+      <div className="bg-white border-b border-gray-200">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-12">
+          <ToolTitle path="/tools/lens" />
           <div className="mt-6 flex flex-col sm:flex-row gap-2.5">
             <SurahSelect value={sura} onChange={(n) => setSura(n)} className="sm:w-72" />
             <div className="flex items-center gap-2">

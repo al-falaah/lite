@@ -1,8 +1,8 @@
 """
 M2 step 3 — parse sentences with Stanza (Arabic UD: tokenize, mwt, pos, lemma, depparse).
 
-Input:  scripts/data/collocations/msa/sentences.tsv   (sid \t aid \t sentence)
-Output: scripts/data/collocations/msa/conllu/<shard>.conllu   (SHARD_SIZE sentences each)
+Input:  scripts/data/collocations/<layer>/sentences.tsv   (sid \t aid \t sentence)
+Output: scripts/data/collocations/<layer>/conllu/<shard>.conllu   (SHARD_SIZE sentences each)
 
 Resumable: finished shards are skipped, a shard is written to .part and renamed when
 complete. Several processes can share the work with --start/--step, e.g. two processes:
@@ -23,6 +23,8 @@ import time
 from pathlib import Path
 
 import stanza
+
+from common import add_layer_arg, layer_dir
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / 'data' / 'collocations' / 'msa'
@@ -82,13 +84,17 @@ def keep_awake():
 
 
 def main():
+    global DATA, OUT
     keep_awake()
     ap = argparse.ArgumentParser()
     ap.add_argument('--start', type=int, default=0, help='first shard index')
     ap.add_argument('--step', type=int, default=1, help='process every Nth shard')
     ap.add_argument('--max-shards', type=int, default=0, help='stop after this many shards (0 = all)')
     ap.add_argument('--threads', type=int, default=0, help='torch threads (0 = default)')
+    add_layer_arg(ap)
     args = ap.parse_args()
+    DATA = layer_dir(args.layer)
+    OUT = DATA / 'conllu'
 
     if args.threads:
         import torch

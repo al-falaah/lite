@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShoppingBag, ArrowLeft, ShoppingCart, Package } from 'lucide-react';
+import { ShoppingCart, Package } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import { storeProducts } from '../services/supabase';
 import { toast } from 'sonner';
@@ -114,21 +114,15 @@ const StorePage = () => {
 
       <div className="min-h-screen bg-white">
         {/* Header */}
-        <div className="bg-white border-b border-gray-200 sticky top-0 z-50 backdrop-blur-sm bg-white/95">
+        <div className="border-b border-gray-200 sticky top-16 z-40 bg-white/95 backdrop-blur-sm">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex justify-between items-center h-16">
-              <Link to="/" className="flex items-center gap-2.5 group">
-                <ShoppingBag className="h-6 w-6 text-wine-600 transition-transform group-hover:scale-105" />
-                <div className="flex flex-col leading-tight -space-y-0.5">
-                  <span className="text-sm font-semibold text-gray-900">Store</span>
-                  <span className="text-xs text-gray-500">Books & Souvenirs</span>
-                </div>
-              </Link>
+              <div>
+                <h1 className="text-lg font-semibold text-gray-900">Store</h1>
+                <p className="text-xs text-gray-500">Books and souvenirs</p>
+              </div>
 
               <div className="flex items-center gap-4">
-                <Link to="/" className="text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors hidden sm:inline">
-                  Home
-                </Link>
                 <button
                   onClick={goToCheckout}
                   className="relative inline-flex items-center gap-2 px-5 py-2.5 bg-wine-900 text-white rounded-lg hover:bg-wine-800 transition-all font-medium shadow-sm hover:shadow-md"
@@ -146,19 +140,9 @@ const StorePage = () => {
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-          {/* Page Header */}
-          <div className="text-center mb-12">
-            <h1 className="text-4xl sm:text-5xl font-bold text-gray-900 mb-4 tracking-tight">
-              Our Store
-            </h1>
-            <p className="text-base text-gray-600 max-w-xl mx-auto leading-relaxed">
-              Browse our curated collection of Islamic books and madrasah souvenirs
-            </p>
-          </div>
-
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
           {/* Category Filter */}
-          <div className="mb-12 flex justify-center">
+          <div className="mb-8 flex sm:justify-start overflow-x-auto">
             <div className="inline-flex flex-wrap gap-2 bg-gray-50 rounded-full p-1.5 border border-gray-200">
               {CATEGORIES.map((category) => (
                 <button
@@ -317,16 +301,6 @@ const StorePage = () => {
             </div>
           )}
 
-          {/* Back to Home */}
-          <div className="mt-16 pt-8 border-t border-gray-200 text-center">
-            <Link
-              to="/"
-              className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-900 font-semibold transition-colors"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to Home
-            </Link>
-          </div>
         </div>
       </div>
     </>

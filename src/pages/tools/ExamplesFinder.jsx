@@ -13,6 +13,7 @@ import HighlightableAyah from '../../components/common/HighlightableAyah';
 import VerseReader from '../../components/common/VerseReader';
 import ArabicKeyboard from '../../components/tools/ArabicKeyboard';
 import { decodeEntities } from '../../utils/text';
+import ToolTitle from '../../components/tools/ToolTitle';
 
 // Surah names for display
 const SURAH_NAMES = {
@@ -513,14 +514,9 @@ function ExamplesFinder() {
         description="Search for any tajweed or Arabic grammar topic and see real Qur'anic examples with scholar-annotated references. Free tool by The FastTrack Madrasah."
       />
       {/* Page header — matches Blog pattern */}
-      <div className="border-b border-gray-200">
+      <div className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-12">
-          <h1 className="text-xl sm:text-3xl font-semibold text-gray-900 mb-2 tracking-tight">
-            Shawaahid (شواهد)
-          </h1>
-          <p className="text-sm sm:text-base text-gray-600 max-w-2xl">
-            Qur'anic Examples Finder — Search for a tajweed or grammar topic to find real examples from the Qur'an.
-          </p>
+          <ToolTitle path="/tools/examples" />
         </div>
       </div>
 
@@ -770,7 +766,7 @@ function ExamplesFinder() {
             /* Empty state */
             <div className="text-center py-20">
               <p className="text-gray-500">
-                Search for a topic above or browse the categories to see examples from the Qur'an.
+                Search a topic or pick a category.
               </p>
             </div>
           )}

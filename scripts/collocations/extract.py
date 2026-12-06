@@ -1,9 +1,9 @@
 """
 M2 step 4 — turn dependency arcs into (lemma, pattern, collocate) pairs.
 
-Input:  scripts/data/collocations/msa/conllu/*.conllu   (from parse.py)
-        scripts/data/collocations/msa/sentences.tsv
-Output: scripts/data/collocations/msa/pairs.pkl
+Input:  scripts/data/collocations/<layer>/conllu/*.conllu   (from parse.py)
+        scripts/data/collocations/<layer>/sentences.tsv
+Output: scripts/data/collocations/<layer>/pairs.pkl
 
 Two passes: pass 1 counts lemmas and pairs; pass 2 collects example candidates only
 for pairs that reach --min-freq. Only finished shards are read, so this can run while
@@ -25,7 +25,7 @@ import pickle
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from common import ARABIC_WORD_RE, FUNCTION_NOUNS, normalise, strip_diacritics
+from common import ARABIC_WORD_RE, FUNCTION_NOUNS, add_layer_arg, layer_dir, normalise, strip_diacritics
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / 'data' / 'collocations' / 'msa'
@@ -110,20 +110,36 @@ def pairs_in(words):
 
 
 def main():
+    global DATA
     ap = argparse.ArgumentParser()
     ap.add_argument('--min-freq', type=int, default=5)
+    add_layer_arg(ap)
     args = ap.parse_args()
+    DATA = layer_dir(args.layer)
 
     shards = sorted(p for p in (DATA / 'conllu').glob('*.conllu'))
     print(f'{len(shards)} parsed shards', flush=True)
 
     # sentence lengths and sources, for picking examples
+    # Classical: sentences from excluded works, or with the altered salawat,
+    # are skipped (see fetch_classical.EXCLUDE_WORKS); the parse is kept as is.
+    skip = set()
+    if args.layer == 'classical':
+        from fetch_classical import ALTERED_SALAWAT, excluded_work
     sent_len, sent_aid = {}, {}
     with open(DATA / 'sentences.tsv', encoding='utf-8') as fh:
         for line in fh:
             sid, aid, text = line.rstrip('\n').split('\t', 2)
+            if args.layer == 'classical' and (excluded_work(aid) or ALTERED_SALAWAT.search(text)):
+                skip.add(int(sid))
+                continue
             sent_len[int(sid)] = len(text.split())
             sent_aid[int(sid)] = aid
+    if skip:
+        print(f'skipping {len(skip):,} sentences (excluded works / altered salawat)', flush=True)
+
+    def read_kept(paths):
+        return ((sid, words) for sid, words in read_sentences(paths) if sid not in skip)
 
     # pass 1: counts
     lemma_freq = Counter()
@@ -132,7 +148,7 @@ def main():
     prep_freq = Counter()
     pair_freq = Counter()
     n_sent = n_words = 0
-    for sid, words in read_sentences(shards):
+    for sid, words in read_kept(shards):
         n_sent += 1
         n_words += sent_len.get(sid, 0)
         for w in words:
@@ -151,7 +167,7 @@ def main():
 
     # pass 2: example candidates (prefer 8-25 words, then shorter), one per article at most
     cands = defaultdict(list)  # pair -> [(rank, sid, hws, dws)]
-    for sid, words in read_sentences(shards):
+    for sid, words in read_kept(shards):
         n = sent_len.get(sid, 99)
         rank = (0 if 8 <= n <= 25 else 1, n)
         for pat, hk, ck, prep, hws, dws in pairs_in(words):

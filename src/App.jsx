@@ -65,6 +65,7 @@ import SplashScreen from './components/SplashScreen';
 import AdminRoute from './components/common/AdminRoute';
 import RoleRoute from './components/common/RoleRoute';
 import ScrollToTop from './components/common/ScrollToTop';
+import PublicLayout from './components/layout/PublicLayout';
 
 // Detect PWA standalone mode
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches
@@ -106,9 +107,19 @@ function AppRoutes() {
     <div className="min-h-screen bg-gray-50">
       <Routes>
         {/* Public Routes */}
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/mission" element={<OurMission />} />
-        <Route path="/programs" element={<Programs />} />
+        {/* Public pages: shared header and footer */}
+        <Route element={<PublicLayout />}>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/mission" element={<OurMission />} />
+          <Route path="/programs" element={<Programs />} />
+          <Route path="/vacancies" element={<VacanciesPage />} />
+          <Route path="/blog" element={<Blog />} />
+          <Route path="/blog/:slug" element={<BlogPost />} />
+          <Route path="/faqs" element={<FAQs />} />
+          <Route path="/store" element={<StorePage />} />
+          <Route path="/verify" element={<VerifyCertificate />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
         <Route path="/apply" element={<ApplicationPage />} />
         <Route path="/payment" element={<StripePaymentPage />} />
         <Route path="/payment-success" element={<PaymentSuccessPage />} />
@@ -117,19 +128,13 @@ function AppRoutes() {
         <Route path="/student/test/:programId/:type/:milestoneIndex?" element={<MilestoneTest />} />
         <Route path="/student/drill/:quizId" element={<DrillPlayer />} />
         <Route path="/enroll-additional" element={<EnrollAdditionalProgram />} />
-        <Route path="/vacancies" element={<VacanciesPage />} />
         <Route path="/teacher" element={<TeacherPortal />} />
         <Route path="/teacher/students/:studentId" element={<TeacherStudentDetail />} />
-        <Route path="/blog" element={<Blog />} />
-        <Route path="/blog/:slug" element={<BlogPost />} />
-        <Route path="/faqs" element={<FAQs />} />
         <Route path="/resources" element={<Navigate to="/blog" replace />} />
         <Route path="/resources/*" element={<Navigate to="/blog" replace />} />
-        <Route path="/store" element={<StorePage />} />
         <Route path="/store/order" element={<StoreOrderPage />} />
         <Route path="/store/order-confirmation" element={<StoreOrderConfirmation />} />
         <Route path="/unsubscribe" element={<Unsubscribe />} />
-        <Route path="/verify" element={<VerifyCertificate />} />
 
         {/* Auth Routes */}
         <Route path="/login" element={<Login />} />
@@ -245,8 +250,6 @@ function AppRoutes() {
           <Route path="tajweed-test/*" element={<TajweedTest />} />
         </Route>
 
-        {/* Fallback - 404 Page */}
-        <Route path="*" element={<NotFoundPage />} />
       </Routes>
 
       <Toaster position="top-right" duration={3000} closeButton />

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, ChevronDown, ChevronRight, X, Loader2, Languages, Link2, Check, BookOpen } from 'lucide-react';
 import ArabicKeyboard from '../../components/tools/ArabicKeyboard';
+import ToolTitle from '../../components/tools/ToolTitle';
 
 /**
  * Mawsūʿah — Hadith Encyclopedia. Search and browse the translated Prophetic
@@ -213,15 +214,9 @@ export default function HadithEncyclopedia() {
         description="Search and read authentic Prophetic hadith in over 70 languages — each with its grade, source, explanation and benefits, beside the original Arabic. Data from HadeethEnc.com."
       />
 
-      <div className="border-b border-gray-200">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-          <h1 className="text-xl sm:text-3xl font-semibold text-gray-900 mb-1.5 sm:mb-2 tracking-tight">
-            Mawsūʿah <span className="font-arabic text-gray-500" dir="rtl">(موسوعة)</span>
-          </h1>
-          <p className="text-sm sm:text-base text-gray-600 max-w-2xl">
-            Hadith Encyclopedia — search and read authentic hadith in your own language, with grade, source,
-            explanation and benefits beside the original Arabic.
-          </p>
+      <div className="bg-white border-b border-gray-200">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-12">
+          <ToolTitle path="/tools/hadith" />
 
           {/* Language + search */}
           <form onSubmit={runSearch} className="mt-6 flex flex-col sm:flex-row gap-2.5">

@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import VerseReader from '../../components/common/VerseReader';
 import ArabicKeyboard from '../../components/tools/ArabicKeyboard';
 import { toMushafFont } from '../../utils/quran';
+import ToolTitle from '../../components/tools/ToolTitle';
 
 const SURAH_NAMES = {
   1: 'Al-Fatihah', 2: 'Al-Baqarah', 3: 'Aal-Imran', 4: 'An-Nisa', 5: 'Al-Maidah',
@@ -202,14 +203,9 @@ function RootExplorer() {
         description="Enter any Arabic word to discover its root, derived forms, verb patterns, and every Qur'anic occurrence. Free morphology tool by The FastTrack Madrasah."
       />
       {/* Header */}
-      <div className="border-b border-gray-200">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
-          <h1 className="text-2xl sm:text-3xl font-semibold text-gray-900 mb-2 tracking-tight">
-            Tasreef (تصريف)
-          </h1>
-          <p className="text-sm sm:text-base text-gray-600">
-            Root Word Explorer — Enter any Arabic word or root letters to explore its Qur'anic morphology — root, pattern, derived forms, and every occurrence.
-          </p>
+      <div className="bg-white border-b border-gray-200">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-12">
+          <ToolTitle path="/tools/roots" />
           {data && (
             <p className="text-xs text-gray-400 mt-2">
               {data.meta.totalRoots.toLocaleString()} roots across {data.meta.totalWords.toLocaleString()} unique words
@@ -436,7 +432,7 @@ function RootExplorer() {
         {!result && (
           <div className="text-center py-12 text-gray-400">
             <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-50" />
-            <p className="text-base">Search for any Arabic word to discover its root</p>
+            <p className="text-base">Search any Arabic word to see its root</p>
             <p className="text-sm mt-1">Covers all 77,000+ words of the Qur'an</p>
           </div>
         )}

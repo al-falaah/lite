@@ -21,6 +21,7 @@ import { ArrowLeft, Play, Users, Hash, ListChecks, Download, Printer, RotateCcw 
 import { supabase } from '../../services/supabase';
 import { TAJWEED_CATEGORIES } from '../../utils/topicMap';
 import { toArabicDigits } from '../../utils/quran';
+import ToolTitle from '../../components/tools/ToolTitle';
 
 // ---------- Surah names (matches other tools) ----------
 const SURAH_NAMES = {
@@ -213,18 +214,14 @@ function Setup() {
         <div className="max-w-4xl mx-auto px-4 sm:px-6">
           <Link
             to="/tools"
-            className="inline-flex items-center gap-1 text-sm text-wine-700 hover:text-wine-800 mb-4"
+            className="hidden sm:inline-flex items-center gap-1 text-sm text-wine-700 hover:text-wine-800 mb-4"
           >
             <ArrowLeft className="h-4 w-4" />
             All tools
           </Link>
 
           <div className="mb-8">
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">Tajweed Test Runner</h1>
-            <p className="text-gray-600">
-              Configure a live quiz session, then present it to your class. Students take
-              turns picking numbers; you score answers on the fly. Results are printable.
-            </p>
+            <ToolTitle path="/tools/tajweed-test" />
           </div>
 
           {/* How to use — collapsed by default */}

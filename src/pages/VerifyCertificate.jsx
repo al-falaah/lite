@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useSearchParams, Link } from 'react-router-dom';
 import { createClient } from '@supabase/supabase-js';
-import { CheckCircle, XCircle, Search, Award, Loader2, ArrowLeft } from 'lucide-react';
+import { CheckCircle, XCircle, Search, Loader2 } from 'lucide-react';
 import { PROGRAMS } from '../config/programs';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -63,28 +63,12 @@ export default function VerifyCertificate() {
         <title>Verify Certificate | The FastTrack Madrasah</title>
       </Helmet>
 
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-wine-50/30">
-        {/* Header */}
-        <div className="bg-white border-b border-gray-200">
-          <div className="max-w-3xl mx-auto px-4 py-4 flex items-center gap-3">
-            <Link to="/" className="text-gray-400 hover:text-gray-600">
-              <ArrowLeft className="h-5 w-5" />
-            </Link>
-            <div className="flex items-center gap-2">
-              <img src="/favicon-wine.svg" className="h-7 w-7" alt="Logo" />
-              <span className="font-semibold text-gray-900 text-sm">The FastTrack Madrasah</span>
-            </div>
-          </div>
-        </div>
-
+      <div className="min-h-[60vh] bg-gray-50">
         <div className="max-w-xl mx-auto px-4 py-12">
-          <div className="text-center mb-8">
-            <div className="w-14 h-14 bg-wine-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Award className="h-7 w-7 text-wine-600" />
-            </div>
-            <h1 className="text-2xl font-bold text-gray-900 mb-2">Verify Certificate</h1>
-            <p className="text-gray-500 text-sm">
-              Enter a certificate verification code to confirm its authenticity.
+          <div className="mb-8">
+            <h1 className="font-display text-3xl font-semibold tracking-tight text-gray-900">Verify a certificate</h1>
+            <p className="mt-2 text-gray-600">
+              Enter the code printed on the certificate.
             </p>
           </div>
 
