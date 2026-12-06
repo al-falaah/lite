@@ -3,37 +3,25 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import useIdleTimeout from '../hooks/useIdleTimeout';
-import {
-  LogOut,
-  FileText,
-  Users,
-  Calendar,
-  CheckCircle,
-  Clock,
-  XCircle,
-  Eye,
-  Check,
-  X,
-  Send,
-  Copy,
-  Loader2,
-  RefreshCw,
-  AlertCircle,
-  UserCheck,
-  Home,
-  ArrowLeft,
-  Mail,
-  Phone,
-  Award
-} from 'lucide-react';
+import { FileText, Users, Calendar, CheckCircle, Clock, XCircle, Eye, Check, X, Loader2, RefreshCw, AlertCircle, UserCheck, Mail, Phone, Award } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { applications, supabaseUrl, supabaseAnonKey } from '../services/supabase';
 import Button from '../components/common/Button';
+import PortalHeader from '../components/layout/PortalHeader';
 import Card from '../components/common/Card';
 import AdminStudentsList from './AdminStudentsList';
 import ClassScheduler from '../components/admin/ClassScheduler';
 import AdminTeachersList from './AdminTeachersList';
 import CertificateManager from '../components/admin/CertificateManager';
+
+const ADMIN_TABS = [
+  { id: 'applications', label: 'Applications', icon: FileText },
+  { id: 'students', label: 'Students', icon: Users },
+  { id: 'availability', label: 'Scheduling', icon: Calendar },
+  { id: 'teachers', label: 'Teachers', icon: UserCheck },
+  { id: 'calendar', label: 'Calendar', icon: Calendar },
+  { id: 'certificates', label: 'Certificates', icon: Award },
+];
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -391,139 +379,16 @@ const AdminDashboard = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <Helmet><title>Admin Dashboard | The FastTrack Madrasah</title></Helmet>
-      {/* Navigation */}
-      <nav className="bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center min-w-0">
-              <img src="/favicon-wine.svg" alt="The FastTrack Madrasah Logo" className="h-8 w-8 flex-shrink-0" />
-              <span className="ml-2 text-base sm:text-xl font-brand font-bold text-gray-900 truncate">
-                <span className="hidden sm:inline">The FastTrack Madrasah </span>Admin
-              </span>
-            </div>
-            <div className="flex items-center gap-2 sm:gap-4">
-              <button
-                onClick={() => navigate(-1)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm text-wine-600 hover:text-wine-700 hover:bg-wine-50 rounded-lg transition-colors font-medium"
-              >
-                <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                <span className="hidden sm:inline">Back</span>
-              </button>
-              <span className="text-xs sm:text-sm text-gray-600 hidden md:inline truncate max-w-[120px]">
-                {profile?.full_name || 'Admin'}
-              </span>
-              <Button variant="secondary" onClick={handleLogout} className="text-xs sm:text-sm px-2 sm:px-4 py-1.5 sm:py-2">
-                <LogOut className="h-3 w-3 sm:h-4 sm:w-4 sm:mr-2" />
-                <span className="hidden sm:inline">Logout</span>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </nav>
-
-      {/* Tabs */}
-      <div className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <nav className="flex gap-2 overflow-x-auto scrollbar-hide py-2" aria-label="Tabs">
-            <button
-              onClick={() => setActiveTab('applications')}
-              className={`group relative flex items-center gap-2.5 px-5 py-2.5 text-sm font-medium rounded-lg whitespace-nowrap transition-all duration-200 ${
-                activeTab === 'applications'
-                  ? 'bg-wine-50 text-wine-700 shadow-sm ring-1 ring-wine-600/10'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-              }`}
-            >
-              <FileText className={`h-4 w-4 transition-transform group-hover:scale-110 ${
-                activeTab === 'applications' ? 'text-wine-600' : 'text-gray-400'
-              }`} />
-              <span className="font-semibold">Applications</span>
-              {activeTab === 'applications' && (
-                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-0.5 bg-wine-600 rounded-full"></span>
-              )}
-            </button>
-            <button
-              onClick={() => setActiveTab('students')}
-              className={`group relative flex items-center gap-2.5 px-5 py-2.5 text-sm font-medium rounded-lg whitespace-nowrap transition-all duration-200 ${
-                activeTab === 'students'
-                  ? 'bg-wine-50 text-wine-700 shadow-sm ring-1 ring-wine-600/10'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-              }`}
-            >
-              <Users className={`h-4 w-4 transition-transform group-hover:scale-110 ${
-                activeTab === 'students' ? 'text-wine-600' : 'text-gray-400'
-              }`} />
-              <span className="font-semibold">Students</span>
-              {activeTab === 'students' && (
-                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-0.5 bg-wine-600 rounded-full"></span>
-              )}
-            </button>
-            <button
-              onClick={() => setActiveTab('availability')}
-              className={`group relative flex items-center gap-2.5 px-5 py-2.5 text-sm font-medium rounded-lg whitespace-nowrap transition-all duration-200 ${
-                activeTab === 'availability'
-                  ? 'bg-wine-50 text-wine-700 shadow-sm ring-1 ring-wine-600/10'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-              }`}
-            >
-              <Calendar className={`h-4 w-4 transition-transform group-hover:scale-110 ${
-                activeTab === 'availability' ? 'text-wine-600' : 'text-gray-400'
-              }`} />
-              <span className="font-semibold">Scheduling</span>
-              {activeTab === 'availability' && (
-                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-0.5 bg-wine-600 rounded-full"></span>
-              )}
-            </button>
-            <button
-              onClick={() => setActiveTab('teachers')}
-              className={`group relative flex items-center gap-2.5 px-5 py-2.5 text-sm font-medium rounded-lg whitespace-nowrap transition-all duration-200 ${
-                activeTab === 'teachers'
-                  ? 'bg-wine-50 text-wine-700 shadow-sm ring-1 ring-wine-600/10'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-              }`}
-            >
-              <UserCheck className={`h-4 w-4 transition-transform group-hover:scale-110 ${
-                activeTab === 'teachers' ? 'text-wine-600' : 'text-gray-400'
-              }`} />
-              <span className="font-semibold">Teachers</span>
-              {activeTab === 'teachers' && (
-                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-0.5 bg-wine-600 rounded-full"></span>
-              )}
-            </button>
-            <button
-              onClick={() => setActiveTab('calendar')}
-              className={`group relative flex items-center gap-2.5 px-5 py-2.5 text-sm font-medium rounded-lg whitespace-nowrap transition-all duration-200 ${
-                activeTab === 'calendar'
-                  ? 'bg-wine-50 text-wine-700 shadow-sm ring-1 ring-wine-600/10'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-              }`}
-            >
-              <Calendar className={`h-4 w-4 transition-transform group-hover:scale-110 ${
-                activeTab === 'calendar' ? 'text-wine-600' : 'text-gray-400'
-              }`} />
-              <span className="font-semibold">Calendar</span>
-              {activeTab === 'calendar' && (
-                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-0.5 bg-wine-600 rounded-full"></span>
-              )}
-            </button>
-            <button
-              onClick={() => setActiveTab('certificates')}
-              className={`group relative flex items-center gap-2.5 px-5 py-2.5 text-sm font-medium rounded-lg whitespace-nowrap transition-all duration-200 ${
-                activeTab === 'certificates'
-                  ? 'bg-wine-50 text-wine-700 shadow-sm ring-1 ring-wine-600/10'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-              }`}
-            >
-              <Award className={`h-4 w-4 transition-transform group-hover:scale-110 ${
-                activeTab === 'certificates' ? 'text-wine-600' : 'text-gray-400'
-              }`} />
-              <span className="font-semibold">Certificates</span>
-              {activeTab === 'certificates' && (
-                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-12 h-0.5 bg-wine-600 rounded-full"></span>
-              )}
-            </button>
-          </nav>
-        </div>
-      </div>
+      <PortalHeader
+        title="Admin"
+        user={profile?.full_name}
+        back={{ to: profile?.role === 'director' ? '/director' : '/registrar', label: 'Hub' }}
+        onSignOut={handleLogout}
+        tabs={ADMIN_TABS}
+        active={activeTab}
+        onTab={setActiveTab}
+        width="max-w-7xl"
+      />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {activeTab === 'applications' && (

@@ -1004,7 +1004,7 @@ export default function StudentLessons({
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--mq-accent,#16c476)] text-white text-sm font-medium hover:bg-[var(--mq-accent-deep,#0fa863)] transition-colors"
                 >
                   <HelpCircle className="h-4 w-4" />
-                  Let's Go and Drill
+                  Start the drill
                 </button>
               </div>
             )}

@@ -17,7 +17,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { sendEmail } from '../_shared/email.ts';
-import { EMAIL_STYLES, getHeaderHTML, getFooterHTML } from '../_shared/email-template.ts';
+import { a, button, esc, p, renderEmail, signoff } from '../_shared/layout.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -25,58 +25,15 @@ const corsHeaders = {
 };
 
 function buildEmailHTML({ recoveryLink, fullName, appUrl }: { recoveryLink: string; fullName?: string | null; appUrl: string }) {
-  const greeting = fullName ? `As-salāmu ʿalaykum ${fullName},` : 'As-salāmu ʿalaykum,';
-  return `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <style>${EMAIL_STYLES}</style>
-</head>
-<body>
-  <div class="email-wrapper">
-    <div class="container">
-      ${getHeaderHTML('Reset your password', 'We received a request to reset your password')}
-
-      <div class="content">
-        <h2 class="greeting">${greeting}</h2>
-
-        <p class="paragraph">We received a request to reset the password for your account. Click the button below to set a new password.</p>
-
-        <div class="highlight-box">
-          <h3>Set a new password</h3>
-          <p style="margin: 16px 0; font-size: 15px; color: #92400e; line-height: 1.7;">
-            Click the button below to set a new password. This link will expire in 1 hour.
-          </p>
-          <center style="margin: 24px 0;">
-            <a href="${recoveryLink}" class="cta-button" style="background: #059669; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 16px; display: inline-block;">Reset password →</a>
-          </center>
-          <p style="margin: 20px 0 0 0; font-size: 14px; color: #92400e; line-height: 1.7;">
-            <strong>Security tip:</strong> Choose a strong password — at least 8 characters with a mix of letters, numbers, and symbols.
-          </p>
-        </div>
-
-        <p class="paragraph" style="margin-top: 32px;">
-          If you didn't request this reset, you can safely ignore this email — your password won't be changed.
-        </p>
-
-        <p class="paragraph" style="margin-top: 36px;">
-          Need help? Reach out to <a href="mailto:salam@tftmadrasah.nz" style="color: #059669; text-decoration: none; font-weight: 600;">salam@tftmadrasah.nz</a>.
-        </p>
-
-        <p class="paragraph" style="margin-top: 36px; padding-top: 24px; border-top: 2px solid #e5e7eb;">
-          Jazaakumullaahu Khayran,<br>
-          <strong style="color: #059669;">The FastTrack Madrasah Team</strong>
-        </p>
-      </div>
-
-      ${getFooterHTML()}
-    </div>
-  </div>
-</body>
-</html>
-`;
+  const body = [
+    p(fullName ? `As-salāmu ʿalaykum ${esc(fullName)},` : 'As-salāmu ʿalaykum,'),
+    p('We received a request to reset your password. The link expires in 1 hour.'),
+    button('Set a new password', recoveryLink),
+    p('If you did not ask for this, ignore this email. Your password stays the same.', { muted: true }),
+    p(`Help: ${a('salam@tftmadrasah.nz', 'mailto:salam@tftmadrasah.nz')}`),
+    signoff(),
+  ].join('');
+  return renderEmail({ preheader: 'Set a new password. The link expires in 1 hour.', heading: 'Reset your password', body });
 }
 
 serve(async (req) => {
@@ -146,7 +103,7 @@ serve(async (req) => {
 
     const result = await sendEmail({
       to: trimmedEmail,
-      subject: 'Reset your password — The FastTrack Madrasah',
+      subject: 'Reset your password | The FastTrack Madrasah',
       html,
     });
 

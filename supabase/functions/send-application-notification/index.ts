@@ -1,5 +1,6 @@
 // @ts-nocheck — Deno edge function (URL imports + Deno global are valid)
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+import { renderEmail, esc, p, h, button, details, panel, SITE } from '../_shared/layout.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getProgram } from '../_shared/programs.ts'
 
@@ -58,69 +59,32 @@ serve(async (req) => {
       body: JSON.stringify({
         from: 'The FastTrack Madrasah <noreply@tftmadrasah.nz>',
         to: [ADMIN_EMAIL],
-        subject: `New Application: ${application.full_name} (${programName})`,
-        html: `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-            <h2 style="color: #059669;">New Application Received</h2>
-
-            <p>A new student application has been submitted and requires your review.</p>
-
-            <div style="background-color: #d1fae5; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #059669;">
-              <p style="margin: 0; font-size: 16px; font-weight: 600; color: #065f46;">
-                Program: ${programName}
-              </p>
-            </div>
-
-            <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
-              <h3 style="margin-top: 0;">Applicant Information</h3>
-
-              <p><strong>Full Name:</strong> ${application.full_name}</p>
-              <p><strong>Email:</strong> ${application.email}</p>
-              <p><strong>Phone:</strong> ${application.phone}</p>
-              <p><strong>Date of Birth:</strong> ${application.date_of_birth ? new Date(application.date_of_birth).toLocaleDateString() : 'Not provided'}</p>
-              <p><strong>Gender:</strong> ${application.gender || 'Not provided'}</p>
-            </div>
-
-            <div style="background-color: #f9fafb; padding: 20px; border-radius: 8px; margin: 20px 0;">
-              <h3 style="margin-top: 0;">Islamic Background</h3>
-
-              <p><strong>Can Read Quran:</strong> ${application.can_read_quran ? 'Yes' : 'No'}</p>
-              ${application.can_read_quran && application.tajweed_level ? `<p><strong>Tajweed Level:</strong> ${application.tajweed_level}</p>` : ''}
-              <p><strong>Studied Arabic:</strong> ${application.has_studied_arabic ? 'Yes' : 'No'}</p>
-              ${application.has_studied_arabic && application.arabic_level ? `<p><strong>Arabic Level:</strong> ${application.arabic_level}</p>` : ''}
-            </div>
-
-            ${application.motivation ? `
-              <div style="background-color: #fef3c7; padding: 20px; border-radius: 8px; margin: 20px 0;">
-                <h3 style="margin-top: 0;">Motivation & Goals</h3>
-                <p style="white-space: pre-wrap;">${application.motivation}</p>
-              </div>
-            ` : ''}
-
-            <div style="margin: 30px 0;">
-              <p><strong>Submitted:</strong> ${new Date(application.submitted_at).toLocaleString()}</p>
-            </div>
-
-            <div style="margin: 30px 0; text-align: center;">
-              <a href="${Deno.env.get('APP_URL') || 'https://tftmadrasah.nz'}/admin"
-                 style="display: inline-block; background-color: #059669; color: white; padding: 16px 32px; text-decoration: none; border-radius: 8px; font-size: 16px; font-weight: 600;">
-                Review Application in Admin Dashboard
-              </a>
-            </div>
-
-            <div style="margin: 20px 0; text-align: center; padding: 15px; background-color: #f3f4f6; border-radius: 6px;">
-              <p style="margin: 0; color: #6b7280; font-size: 14px;">
-                Or copy this link: <br>
-                <strong style="color: #059669;">${Deno.env.get('APP_URL') || 'https://tftmadrasah.nz'}/admin</strong>
-              </p>
-            </div>
-
-            <hr style="margin: 30px 0; border: none; border-top: 1px solid #e5e7eb;">
-            <p style="font-size: 12px; color: #6b7280;">
-              This is an automated notification. You can manage this application from your admin dashboard.
-            </p>
-          </div>
-        `,
+        subject: `New application: ${application.full_name}, ${programConfig?.shortName || application.program}`,
+        html: renderEmail({
+          preheader: `${application.full_name} applied for ${programName}.`,
+          heading: 'New application',
+          body: [
+            p(`<strong>${esc(application.full_name)}</strong> applied for <strong>${esc(programName)}</strong>.`),
+            button('Review in admin', `${Deno.env.get('APP_URL') || SITE}/admin`),
+            h('Applicant'),
+            details([
+              ['Email', esc(application.email)],
+              ['Phone', esc(application.phone)],
+              ['Date of birth', application.date_of_birth ? new Date(application.date_of_birth).toLocaleDateString('en-NZ') : 'Not given'],
+              ['Gender', esc(application.gender || 'Not given')],
+              ['Submitted', new Date(application.submitted_at).toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland' })],
+            ]),
+            h('Background'),
+            details([
+              ['Reads the Qur’an', application.can_read_quran ? 'Yes' : 'No'],
+              application.can_read_quran && application.tajweed_level ? ['Tajwīd level', esc(application.tajweed_level)] : null,
+              ['Studied Arabic', application.has_studied_arabic ? 'Yes' : 'No'],
+              application.has_studied_arabic && application.arabic_level ? ['Arabic level', esc(application.arabic_level)] : null,
+            ]),
+            application.motivation ? h('Motivation') + panel(`<span style="white-space:pre-wrap;">${esc(application.motivation)}</span>`) : '',
+          ].join(''),
+          footerNote: 'Automatic notification for admissions.',
+        }),
       }),
     })
 

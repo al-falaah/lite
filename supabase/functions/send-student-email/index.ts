@@ -3,6 +3,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { sendEmail } from '../_shared/email.ts';
 import { EMAIL_STYLES, getHeaderHTML, getFooterHTML } from '../_shared/email-template.ts';
+import { renderEmail, esc, p, signoff } from '../_shared/layout.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -74,45 +75,27 @@ serve(async (req) => {
     }
 
     const getEmailHtml = (student: any) => {
+      const personalisedSubject = substituteVariables(subject, student);
+
       if (isHtml) {
-        // Template path: resolve shared shell placeholders + substitute variables.
-        const resolved = resolveTemplate(message);
-        return substituteVariables(resolved, student);
+        // Legacy: a full HTML document using the old __HEADER__/__FOOTER__ placeholders.
+        if (/<html[\s>]/i.test(message)) {
+          return substituteVariables(resolveTemplate(message), student);
+        }
+        // Template body: wrap in the shared layout.
+        return renderEmail({ heading: esc(personalisedSubject), body: substituteVariables(message, student) });
       }
 
-      // Plain-text message — wrap in default shell.
-      const personalisedMessage = substituteVariables(message, student);
-      const personalisedSubject = substituteVariables(subject, student);
-      return `
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <style>${EMAIL_STYLES}</style>
-</head>
-<body>
-  <div class="email-wrapper">
-    <div class="container">
-      ${getHeaderHTML(personalisedSubject)}
-
-      <div class="content">
-        <h2 class="greeting">As-salāmu ʿalaykum ${student.full_name},</h2>
-
-        <div style="color: #4a5568; font-size: 16px; line-height: 1.8; white-space: pre-wrap;">${personalisedMessage}</div>
-
-        <p class="paragraph" style="margin-top: 36px; padding-top: 24px; border-top: 2px solid #e5e7eb;">
-          Jazaakumullaahu Khayran,<br>
-          <strong style="color: #059669;">The FastTrack Madrasah Team</strong>
-        </p>
-      </div>
-
-      ${getFooterHTML()}
-    </div>
-  </div>
-</body>
-</html>
-      `;
+      // Plain-text message: escape, keep line breaks, add greeting and sign-off.
+      const text = esc(substituteVariables(message, student));
+      return renderEmail({
+        heading: esc(personalisedSubject),
+        body: [
+          p(`As-salāmu ʿalaykum ${esc(student.full_name)},`),
+          `<div style="margin:0 0 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#374151;white-space:pre-wrap;">${text}</div>`,
+          signoff(),
+        ].join(''),
+      });
     };
 
     // Sequential send with 100ms delay to stay under Resend's 10/sec rate limit.

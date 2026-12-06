@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Shield, UserCog, ArrowLeft, Ban, Trash2, RotateCcw, AlertTriangle } from 'lucide-react';
+import { Shield, UserCog, Ban, Trash2, RotateCcw, AlertTriangle } from 'lucide-react';
+import PortalHeader from '../components/layout/PortalHeader';
 import { toast } from 'sonner';
 import { supabase } from '../services/supabase';
 import Button from '../components/common/Button';
@@ -48,7 +49,6 @@ const ROLES = [
 ];
 
 const AdminRoles = () => {
-  const navigate = useNavigate();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingProgress, setLoadingProgress] = useState(0);
@@ -276,25 +276,12 @@ const AdminRoles = () => {
         <title>User Control | The FastTrack Madrasah</title>
       </Helmet>
 
+      <PortalHeader title="User control" back={{ to: '/director', label: 'Director' }} width="max-w-4xl" />
       <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
         <div className="max-w-4xl mx-auto">
-          {/* Header */}
-          <div className="mb-8">
-            <button
-              onClick={() => navigate(-1)}
-              className="inline-flex items-center gap-1.5 text-sm text-wine-600 hover:text-wine-700 transition-colors font-medium mb-4"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back
-            </button>
-            <div className="flex items-center gap-3 mb-2">
-              <Shield className="h-8 w-8 text-wine-600" />
-              <h1 className="text-3xl font-bold text-gray-900">User Control</h1>
-            </div>
-            <p className="text-gray-600">
-              Manage roles, suspend, or delete users. Director role has full access to everything.
-            </p>
-          </div>
+          <p className="mb-6 text-gray-600">
+            Change roles, suspend or delete users. Directors have full access.
+          </p>
 
           {/* Role Descriptions */}
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">

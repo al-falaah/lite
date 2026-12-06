@@ -1,5 +1,6 @@
 // @ts-nocheck — Deno edge function (URL imports + Deno global are valid)
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+import { renderEmail, esc, p, button, details, a, signoff } from '../_shared/layout.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
@@ -83,40 +84,24 @@ serve(async (req) => {
           body: JSON.stringify({
             from: 'The FastTrack Madrasah <noreply@tftmadrasah.nz>',
             to: [payment.students.email],
-            subject: 'Payment Verified - Additional Payment Needed',
-            html: `
-              <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-                <h2 style="color: #059669;">Payment Verified ✓</h2>
-
-                <p>Dear ${payment.students.full_name},</p>
-
-                <p>Your payment of <strong>$${payment.amount.toFixed(2)}</strong> has been successfully verified and recorded. Thank you!</p>
-
-                <div style="background-color: #fef3c7; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #f59e0b;">
-                  <h3 style="margin-top: 0; color: #92400e;">⚠️ Enrollment Status</h3>
-                  <p>To complete your enrollment, a minimum first payment of <strong>$75 NZD</strong> is required.</p>
-                  <p><strong>Paid so far:</strong> $${totalPaid.toFixed(2)}<br>
-                  <strong>Still needed:</strong> $${remaining.toFixed(2)}</p>
-                </div>
-
-                <p>Please make an additional payment of at least <strong>$${remaining.toFixed(2)}</strong> to activate your enrollment and receive your welcome email with student details.</p>
-
-                <p style="margin-top: 30px;">
-                  <a href="${appUrl}/payment" style="display: inline-block; background-color: #059669; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px;">
-                    Upload Another Payment →
-                  </a>
-                </p>
-
-                <p>If you have any questions, please contact us at <a href="mailto:admin@tftmadrasah.nz">admin@tftmadrasah.nz</a>.</p>
-
-                <p style="margin-top: 30px;">Best regards,<br>The FastTrack Madrasah</p>
-
-                <hr style="margin: 30px 0; border: none; border-top: 1px solid #e5e7eb;">
-                <p style="font-size: 12px; color: #6b7280;">
-                  This is an automated message. Please do not reply to this email.
-                </p>
-              </div>
-            `,
+            subject: 'Payment verified: more needed to enrol',
+            html: renderEmail({
+              preheader: `Payment verified. $${remaining.toFixed(2)} more is needed to enrol.`,
+              heading: 'Payment verified',
+              body: [
+                p(`As-salāmu ʿalaykum ${esc(payment.students.full_name)},`),
+                p(`Your payment of <strong>$${payment.amount.toFixed(2)} NZD</strong> is verified. Jazākumullāhu khayran.`),
+                p('Enrolment needs a first payment of at least $75 NZD.'),
+                details([
+                  ['Paid so far', `$${totalPaid.toFixed(2)} NZD`],
+                  ['Still needed', `<strong>$${remaining.toFixed(2)} NZD</strong>`],
+                ]),
+                p('Once the remainder is paid you will be enrolled and receive your student details.'),
+                button('Upload another payment', `${appUrl}/payment`),
+                p(`Questions: ${a('admin@tftmadrasah.nz', 'mailto:admin@tftmadrasah.nz')}`),
+                signoff(),
+              ].join(''),
+            }),
           }),
         })
 
@@ -201,33 +186,23 @@ serve(async (req) => {
       body: JSON.stringify({
         from: 'The FastTrack Madrasah <noreply@tftmadrasah.nz>',
         to: [payment.students.email],
-        subject: 'Payment Verified - The FastTrack Madrasah',
-        html: `
-          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-            <h2 style="color: #059669;">Payment Verified ✓</h2>
-
-            <p>Dear ${payment.students.full_name},</p>
-
-            <p>We are pleased to confirm that your payment has been successfully verified.</p>
-
-            <div style="background-color: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
-              <h3 style="margin-top: 0;">Payment Details</h3>
-              <p><strong>Amount:</strong> $${payment.amount.toFixed(2)}</p>
-              <p><strong>Academic Year:</strong> Year ${payment.academic_year}</p>
-              <p><strong>Payment Date:</strong> ${new Date(payment.verified_at).toLocaleDateString()}</p>
-              <p><strong>Remaining Balance:</strong> $${payment.students.balance_remaining.toFixed(2)}</p>
-            </div>
-
-            <p>Thank you for your prompt payment. If you have any questions, please don't hesitate to contact us.</p>
-
-            <p style="margin-top: 30px;">Best regards,<br>The FastTrack Madrasah</p>
-
-            <hr style="margin: 30px 0; border: none; border-top: 1px solid #e5e7eb;">
-            <p style="font-size: 12px; color: #6b7280;">
-              This is an automated message. Please do not reply to this email.
-            </p>
-          </div>
-        `,
+        subject: 'Payment verified | The FastTrack Madrasah',
+        html: renderEmail({
+          preheader: `Your payment of $${payment.amount.toFixed(2)} is verified.`,
+          heading: 'Payment verified',
+          body: [
+            p(`As-salāmu ʿalaykum ${esc(payment.students.full_name)},`),
+            p('Your payment is verified. Jazākumullāhu khayran.'),
+            details([
+              ['Amount', `$${payment.amount.toFixed(2)} NZD`],
+              ['Academic year', `Year ${payment.academic_year}`],
+              ['Verified on', new Date(payment.verified_at).toLocaleDateString('en-NZ')],
+              ['Balance remaining', `$${payment.students.balance_remaining.toFixed(2)} NZD`],
+            ]),
+            p(`Questions: ${a('admin@tftmadrasah.nz', 'mailto:admin@tftmadrasah.nz')}`),
+            signoff(),
+          ].join(''),
+        }),
       }),
     })
 

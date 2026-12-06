@@ -3,7 +3,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../services/supabase';
 import { toast } from 'sonner';
-import { Loader2, Lock, Eye, EyeOff, CheckCircle } from 'lucide-react';
+import { Loader2, Lock, Eye, EyeOff } from 'lucide-react';
+import FocusLayout from '../components/layout/FocusLayout';
 
 export default function ResetPassword() {
   const navigate = useNavigate();
@@ -156,50 +157,41 @@ export default function ResetPassword() {
 
   if (checkingToken) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-wine-50 to-teal-50 flex items-center justify-center p-4">
-        <div className="text-center">
-          <Loader2 className="h-12 w-12 text-wine-600 animate-spin mx-auto mb-4" />
-          <p className="text-gray-600">Verifying your link...</p>
+      <FocusLayout>
+        <div className="text-center text-gray-600">
+          <Loader2 className="h-6 w-6 text-gray-400 animate-spin mx-auto mb-3" />
+          Checking your link…
         </div>
-      </div>
+      </FocusLayout>
     );
   }
 
   if (!validToken) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-wine-50 to-teal-50 flex items-center justify-center p-4">
-        <div className="bg-white rounded-lg shadow-xl p-8 text-center max-w-md">
-          <p className="text-gray-600 mb-4">Invalid or expired reset link</p>
-          <p className="text-sm text-gray-500">Redirecting to forgot password page...</p>
+      <FocusLayout>
+        <div className="rounded-xl border border-gray-200 bg-white p-6 sm:p-8">
+          <h1 className="text-xl font-semibold text-gray-900">This link has expired</h1>
+          <p className="mt-2 text-gray-600">Taking you to request a new one…</p>
         </div>
-      </div>
+      </FocusLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-wine-50 to-teal-50 flex items-center justify-center p-4">
-      <Helmet><title>Reset Password | The FastTrack Madrasah</title></Helmet>
-      <div className="w-full max-w-md">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-wine-900 mb-2">The FastTrack Madrasah</h1>
-          <p className="text-gray-600">{isFirstTime ? 'Create your password to get started' : 'Set your new password'}</p>
-        </div>
-
-        {/* Reset Form */}
-        <div className="bg-white rounded-lg shadow-xl p-8">
+    <FocusLayout>
+      <Helmet><title>{isFirstTime ? 'Set your password' : 'Reset password'} | The FastTrack Madrasah</title></Helmet>
+      <div>
+        <div className="rounded-xl border border-gray-200 bg-white p-6 sm:p-8">
           <div className="mb-6">
-            <h2 className="text-xl font-semibold text-gray-900 mb-2">{isFirstTime ? 'Set Up Your Password' : 'Reset Password'}</h2>
-            <p className="text-sm text-gray-600">
-              {isFirstTime ? 'Welcome! Create a password to activate your account.' : 'Choose a strong password for your account.'}
-            </p>
+            <h1 className="text-xl font-semibold text-gray-900">{isFirstTime ? 'Set your password' : 'Choose a new password'}</h1>
+            <p className="mt-1 text-sm text-gray-600">At least 8 characters.</p>
           </div>
 
           <form onSubmit={handleResetPassword} className="space-y-6">
             {/* New Password Field */}
             <div>
               <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
-                {isFirstTime ? 'Password' : 'New Password'}
+                {isFirstTime ? 'Password' : 'New password'}
               </label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
@@ -209,7 +201,7 @@ export default function ResetPassword() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10 pr-10 w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-transparent transition-colors"
-                  placeholder="Enter new password (min 8 characters)"
+                  placeholder="At least 8 characters"
                   disabled={loading}
                   autoComplete="new-password"
                 />
@@ -227,7 +219,7 @@ export default function ResetPassword() {
             {/* Confirm Password Field */}
             <div>
               <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-2">
-                {isFirstTime ? 'Confirm Password' : 'Confirm New Password'}
+                Confirm password
               </label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
@@ -237,7 +229,7 @@ export default function ResetPassword() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   className="pl-10 pr-10 w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-transparent transition-colors"
-                  placeholder="Re-enter new password"
+                  placeholder="Type it again"
                   disabled={loading}
                   autoComplete="new-password"
                 />
@@ -256,7 +248,7 @@ export default function ResetPassword() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-wine-600 text-white py-2.5 rounded-lg font-medium hover:bg-wine-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="w-full bg-wine-700 text-white py-3 rounded-lg text-sm font-medium hover:bg-wine-800 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {loading ? (
                 <>
@@ -264,17 +256,13 @@ export default function ResetPassword() {
                   {isFirstTime ? 'Setting up...' : 'Updating password...'}
                 </>
               ) : (
-                isFirstTime ? 'Set Password' : 'Update Password'
+                isFirstTime ? 'Set password' : 'Update password'
               )}
             </button>
           </form>
         </div>
 
-        {/* Footer */}
-        <div className="text-center mt-6 text-sm text-gray-500">
-          <p>Need help? Contact admin@tftmadrasah.nz</p>
-        </div>
       </div>
-    </div>
+    </FocusLayout>
   );
 }

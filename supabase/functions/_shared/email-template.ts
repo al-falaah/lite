@@ -1,3 +1,5 @@
+// Legacy template, kept only for old full-document bulk emails (send-student-email).
+// New emails use ./layout.ts.
 // Professional Email Template Styles for The FastTrack Madrasah
 // Modern, clean design with improved branding
 
@@ -49,23 +51,19 @@ export const EMAIL_STYLES = `
 
   .logo-box {
     display: inline-block;
-    background: #f0fdf4;
-    padding: 12px;
-    border-radius: 8px;
-    border: 1px solid #d1fae5;
   }
 
   .logo-box img {
     display: block;
-    width: 48px;
-    height: 48px;
+    width: 160px;
+    height: auto;
   }
 
   /* Brand name styling */
   .brand-name {
     font-size: 20px;
     font-weight: 600;
-    color: #059669;
+    color: #67262f;
     margin: 12px 0 4px;
   }
 
@@ -156,7 +154,7 @@ export const EMAIL_STYLES = `
   /* Call-to-action button */
   .cta-button {
     display: inline-block;
-    background: #059669;
+    background: #67262f;
     color: #ffffff;
     padding: 12px 28px;
     text-decoration: none;
@@ -167,7 +165,7 @@ export const EMAIL_STYLES = `
   }
 
   .cta-button:hover {
-    background: #047857;
+    background: #57202a;
   }
 
   /* Highlight boxes */
@@ -231,8 +229,8 @@ export const EMAIL_STYLES = `
 
   /* From box (for messages) */
   .from-box {
-    background: #f0fdf4;
-    border: 1px solid #d1fae5;
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
     padding: 16px;
     margin: 20px 0;
     border-radius: 6px;
@@ -241,7 +239,7 @@ export const EMAIL_STYLES = `
   .from-title {
     font-size: 12px;
     font-weight: 600;
-    color: #059669;
+    color: #67262f;
     margin-bottom: 8px;
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -249,7 +247,7 @@ export const EMAIL_STYLES = `
 
   .from-info {
     font-size: 14px;
-    color: #047857;
+    color: #57202a;
     line-height: 1.6;
   }
 
@@ -269,14 +267,14 @@ export const EMAIL_STYLES = `
   }
 
   .footer-link {
-    color: #059669;
+    color: #67262f;
     text-decoration: none;
     font-weight: 600;
     transition: color 0.2s ease;
   }
 
   .footer-link:hover {
-    color: #047857;
+    color: #57202a;
     text-decoration: underline;
   }
 
@@ -327,11 +325,10 @@ export function getLogoHTML(): string {
     <div class="logo-container">
       <div class="logo-box">
         <img
-          src="https://tftmadrasah.nz/favicon.png"
+          src="https://www.tftmadrasah.nz/email/logo.png"
           alt="The FastTrack Madrasah"
-          width="48"
-          height="48"
-          style="display: block; width: 48px; height: 48px;"
+          width="160"
+          style="display: block; width: 160px; height: auto;"
         />
       </div>
     </div>
@@ -343,8 +340,6 @@ export function getHeaderHTML(title: string, subtitle?: string): string {
   return `
     <div class="header">
       ${getLogoHTML()}
-      <div class="brand-name">The FastTrack Madrasah</div>
-      <div class="brand-tagline">Flexible. Structured. Tailored.</div>
       <h1 class="header-title">${title}</h1>
       ${subtitle ? `<p class="header-subtitle">${subtitle}</p>` : ''}
     </div>
@@ -357,7 +352,6 @@ export function getFooterHTML(): string {
   return `
     <div class="footer">
       <p class="footer-text"><strong>The FastTrack Madrasah</strong></p>
-      <p class="footer-text">Flexible. Structured. Tailored.</p>
       <p class="footer-text" style="margin-top: 16px;">
         <a href="mailto:admin@tftmadrasah.nz" class="footer-link">admin@tftmadrasah.nz</a>
       </p>

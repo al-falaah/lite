@@ -1,5 +1,6 @@
 // @ts-nocheck — Deno edge function (URL imports + Deno global are valid)
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+import { renderEmail, esc, p, h, button, details, a, signoff, SITE } from '../_shared/layout.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY')
@@ -80,54 +81,27 @@ serve(async (req) => {
           Authorization: `Bearer ${RESEND_API_KEY}`,
         },
         body: JSON.stringify({
-          from: 'Al-Falaah Institute <noreply@alfalaah.edu>',
+          from: 'The FastTrack Madrasah <noreply@tftmadrasah.nz>',
           to: [student.email],
-          subject: 'Payment Reminder - Al-Falaah Islamic Institute',
-          html: `
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-              <h2 style="color: #dc2626;">Payment Reminder</h2>
-
-              <p>Dear ${student.full_name},</p>
-
-              <p>This is a friendly reminder that you have <strong>${payments.length}</strong> overdue payment(s).</p>
-
-              <div style="background-color: #fef2f2; padding: 20px; border-radius: 8px; border-left: 4px solid #dc2626; margin: 20px 0;">
-                <h3 style="margin-top: 0; color: #dc2626;">Overdue Summary</h3>
-                <p><strong>Total Overdue Amount:</strong> $${totalOverdue.toFixed(2)}</p>
-                <p><strong>Oldest Payment Due:</strong> ${new Date(oldestPayment.due_date).toLocaleDateString()} (${daysOverdue} days ago)</p>
-                <p><strong>Current Balance:</strong> $${student.balance_remaining.toFixed(2)}</p>
-              </div>
-
-              <h3>Overdue Payments:</h3>
-              <ul style="list-style: none; padding: 0;">
-                ${payments.map(p => `
-                  <li style="background-color: #f9fafb; padding: 12px; margin: 8px 0; border-radius: 6px;">
-                    <strong>$${p.amount.toFixed(2)}</strong> - Year ${p.academic_year}, Due: ${new Date(p.due_date).toLocaleDateString()}
-                  </li>
-                `).join('')}
-              </ul>
-
-              <div style="margin: 30px 0; padding: 20px; background-color: #ecfdf5; border-radius: 8px;">
-                <h3 style="margin-top: 0; color: #059669;">How to Pay</h3>
-                <p>Please submit your payment and upload the proof at:</p>
-                <p><a href="${Deno.env.get('APP_URL') || 'https://alfalaah.edu'}/payment"
-                      style="display: inline-block; background-color: #059669; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 10px;">
-                  Upload Payment Proof
-                </a></p>
-              </div>
-
-              <p>If you have already made the payment, please upload your proof of payment as soon as possible.</p>
-
-              <p>If you are experiencing financial difficulties, please contact us to discuss payment arrangements.</p>
-
-              <p style="margin-top: 30px;">Best regards,<br>Al-Falaah Islamic Institute</p>
-
-              <hr style="margin: 30px 0; border: none; border-top: 1px solid #e5e7eb;">
-              <p style="font-size: 12px; color: #6b7280;">
-                This is an automated reminder. Please do not reply to this email.
-              </p>
-            </div>
-          `,
+          subject: 'Payment reminder | The FastTrack Madrasah',
+          html: renderEmail({
+          preheader: `You have ${payments.length} overdue payment${payments.length > 1 ? 's' : ''}.`,
+          heading: 'Payment reminder',
+          body: [
+            p(`As-salāmu ʿalaykum ${esc(student.full_name)},`),
+            p(`You have ${payments.length} overdue payment${payments.length > 1 ? 's' : ''}. If you have already paid, please upload the proof of payment.`),
+            details([
+              ['Total overdue', `$${totalOverdue.toFixed(2)} NZD`],
+              ['Oldest due date', `${new Date(oldestPayment.due_date).toLocaleDateString('en-NZ')} (${daysOverdue} days ago)`],
+              ['Balance', `$${student.balance_remaining.toFixed(2)} NZD`],
+            ]),
+            h('Overdue'),
+            details(payments.map((x) => [`Year ${x.academic_year}, due ${new Date(x.due_date).toLocaleDateString('en-NZ')}`, `$${x.amount.toFixed(2)}`])),
+            button('Upload proof of payment', `${Deno.env.get('APP_URL') || SITE}/payment`),
+            p(`If you are having difficulty paying, contact ${a('admin@tftmadrasah.nz', 'mailto:admin@tftmadrasah.nz')} to arrange a plan.`),
+            signoff(),
+          ].join(''),
+        }),
         }),
       })
     })

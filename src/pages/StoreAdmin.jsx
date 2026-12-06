@@ -1,28 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import {
-  Package,
-  ShoppingBag,
-  LogOut,
-  Save,
-  Trash2,
-  Edit2,
-  Mail,
-  Phone,
-  MapPin,
-  Calendar,
-  DollarSign,
-  Truck,
-  CheckCircle,
-  XCircle,
-  Clock,
-  ChevronDown,
-  ChevronUp,
-  Send,
-  Home,
-  ArrowLeft
-} from 'lucide-react';
+import { Package, ShoppingBag, Save, Trash2, Edit2, Mail, Phone, MapPin, Calendar, DollarSign, Truck, CheckCircle, XCircle, Clock, ChevronDown, ChevronUp, Send } from 'lucide-react';
+import PortalHeader from '../components/layout/PortalHeader';
 import { toast } from 'sonner';
 import { supabase } from '../services/supabase';
 import Button from '../components/common/Button';
@@ -441,63 +421,18 @@ const StoreAdmin = () => {
       </Helmet>
 
       <div className="min-h-screen bg-gray-50">
-        {/* Header */}
-        <div className="bg-white border-b border-gray-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between h-16">
-              <div className="flex items-center gap-3 sm:gap-6">
-                <div className="flex items-center gap-2 sm:gap-3">
-                  <ShoppingBag className="h-6 w-6 sm:h-8 sm:w-8 text-wine-600" />
-                  <h1 className="text-lg sm:text-2xl font-bold text-gray-900">Store Admin</h1>
-                </div>
-                <button
-                  onClick={() => navigate(-1)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm text-wine-600 hover:text-wine-700 hover:bg-wine-50 rounded-lg transition-colors font-medium"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                  <span className="hidden sm:inline">Back</span>
-                </button>
-              </div>
-              <button
-                onClick={handleLogout}
-                className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
-              >
-                <LogOut className="h-4 w-4" />
-                <span className="hidden sm:inline">Logout</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Tabs */}
-        <div className="bg-white border-b border-gray-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex gap-8">
-              <button
-                onClick={() => switchTab('products')}
-                className={`flex items-center gap-2 px-1 py-4 border-b-2 font-medium text-sm transition-colors ${
-                  activeTab === 'products'
-                    ? 'border-wine-600 text-wine-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                <Package className="h-5 w-5" />
-                Products
-              </button>
-              <button
-                onClick={() => switchTab('orders')}
-                className={`flex items-center gap-2 px-1 py-4 border-b-2 font-medium text-sm transition-colors ${
-                  activeTab === 'orders'
-                    ? 'border-wine-600 text-wine-600'
-                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                }`}
-              >
-                <ShoppingBag className="h-5 w-5" />
-                Orders
-              </button>
-            </div>
-          </div>
-        </div>
+        <PortalHeader
+          title="Store"
+          back={{ to: '/registrar', label: 'Hub' }}
+          onSignOut={handleLogout}
+          tabs={[
+            { id: 'products', label: 'Products', icon: Package },
+            { id: 'orders', label: 'Orders', icon: ShoppingBag },
+          ]}
+          active={activeTab}
+          onTab={switchTab}
+          width="max-w-7xl"
+        />
 
         {/* Content */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

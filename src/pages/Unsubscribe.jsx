@@ -1,7 +1,8 @@
 import { Helmet } from 'react-helmet-async';
 import { useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { CheckCircle, XCircle } from 'lucide-react';
+import { CheckCircle } from 'lucide-react';
+import FocusLayout from '../components/layout/FocusLayout';
 import { toast } from 'sonner';
 
 const Unsubscribe = () => {
@@ -60,103 +61,54 @@ const Unsubscribe = () => {
 
   if (!email) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <div className="max-w-md w-full bg-white rounded-lg shadow-lg p-8 text-center">
-          <XCircle className="w-16 h-16 text-red-600 mx-auto mb-4" />
-          <h1 className="text-2xl font-brand font-bold text-gray-900 mb-2">Invalid Link</h1>
-          <p className="text-gray-600 mb-6">
-            The unsubscribe link is invalid or incomplete. Please use the link from your email.
-          </p>
-          <Link
-            to="/blog"
-            className="inline-block bg-wine-600 hover:bg-wine-700 text-white font-semibold py-2 px-6 rounded-lg transition-colors"
-          >
-            Visit Blog
-          </Link>
+      <FocusLayout>
+        <Helmet><title>Unsubscribe | The FastTrack Madrasah</title></Helmet>
+        <div className="rounded-xl border border-gray-200 bg-white p-6 sm:p-8">
+          <h1 className="text-xl font-semibold text-gray-900">Link incomplete</h1>
+          <p className="mt-2 text-gray-600">Use the unsubscribe link at the bottom of one of our emails.</p>
+          <Link to="/blog" className="mt-6 block rounded-lg bg-wine-700 px-4 py-3 text-center text-sm font-medium text-white hover:bg-wine-800">Blog</Link>
         </div>
-      </div>
+      </FocusLayout>
     );
   }
 
   if (unsubscribed) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <div className="max-w-md w-full bg-white rounded-lg shadow-lg p-8 text-center">
-          <CheckCircle className="w-16 h-16 text-wine-600 mx-auto mb-4" />
-          <h1 className="text-2xl font-brand font-bold text-gray-900 mb-2">Successfully Unsubscribed</h1>
-          <p className="text-gray-600 mb-6">
-            You've been removed from our blog mailing list. We're sorry to see you go!
-          </p>
-          <p className="text-sm text-gray-500 mb-6">
-            You can always resubscribe from our blog page if you change your mind.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Link
-              to="/blog"
-              className="inline-block bg-wine-600 hover:bg-wine-700 text-white font-semibold py-2 px-6 rounded-lg transition-colors"
-            >
-              Visit Blog
-            </Link>
-            <Link
-              to="/"
-              className="inline-block bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 px-6 rounded-lg transition-colors"
-            >
-              Go Home
-            </Link>
+      <FocusLayout>
+        <Helmet><title>Unsubscribed | The FastTrack Madrasah</title></Helmet>
+        <div className="rounded-xl border border-gray-200 bg-white p-6 sm:p-8">
+          <p className="inline-flex items-center gap-1.5 text-sm font-medium text-green-700"><CheckCircle className="h-4 w-4" /> Unsubscribed</p>
+          <h1 className="mt-2 text-xl font-semibold text-gray-900">You will not get article emails</h1>
+          <p className="mt-2 text-gray-600">You can subscribe again from the blog at any time.</p>
+          <div className="mt-6 grid gap-2 sm:grid-cols-2">
+            <Link to="/blog" className="rounded-lg bg-wine-700 px-4 py-3 text-center text-sm font-medium text-white hover:bg-wine-800">Blog</Link>
+            <Link to="/" className="rounded-lg border border-gray-300 px-4 py-3 text-center text-sm font-medium text-gray-900 hover:bg-gray-50">Home</Link>
           </div>
         </div>
-      </div>
+      </FocusLayout>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
+    <FocusLayout>
       <Helmet><title>Unsubscribe | The FastTrack Madrasah</title></Helmet>
-      <div className="max-w-md w-full bg-white rounded-lg shadow-lg p-8 text-center">
-        <div className="mb-6">
-          <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-            </svg>
-          </div>
-          <h1 className="text-2xl font-brand font-bold text-gray-900 mb-2">Unsubscribe from Blog Updates</h1>
-          <p className="text-gray-600 mb-4">
-            Are you sure you want to unsubscribe from The FastTrack Madrasah blog updates?
-          </p>
-          <div className="bg-gray-50 rounded-lg p-3 mb-6">
-            <p className="text-sm text-gray-700">
-              <strong>Email:</strong> {email}
-            </p>
-          </div>
-        </div>
-
-        {error && (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
-            <p className="text-sm text-red-800">{error}</p>
-          </div>
-        )}
-
-        <div className="flex flex-col gap-3">
+      <div className="rounded-xl border border-gray-200 bg-white p-6 sm:p-8">
+        <h1 className="text-xl font-semibold text-gray-900">Unsubscribe from article emails</h1>
+        <p className="mt-2 text-gray-600">You will stop receiving an email when we publish an article.</p>
+        <p className="mt-4 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700 break-all">{email}</p>
+        {error && <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
+        <div className="mt-6 grid gap-2">
           <button
             onClick={handleUnsubscribe}
             disabled={loading}
-            className="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="rounded-lg bg-gray-900 px-4 py-3 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
           >
-            {loading ? 'Unsubscribing...' : 'Yes, Unsubscribe'}
+            {loading ? 'Unsubscribing…' : 'Unsubscribe'}
           </button>
-          <Link
-            to="/blog"
-            className="w-full bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-3 px-6 rounded-lg transition-colors text-center"
-          >
-            Cancel
-          </Link>
+          <Link to="/blog" className="rounded-lg border border-gray-300 px-4 py-3 text-center text-sm font-medium text-gray-900 hover:bg-gray-50">Cancel</Link>
         </div>
-
-        <p className="text-xs text-gray-500 mt-6">
-          You'll no longer receive emails when we publish new articles.
-        </p>
       </div>
-    </div>
+    </FocusLayout>
   );
 };
 

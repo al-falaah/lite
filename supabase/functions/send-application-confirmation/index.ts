@@ -4,84 +4,40 @@
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { sendEmail } from '../_shared/email.ts';
-import { EMAIL_STYLES, getHeaderHTML, getFooterHTML } from '../_shared/email-template.ts';
+import { a, details, esc, h, list, p, renderEmail, signoff } from '../_shared/layout.ts';
 import { getProgram } from '../_shared/programs.ts';
 
 function generateEmailHTML(applicantData: any): string {
   const { full_name, email, program } = applicantData;
 
-  // Get program details from centralized config
   const programConfig = getProgram(program);
   const programName = programConfig ? `${programConfig.name} (${programConfig.shortName})` : program;
   const programDuration = programConfig
-    ? (programConfig.duration.years >= 1
-        ? `${programConfig.duration.years} year${programConfig.duration.years > 1 ? 's' : ''}`
-        : `${programConfig.duration.months} months`)
-    : 'TBD';
+    ? (programConfig.duration.months < 12
+        ? `${programConfig.duration.months} months`
+        : `${programConfig.duration.years} year${programConfig.duration.years > 1 ? 's' : ''}`)
+    : 'TBC';
 
-  return `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <style>${EMAIL_STYLES}</style>
-    </head>
-    <body>
-      <div class="email-wrapper">
-        <div class="container">
-          ${getHeaderHTML('Application Received', 'We have received your application')}
+  const body = [
+    p(`As-salāmu ʿalaykum ${esc(full_name)},`),
+    p('We have received your application. Jazākumullāhu khayran for applying.'),
+    details([
+      ['Name', esc(full_name)],
+      ['Email', esc(email)],
+      ['Program', esc(programName)],
+      ['Length', esc(programDuration)],
+    ]),
+    h('Next steps'),
+    list([
+      'Admissions reviews your application.',
+      'If approved, you receive an email with a payment link.',
+      'After payment, you are enrolled and your classes are scheduled.',
+    ], true),
+    p(`Questions: ${a('admin@tftmadrasah.nz', 'mailto:admin@tftmadrasah.nz')}`),
+    signoff(),
+  ].join('');
 
-          <div class="content">
-            <h2 class="greeting">As-salāmu ʿalaykum ${full_name},</h2>
-
-            <p class="paragraph">Jazaakumullaahu Khayran for your interest in The FastTrack Madrasah. We have received your application and are excited about the possibility of welcoming you to our learning community.</p>
-
-            <div class="info-box">
-              <div class="info-box-title">Application Summary</div>
-              <table>
-                <tr>
-                  <td class="label">Applicant Name</td>
-                  <td class="value">${full_name}</td>
-                </tr>
-                <tr>
-                  <td class="label">Email Address</td>
-                  <td class="value">${email}</td>
-                </tr>
-                <tr>
-                  <td class="label">Program</td>
-                  <td class="value">${programName}</td>
-                </tr>
-                <tr>
-                  <td class="label">Duration</td>
-                  <td class="value">${programDuration}</td>
-                </tr>
-              </table>
-            </div>
-
-            <p class="paragraph"><strong>What happens next?</strong></p>
-            <ol>
-              <li>Our admissions team will review your application</li>
-              <li>Once approved, you'll receive an email with payment instructions</li>
-              <li>After payment, you'll be enrolled and can begin your learning journey</li>
-            </ol>
-
-            <p class="paragraph">If you have any questions, please don't hesitate to contact us at <a href="mailto:admin@tftmadrasah.nz" style="color: #059669; text-decoration: none; font-weight: 600;">admin@tftmadrasah.nz</a>.</p>
-
-            <p class="paragraph">May Allah bless your journey of seeking knowledge.</p>
-
-            <p class="paragraph" style="margin-top: 36px; padding-top: 24px; border-top: 2px solid #e5e7eb;">
-              Jazaakumullaahu Khayran,<br>
-              <strong style="color: #059669;">The FastTrack Madrasah Team</strong>
-            </p>
-          </div>
-
-          ${getFooterHTML()}
-        </div>
-      </div>
-    </body>
-    </html>
-  `;
+  return renderEmail({ preheader: `Application received for ${programName}.`, heading: 'Application received', body });
 }
 
 serve(async (req) => {
@@ -110,7 +66,7 @@ serve(async (req) => {
 
     const result = await sendEmail({
       to: applicantData.email,
-      subject: 'Application Received - The FastTrack Madrasah',
+      subject: 'Application received | The FastTrack Madrasah',
       html: emailHTML,
     });
 

@@ -5,7 +5,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { sendEmail } from '../_shared/email.ts'
-import { EMAIL_STYLES, getHeaderHTML, getFooterHTML } from '../_shared/email-template.ts'
+import { SITE, a, button, details, esc, p, renderEmail, signoff } from '../_shared/layout.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -28,73 +28,20 @@ function generateEmailHTML(adminData: { full_name: string; email: string; role: 
   const roleLabel = ROLE_LABELS[adminData.role] || adminData.role
   const dashboard = ROLE_DASHBOARDS[adminData.role] || '/admin'
 
-  return `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <style>${EMAIL_STYLES}</style>
-    </head>
-    <body>
-      <div class="email-wrapper">
-        <div class="container">
-          ${getHeaderHTML('Welcome to The FastTrack Madrasah', `You've been invited as ${roleLabel}`)}
+  const body = [
+    p(`As-salāmu ʿalaykum ${esc(adminData.full_name)},`),
+    p(`You have been given a <strong>${esc(roleLabel)}</strong> account at The FastTrack Madrasah. Set a password to sign in. The link expires in 24 hours.`),
+    button('Set your password', inviteLink),
+    details([
+      ['Sign-in email', esc(adminData.email)],
+      ['Role', esc(roleLabel)],
+      ['Dashboard', a(`tftmadrasah.nz${dashboard}`, `${SITE}${dashboard}`)],
+    ]),
+    p(`Sign in at ${a('tftmadrasah.nz/login', `${SITE}/login`)}. Questions: ${a('admin@tftmadrasah.nz', 'mailto:admin@tftmadrasah.nz')}`),
+    signoff(),
+  ].join('')
 
-          <div class="content">
-            <h2 class="greeting">As-salāmu ʿalaykum ${adminData.full_name},</h2>
-
-            <p class="paragraph">You have been invited to join The FastTrack Madrasah as a <strong>${roleLabel}</strong>. We are glad to have you on the team!</p>
-
-            <div class="info-box">
-              <div class="info-box-title">Your Account Details</div>
-              <table>
-                <tr>
-                  <td class="label">Email</td>
-                  <td class="value">${adminData.email}</td>
-                </tr>
-                <tr>
-                  <td class="label">Role</td>
-                  <td class="value"><strong>${roleLabel}</strong></td>
-                </tr>
-                <tr>
-                  <td class="label">Status</td>
-                  <td class="value" style="color: #059669; font-weight: 700;">✓ Active</td>
-                </tr>
-              </table>
-            </div>
-
-            <div class="highlight-box">
-              <h3>Activate Your Account</h3>
-              <p style="margin: 16px 0; font-size: 15px; color: #92400e; line-height: 1.7;">
-                Click the button below to set up your password and activate your account. This link will expire in 24 hours.
-              </p>
-              <center style="margin: 24px 0;">
-                <a href="${inviteLink}" class="cta-button" style="background: #059669; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: 700; font-size: 16px; display: inline-block;">Set Up Your Account →</a>
-              </center>
-              <p style="margin: 20px 0 0 0; font-size: 14px; color: #92400e; line-height: 1.7;">
-                <strong>Security Tip:</strong> Choose a strong password (minimum 8 characters) that includes letters, numbers, and special characters.
-              </p>
-            </div>
-
-            <p class="paragraph" style="margin-top: 32px;">Once your account is set up, you can sign in at <a href="https://www.tftmadrasah.nz/login" style="color: #059669; text-decoration: none; font-weight: 600;">tftmadrasah.nz/login</a> and you will be directed to your dashboard.</p>
-
-            <p class="paragraph" style="margin-top: 32px;">If you have any questions, please reach out to us at <a href="mailto:admin@tftmadrasah.nz" style="color: #059669; text-decoration: none; font-weight: 600;">admin@tftmadrasah.nz</a>.</p>
-
-            <p class="paragraph" style="margin-top: 32px; font-style: italic; color: #6b7280;">May Allah bless your efforts in serving this community.</p>
-
-            <p class="paragraph" style="margin-top: 36px; padding-top: 24px; border-top: 2px solid #e5e7eb;">
-              Jazaakumullaahu Khayran,<br>
-              <strong style="color: #059669;">The FastTrack Madrasah Team</strong>
-            </p>
-          </div>
-
-          ${getFooterHTML()}
-        </div>
-      </div>
-    </body>
-    </html>
-  `
+  return renderEmail({ preheader: `Your ${roleLabel} account is ready. Set your password.`, heading: 'Your staff account', body })
 }
 
 serve(async (req) => {
@@ -187,7 +134,7 @@ serve(async (req) => {
           // Send welcome email
           const inviteLink = resetData.properties.action_link
           const emailHTML = generateEmailHTML({ full_name, email, role }, inviteLink)
-          await sendEmail({ to: email, subject: `You're Invited — The FastTrack Madrasah`, html: emailHTML })
+          await sendEmail({ to: email, subject: 'Your staff account | The FastTrack Madrasah', html: emailHTML })
 
           return new Response(
             JSON.stringify({ success: true, auth_user_id: existingUser.id, message: 'Existing user updated and invite sent' }),
@@ -253,7 +200,7 @@ serve(async (req) => {
     const emailHTML = generateEmailHTML({ full_name, email, role }, inviteLink)
     const emailResult = await sendEmail({
       to: email,
-      subject: `You're Invited — The FastTrack Madrasah`,
+      subject: 'Your staff account | The FastTrack Madrasah',
       html: emailHTML,
     })
 

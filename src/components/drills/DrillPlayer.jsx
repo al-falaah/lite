@@ -332,9 +332,9 @@ export default function DrillPlayer() {
         <div className="min-h-screen bg-gray-950 px-4 py-8 overflow-y-auto">
           <div className="max-w-md mx-auto">
             <div className="text-center mb-6">
-              <p className="text-5xl mb-3">{isPerfect ? '💯' : percent >= 70 ? '🌟' : '📖'}</p>
-              <h2 className="text-2xl font-bold text-white mb-1">
-                {isPerfect ? 'PERFECT!' : percent >= 70 ? 'Great job!' : 'Keep practicing!'}
+              <p className="text-6xl font-bold tabular-nums text-white mb-2">{percent}%</p>
+              <h2 className="text-lg font-semibold text-white mb-1">
+                {isPerfect ? 'Full marks' : percent >= 70 ? 'Well done' : 'Review and try again'}
               </h2>
               <p className="text-gray-400 text-sm">{quiz.title}</p>
             </div>

@@ -2,7 +2,8 @@ import { Helmet } from 'react-helmet-async';
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { supabase } from '../services/supabase';
-import { Book, Plus, Edit, Trash2, Eye, EyeOff, ChevronRight, Save, X, LogOut, HelpCircle, CheckCircle, XCircle, ChevronDown, ChevronUp, ClipboardCheck, Settings, BarChart3, Upload, ArrowLeft, Video } from 'lucide-react';
+import { Book, Plus, Edit, Trash2, Eye, EyeOff, Save, X, HelpCircle, ChevronDown, ChevronUp, ClipboardCheck, Settings, BarChart3, Upload, Video } from 'lucide-react';
+import PortalHeader from '../components/layout/PortalHeader';
 import { toast } from 'sonner';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
 import { useAuth } from '../context/AuthContext';
@@ -41,7 +42,7 @@ const generateSlug = (text) => {
 
 const ResearchAdmin = () => {
   const navigate = useNavigate();
-  const { signOut } = useAuth();
+  const { signOut, profile } = useAuth();
   const [loading, setLoading] = useState(true);
   const [loadingProgress, setLoadingProgress] = useState(0);
   const [courses, setCourses] = useState([]);
@@ -685,65 +686,21 @@ const ResearchAdmin = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white">
-      <Helmet><title>Research Admin | The FastTrack Madrasah</title></Helmet>
-      {/* Header */}
-      <div className="bg-white/80 backdrop-blur-sm border-b border-gray-200 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-gradient-to-br from-slate-700 to-slate-900 rounded-lg flex items-center justify-center shadow-sm">
-                <Book className="h-6 w-6 text-white" />
-              </div>
-              <div>
-                <h1 className="text-lg font-bold text-gray-900">Research Admin</h1>
-                <p className="text-xs text-gray-500">Manage lesson notes and course materials</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => navigate(-1)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm text-wine-600 hover:text-wine-700 hover:bg-wine-50 rounded-lg transition-colors font-medium"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span className="hidden sm:inline">Back</span>
-              </button>
-              <button
-                onClick={handleLogout}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-gray-700 hover:text-gray-900 hover:bg-gray-50 rounded-lg transition-all"
-              >
-                <LogOut className="h-4 w-4" />
-                Logout
-              </button>
-            </div>
-          </div>
-          {/* Tab Navigation */}
-          <div className="flex gap-1 mt-4">
-            <button
-              onClick={() => setActiveTab('courses')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-                activeTab === 'courses'
-                  ? 'bg-slate-800 text-white'
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              <Book className="h-4 w-4" />
-              Courses & Lessons
-            </button>
-            <button
-              onClick={() => setActiveTab('tests')}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-                activeTab === 'tests'
-                  ? 'bg-slate-800 text-white'
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              <ClipboardCheck className="h-4 w-4" />
-              Tests & Exams
-            </button>
-          </div>
-        </div>
-      </div>
+    <div className="min-h-screen bg-gray-50">
+      <Helmet><title>Study materials | The FastTrack Madrasah</title></Helmet>
+      <PortalHeader
+        title="Study materials"
+        user={profile?.full_name}
+        back={{ to: profile?.role === 'director' ? '/director' : '/academic-dean', label: 'Hub' }}
+        onSignOut={handleLogout}
+        tabs={[
+          { id: 'courses', label: 'Courses and lessons', icon: Book },
+          { id: 'tests', label: 'Tests and exams', icon: ClipboardCheck },
+        ]}
+        active={activeTab}
+        onTab={setActiveTab}
+        width="max-w-7xl"
+      />
 
       {/* Tests & Exams Tab */}
       {activeTab === 'tests' && (

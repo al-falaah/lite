@@ -2,7 +2,7 @@ import { Helmet } from 'react-helmet-async';
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ChevronLeft, ChevronRight, CheckCircle, Clock, Globe } from 'lucide-react';
+import { ChevronLeft, CheckCircle, Clock, Globe } from 'lucide-react';
 import TimezoneSelect from 'react-timezone-select';
 import { formatInTimeZone, toDate } from 'date-fns-tz';
 import { applications, supabase } from '../services/supabase';
@@ -709,7 +709,7 @@ const ApplicationPage = () => {
           {currentStep === 2 && (
             <div>
               <h1 className="text-xl sm:text-2xl font-semibold text-gray-900 mb-1">Your background</h1>
-              <p className="text-sm text-gray-500 mb-6">Tell us about your learning journey so far.</p>
+              <p className="text-sm text-gray-500 mb-6">What you have studied so far.</p>
 
                 <Textarea
                   label="Tell us about your Islamic background (optional)"
@@ -717,7 +717,7 @@ const ApplicationPage = () => {
                   value={formData.islamicBackground}
                   onChange={handleChange}
                   rows={3}
-                  placeholder="Your Islamic education journey so far..."
+                  placeholder="Teachers, books or courses you have studied with"
                 />
 
                 <div className="mb-4">
