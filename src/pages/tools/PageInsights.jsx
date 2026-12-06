@@ -1,6 +1,7 @@
 import ToolSeo from '../../components/tools/ToolSeo';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, BookOpen, Globe, Languages } from 'lucide-react';
+import ToolTitle from '../../components/tools/ToolTitle';
 
 const TOTAL_PAGES = 604;
 
@@ -113,14 +114,9 @@ function PageInsights() {
         description="Browse scholar-curated benefits and lessons from every page of the Qur'an (604 pages) with English translation. Free tool by The FastTrack Madrasah."
       />
       {/* Header */}
-      <div className="border-b border-gray-200">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-14">
-          <h1 className="text-xl sm:text-3xl font-semibold text-gray-900 mb-1.5 sm:mb-2 tracking-tight">
-            Safha (صفحة)
-          </h1>
-          <p className="text-xs sm:text-base text-gray-600">
-            Qur'an Page Insights — Scholar-curated benefits and lessons from every page of the Qur'an (604 pages).
-          </p>
+      <div className="bg-white border-b border-gray-200">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-12">
+          <ToolTitle path="/tools/pages" />
         </div>
       </div>
 
@@ -237,8 +233,7 @@ function PageInsights() {
         {hasEnglish && lang !== 'ar' && (
           <div className="mt-6 p-3 bg-amber-50 border border-amber-100 rounded-lg">
             <p className="text-[11px] sm:text-xs text-amber-700 text-center leading-relaxed">
-              English translations are AI-generated and may not fully capture the scholarly nuance of the original Arabic.
-              For authoritative understanding, please refer to the Arabic text or consult a qualified scholar.
+              English translations are machine-generated. For the exact meaning, refer to the Arabic or a qualified scholar.
             </p>
           </div>
         )}

@@ -32,6 +32,18 @@ WORDS = [
     # adjectives
     'كبير', 'جديد', 'مهم', 'رئيسي', 'عربي',
 ]
+# Classical layer: frequent words of classical prose (tafsir, hadith commentary, adab, sira, history).
+WORDS_CLASSICAL = [
+    # nouns
+    'علم', 'أمر', 'قلب', 'صلاة', 'حديث', 'عذاب', 'رسول', 'كتاب', 'نار', 'أرض',
+    'يوم', 'ماء', 'دين', 'حق', 'قول', 'رجل', 'قوم', 'مال', 'دم', 'نعمة',
+    'عين', 'يد', 'خير', 'شر', 'حرب', 'سيف', 'ملك', 'طريق', 'رحمة', 'ذنب',
+    'توبة', 'صبر', 'جنة', 'موت', 'سنة',
+    # verbs
+    'قال', 'روى', 'ذكر', 'أخرج', 'سمع', 'أقام', 'أنزل', 'خرج', 'دخل', 'أمر',
+    # adjectives
+    'عظيم', 'شديد', 'صحيح', 'كريم', 'أليم',
+]
 PATTERN_NAMES = {
     'subj': 'verb + subject', 'obj': 'verb + object', 'v_prep': 'verb + preposition',
     'amod': 'noun + adjective', 'idafa': 'iḍāfah (word first)', 'idafa_of': 'iḍāfah (word second)',
@@ -43,6 +55,7 @@ TOP = 5
 
 
 def build(layer):
+    words = WORDS_CLASSICAL if layer == 'classical' else WORDS
     base = ROOT / 'public' / 'content' / 'collocations' / layer
     idx = json.loads((base / 'index.json').read_text(encoding='utf-8'))
     L = idx['lemmas']
@@ -53,12 +66,19 @@ def build(layer):
            'Mark each pair: `[x]` correct collocation, `[-]` wrong (parser error, not a real collocation).',
            'Leave `[ ]` if unsure. Then run `spotcheck.py --score <this file>`.', '']
     missing = []
-    for word in WORDS:
+    seen = set()
+    for n, word in enumerate(words):
         ids = [i for i in idx['forms'].get(normalise(word), []) if L[i][4]]
+        # classical list: nouns, then verbs (أمر appears in both), then adjectives
+        want = None
+        if layer == 'classical':
+            want = 'N' if n < 35 else 'V' if n < 45 else 'A'
+        ids = [i for i in ids if i not in seen and (want is None or L[i][1] == want)] or ids
         if not ids:
             missing.append(word)
             continue
-        lid = max(ids, key=lambda i: L[i][3])
+        lid = max(ids, key=lambda i: (normalise(L[i][0]) == normalise(word), L[i][3]))
+        seen.add(lid)
         b = lid % idx['meta']['buckets']
         if b not in shards:
             shards[b] = json.loads((base / 'lemmas' / f'{b}.json').read_text(encoding='utf-8'))
@@ -76,7 +96,7 @@ def build(layer):
         out += ['## Not found', '', ', '.join(missing), '']
     dest = ROOT / 'docs' / f'COLLOCATIONS_SPOTCHECK_{layer.upper()}.md'
     dest.write_text('\n'.join(out), encoding='utf-8')
-    print(f'wrote {dest} ({len(WORDS) - len(missing)} words found, {len(missing)} missing)')
+    print(f'wrote {dest} ({len(words) - len(missing)} words found, {len(missing)} missing)')
 
 
 def score(path):

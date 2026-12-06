@@ -426,43 +426,11 @@ const BlogPost = () => {
         </script>
       </Helmet>
 
-      {/* Navigation Bar */}
-      <nav className="bg-white border-b border-gray-200 sticky top-0 z-50 backdrop-blur-sm bg-white/95">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <Link to="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-              <img
-                src="/favicon-wine.svg"
-                alt="The FastTrack Madrasah"
-                className="h-8 w-8"
-              />
-              <div className="flex flex-col leading-none -space-y-1">
-                <div className="flex flex-col leading-none -space-y-1">
-                  <span className="text-sm font-brand font-semibold text-gray-900" style={{letterSpacing: "0.005em"}}>The FastTrack</span>
-                  <span className="text-sm font-brand font-semibold text-gray-900" style={{letterSpacing: "0.28em"}}>Madrasah</span>
-                </div>
-                {/* <span className="text-xs sm:text-sm text-gray-500 mt-0.5">Blog</span> */}
-              </div>
-            </Link>
-            <div className="flex items-center gap-4">
-              <Link
-                to="/blog"
-                className="flex items-center gap-2 text-sm text-gray-600 hover:text-wine-600 transition-colors"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span className="hidden sm:inline">All Articles</span>
-              </Link>
-              <Link
-                to="/"
-                className="flex items-center gap-2 text-sm text-gray-600 hover:text-wine-600 transition-colors"
-              >
-                <Home className="h-4 w-4" />
-                <span className="hidden sm:inline">Home</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </nav>
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        <Link to="/blog" className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900">
+          <ArrowLeft className="h-4 w-4" /> All articles
+        </Link>
+      </div>
 
       {/* Article */}
       <article className="max-w-3xl mx-auto px-6 sm:px-8 lg:px-12 py-12 sm:py-20">

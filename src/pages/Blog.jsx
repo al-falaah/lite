@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
-import { Calendar, ArrowRight, Home, Filter, Mail } from 'lucide-react';
+import { Calendar, Filter, Mail } from 'lucide-react';
 import BlogSubscribe from '../components/blog/BlogSubscribe';
 
 const CATEGORIES = [
@@ -280,47 +280,13 @@ const Blog = () => {
         </script>
       </Helmet>
 
-      {/* Navigation Bar */}
-      <nav className="bg-white border-b border-gray-200 sticky top-0 z-50 backdrop-blur-sm bg-white/95">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <Link to="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-              <img
-                src="/favicon-wine.svg"
-                alt="The FastTrack Logo"
-                className="h-8 w-8"
-              />
-              <div className="flex flex-col leading-none -space-y-1">
-                <div className="flex flex-col leading-none -space-y-1">
-                  <span className="text-xs sm:text-sm font-brand font-semibold text-gray-900" style={{letterSpacing: "0.0005em"}}>The FastTrack</span>
-                  <span className="text-xs sm:text-sm font-brand font-semibold text-gray-900" style={{letterSpacing: "0.28em"}}>Madrasah</span>
-                </div>
-              </div>
-            </Link>
-            <Link
-              to="/"
-              className="flex items-center gap-2 text-sm text-gray-600 hover:text-wine-600 transition-colors"
-            >
-              <Home className="h-4 w-4" />
-              <span className="hidden sm:inline">Back to Home</span>
-            </Link>
-          </div>
+      <header className="border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-16">
+          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-gray-900">Blog</h1>
+          <p className="mt-3 text-lg text-gray-600">Articles on Arabic, the Qur’an and Islamic studies.</p>
         </div>
-      </nav>
+      </header>
 
-      {/* Header */}
-      <div className="bg-wine-900 text-white py-16 md:py-24">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold mb-4 tracking-tight">
-            The FastTrack Journal
-          </h1>
-          <p className="text-lg md:text-xl text-wine-200 max-w-2xl">
-            Reflections on Arabic and Islamic knowledge
-          </p>
-        </div>
-      </div>
-
-      {/* Diagonal seam out of the header */}
       {/* Main Content with Sidebar */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         <div className="lg:grid lg:grid-cols-12 lg:gap-16">
@@ -387,7 +353,7 @@ const Blog = () => {
                   </h3>
                   <p className="text-gray-600">
                     {selectedCategory === 'All'
-                      ? 'Check back soon for insights and articles about Arabic and Islamic studies.'
+                      ? 'New articles will appear here.'
                       : 'Try selecting a different category.'}
                   </p>
                 </div>

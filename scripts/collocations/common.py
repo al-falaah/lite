@@ -41,3 +41,16 @@ def register_layer(out_root, key):
         layers.append(key)
     layers.sort(key=lambda k: order.index(k) if k in order else len(order))
     path.write_text(json.dumps(layers), encoding='utf-8')
+
+
+LAYER_NAMES = ('msa', 'classical')
+
+
+def layer_dir(layer):
+    """scripts/data/collocations/<layer>/ — working files for a parsed-corpus layer."""
+    from pathlib import Path
+    return Path(__file__).resolve().parent.parent / 'data' / 'collocations' / layer
+
+
+def add_layer_arg(ap):
+    ap.add_argument('--layer', choices=LAYER_NAMES, default='msa', help='which corpus layer (default msa)')

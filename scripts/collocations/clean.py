@@ -1,18 +1,21 @@
 """
 M2 step 2 — split articles into clean sentences.
 
-Input:  scripts/data/collocations/msa/articles.jsonl
-Output: scripts/data/collocations/msa/sentences.tsv   (sid \t aid \t sentence)
+Input:  scripts/data/collocations/<layer>/articles.jsonl
+Output: scripts/data/collocations/<layer>/sentences.tsv   (sid \t aid \t sentence)
 
 Keeps sentences of 6-60 words that are at least 85% Arabic letters (of all
 letters), drops exact duplicates (after removing diacritics/punctuation).
 Standard library only.
 """
 
+import argparse
 import hashlib
 import json
 import re
 from pathlib import Path
+
+from common import add_layer_arg, layer_dir
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / 'data' / 'collocations' / 'msa'
@@ -26,6 +29,10 @@ MIN_WORDS, MAX_WORDS = 6, 60
 
 
 def main():
+    global DATA
+    ap = argparse.ArgumentParser()
+    add_layer_arg(ap)
+    DATA = layer_dir(ap.parse_args().layer)
     seen = set()
     n_in = n_out = 0
     with open(DATA / 'articles.jsonl', encoding='utf-8') as fh, \

@@ -6,6 +6,7 @@ import TranslationSelect from '../../components/tools/TranslationSelect';
 import { AUDIO_TRANSLATIONS, RECITERS, getSura, listTranslations, credit, meaningAudioUrl, recitationUrl } from '../../services/quranenc';
 import { getSuraArabic } from '../../services/quranText';
 import { SURAH_NAMES, toArabicDigits } from '../../utils/quran';
+import ToolTitle from '../../components/tools/ToolTitle';
 
 /**
  * Listen to the Meaning — a memorisation companion. Plays each āyah's
@@ -149,13 +150,9 @@ export default function ListenMeaning() {
       />
       <audio ref={audio} preload="auto" />
 
-      <div className="border-b border-gray-200">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-          <h1 className="text-xl sm:text-3xl font-semibold text-gray-900 mb-1.5 tracking-tight">Listen to the Meaning</h1>
-          <p className="text-sm sm:text-base text-gray-600">
-            Hear each āyah recited, then its meaning spoken in your language — through a whole sūrah. For memorising
-            with understanding, and for families who don&apos;t read Arabic yet.
-          </p>
+      <div className="bg-white border-b border-gray-200">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-12">
+          <ToolTitle path="/tools/listen" />
           <div className="mt-6 grid sm:grid-cols-2 gap-2.5">
             <SurahSelect value={sura} onChange={setSura} />
             <TranslationSelect value={tKey} onChange={(k) => setTKey(k)} only={audioKeys} label="Spoken meaning" />

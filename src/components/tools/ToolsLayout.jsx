@@ -1,7 +1,8 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { Home, ArrowLeft, Heart } from 'lucide-react';
+import DonateLink from '../common/DonateLink';
+import { Home, ArrowLeft, Heart, LayoutGrid } from 'lucide-react';
 import SupportCard from './SupportCard';
-import { DONATION_LINK } from '../../utils/donation';
+import { toolFor } from './toolRegistry';
 
 function ToolsLayout() {
   const location = useLocation();
@@ -12,13 +13,14 @@ function ToolsLayout() {
   // this page was opened directly (no in-app history), goes to the tools home.
   const canGoBack = location.key !== 'default';
   const goBack = () => (canGoBack ? navigate(-1) : navigate('/tools'));
+  const tool = toolFor(location.pathname);
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50">
+    <div className="min-h-screen flex flex-col bg-gray-50 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:pb-0">
       {/* Nav — matches Blog/main app pattern */}
       <nav className="bg-white border-b border-gray-200 sticky top-0 z-50 backdrop-blur-sm bg-white/95">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
+          <div className="flex justify-between items-center h-14 sm:h-16">
             <div className="flex items-center gap-1 sm:gap-2 min-w-0">
             {!isHome && (
               <button
@@ -30,7 +32,10 @@ function ToolsLayout() {
                 <ArrowLeft className="h-5 w-5" />
               </button>
             )}
-            <Link to="/tools" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
+            {tool && (
+              <p className="sm:hidden min-w-0 truncate text-[17px] font-semibold text-gray-900">{tool.name}</p>
+            )}
+            <Link to="/tools" className={`${tool ? 'hidden sm:flex' : 'flex'} items-center gap-2 hover:opacity-80 transition-opacity`}>
               <img
                 src="/favicon-wine.svg"
                 alt="The FastTrack Logo"
@@ -42,16 +47,13 @@ function ToolsLayout() {
               </div>
             </Link>
             </div>
-            <div className="flex items-center gap-3 sm:gap-4">
-              <a
-                href={DONATION_LINK}
-                target="_blank"
-                rel="noopener noreferrer"
+            <div className="hidden sm:flex items-center gap-3 sm:gap-4">
+              <DonateLink
                 className="inline-flex items-center gap-1.5 rounded-full border border-wine-200 px-3 py-1 text-sm font-medium text-wine-700 hover:bg-wine-50 transition-colors"
               >
                 <Heart className="h-4 w-4" />
                 <span>Support</span>
-              </a>
+              </DonateLink>
               {!isHome && (
                 <Link
                   to="/tools"
@@ -132,6 +134,30 @@ function ToolsLayout() {
           </p>
         </div>
       </footer>
+      {/* Phones: app-style tab bar */}
+      <nav
+        aria-label="Tools navigation"
+        className="sm:hidden fixed inset-x-0 bottom-0 z-50 border-t border-gray-200 bg-white/95 backdrop-blur-sm"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
+        <div className="grid grid-cols-3 h-16">
+          <Link
+            to="/tools"
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${isHome ? 'text-wine-700' : 'text-gray-500'}`}
+          >
+            <LayoutGrid className="h-5 w-5" />
+            Tools
+          </Link>
+          <DonateLink className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-gray-500">
+            <Heart className="h-5 w-5" />
+            Donate
+          </DonateLink>
+          <Link to="/" className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-gray-500">
+            <Home className="h-5 w-5" />
+            Main site
+          </Link>
+        </div>
+      </nav>
     </div>
   );
 }

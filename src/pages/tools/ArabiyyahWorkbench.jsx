@@ -7,6 +7,7 @@ import { NAHW_CATEGORIES } from '../../utils/topicMap';
 import VerseReader from '../../components/common/VerseReader';
 import { toArabicDigits } from '../../utils/quran';
 import { decodeEntities } from '../../utils/text';
+import ToolTitle from '../../components/tools/ToolTitle';
 
 /**
  * Arabiyyah Workbench — pick a grammar (nahw) topic, get Qurʾān verses that
@@ -256,10 +257,7 @@ export default function ArabiyyahWorkbench() {
 
       {/* Header */}
       <div className="mb-6">
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Arabiyyah Workbench</h1>
-        <p className="mt-1 text-gray-600 text-sm sm:text-base">
-          Pick a grammar topic to find Qurʾān verses that demonstrate it — then tap any word to explore its root and its qirāʾāt.
-        </p>
+        <ToolTitle path="/tools/arabiyyah" />
       </div>
 
       {/* Mobile: topic toggle */}

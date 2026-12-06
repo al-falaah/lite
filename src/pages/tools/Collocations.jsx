@@ -4,11 +4,14 @@ import { Search, BookOpen, Info, ExternalLink } from 'lucide-react';
 import ToolSeo from '../../components/tools/ToolSeo';
 import VerseReader from '../../components/common/VerseReader';
 import ArabicKeyboard from '../../components/tools/ArabicKeyboard';
+import CollocationMethod from '../../components/tools/CollocationMethod';
 import { SURAH_NAMES, toMushafFont } from '../../utils/quran';
+import ToolTitle from '../../components/tools/ToolTitle';
 
 // Data: public/content/collocations/<layer>/ — built by scripts/collocations/
 // (build_quran.py for the Qur'an; fetch_corpus → clean → parse → extract → export
-// for Modern). layers.json lists the layers that have been built.
+// for Modern; fetch_classical → clean → … → export --layer classical for Classical).
+// layers.json lists the layers that have been built.
 const LAYERS = {
   quran: {
     label: "Qur'an",
@@ -20,7 +23,11 @@ const LAYERS = {
     corpus: 'the Modern Arabic corpus',
     examples: ['دور', 'حرب', 'قرار', 'نظام', 'تاريخ', 'حصل'],
   },
-  classical: { label: 'Classical', corpus: 'the Classical Arabic corpus', examples: [] },
+  classical: {
+    label: 'Classical',
+    corpus: 'the Classical Arabic corpus',
+    examples: ['علم', 'صلاة', 'قلب', 'عذاب', 'أمر', 'حديث'],
+  },
 };
 const LAYER_ORDER = ['quran', 'msa', 'classical'];
 
@@ -109,6 +116,11 @@ function wikiUrl(title) {
   return `https://ar.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`;
 }
 
+// A classical example's book: [title, author, death year AH] from index.meta.books.
+function bookLabel(book) {
+  return book ? `${book[0]} — ${book[1]} (d. ${book[2]} AH)` : '';
+}
+
 function Collocations() {
   const [params, setParams] = useSearchParams();
   const [available, setAvailable] = useState(['quran']);
@@ -123,6 +135,18 @@ function Collocations() {
   const [result, setResult] = useState(null); // { type: 'none' | 'multi' | 'lemma', ... }
   const [open, setOpen] = useState(null); // "pattern:i" of the expanded collocation
   const [reading, setReading] = useState(null); // { s, a, words }
+  const [method, setMethod] = useState(null); // { layer, meta } of the open methodology modal
+
+  // A tab's ⓘ can be opened for a layer that is not loaded yet; its index.json gives the figures.
+  const openMethod = (l) => {
+    setMethod({ layer: l, meta: l === layer ? index?.meta : null });
+    if (l !== layer || !index) {
+      loadJson(`${base(l)}/index.json`)
+        .then((idx) => setMethod((m) => (m?.layer === l ? { layer: l, meta: idx.meta } : m)))
+        .catch(() => {});
+    }
+  };
+  const closeMethod = useCallback(() => setMethod(null), []);
 
   useEffect(() => {
     loadJson('/content/collocations/layers.json')
@@ -202,22 +226,16 @@ function Collocations() {
       path="/tools/collocations"
       title="Muʿjam al-Mutalāzimāt — Arabic Collocation Dictionary | The FastTrack Madrasah"
       name="Muʿjam al-Mutalāzimāt — Arabic Collocation Dictionary"
-      description="Search an Arabic word and see the words it combines with — verbs and their objects, nouns and their adjectives, iḍāfah, verbs and their prepositions — with real examples from the Qur'an and from modern Arabic."
+      description="Search an Arabic word and see the words it combines with — verbs and their objects, nouns and their adjectives, iḍāfah, verbs and their prepositions — with real examples from the Qur'an, classical works and modern Arabic."
     />
   );
 
   return (
     <>
       {seo}
-      <div className="border-b border-gray-200">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
-          <h1 className="text-2xl sm:text-3xl font-semibold text-gray-900 mb-2 tracking-tight">
-            Muʿjam al-Mutalāzimāt (معجم المتلازمات)
-          </h1>
-          <p className="text-sm sm:text-base text-gray-600">
-            Collocation Dictionary — Search a word and see the words it combines with, grouped by grammatical
-            pattern, each with real examples.
-          </p>
+      <div className="bg-white border-b border-gray-200">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-12">
+          <ToolTitle path="/tools/collocations" />
           {index && (
             <p className="text-xs text-gray-400 mt-2">
               {L10.label}: {index.meta.pairs.toLocaleString()} word pairs for {index.meta.lemmasWithEntries.toLocaleString()} words,
@@ -234,8 +252,8 @@ function Collocations() {
           {LAYER_ORDER.map((key) => {
             const on = available.includes(key);
             return (
+              <div key={key} className="flex items-center">
               <button
-                key={key}
                 type="button"
                 role="tab"
                 aria-selected={key === layer}
@@ -253,6 +271,18 @@ function Collocations() {
                 {LAYERS[key].label}
                 {!on && <span className="ml-1 text-[10px] uppercase tracking-wide">soon</span>}
               </button>
+              {on && (
+                <button
+                  type="button"
+                  onClick={() => openMethod(key)}
+                  aria-label={`Method and sources: ${LAYERS[key].label}`}
+                  title="Method and sources"
+                  className="-ml-1 mr-1 p-1 rounded-full text-gray-400 hover:text-wine-700 hover:bg-wine-50 focus-visible:ring-2 focus-visible:ring-wine-600/40 outline-none"
+                >
+                  <Info className="h-3.5 w-3.5" />
+                </button>
+              )}
+              </div>
             );
           })}
         </div>
@@ -357,6 +387,7 @@ function Collocations() {
                 <PatternBlock
                   key={`${result.id}:${g.key}`}
                   layer={layer}
+                  books={index.meta.books}
                   group={g}
                   head={result.L}
                   lemmaById={lemmaById}
@@ -373,47 +404,16 @@ function Collocations() {
         {index && !result && (
           <div className="text-center py-12 text-gray-400">
             <BookOpen className="h-12 w-12 mx-auto mb-3 opacity-50" />
-            <p className="text-base">Search for a noun, adjective or verb to see the words that go with it</p>
+            <p className="text-base">Search a noun, verb or adjective</p>
           </div>
         )}
 
-        {/* Method and sources */}
-        <div className="mt-10 flex gap-2 text-xs text-gray-500 border-t border-gray-200 pt-4">
-          <Info className="h-4 w-4 shrink-0 mt-0.5" />
-          {layer === 'quran' ? (
-            <p>
-              Automatically extracted, not yet reviewed. Pairs are taken from neighbouring words in each āyah using the
-              word-by-word grammatical tags of the{' '}
-              <a href="https://corpus.quran.com" target="_blank" rel="noopener noreferrer" className="text-wine-600 hover:underline">
-                Qur'anic Arabic Corpus
-              </a>{' '}
-              (morphology v0.4). Only pairs that occur at least {index?.meta.minFreq ?? 2} times are listed, ranked by logDice.
-              Some pairs will be wrong — read each one in its āyah.
-            </p>
-          ) : (
-            <p>
-              Automatically extracted, not yet reviewed. Sentences come from{' '}
-              <a href="https://ar.wikipedia.org" target="_blank" rel="noopener noreferrer" className="text-wine-600 hover:underline">
-                Arabic Wikipedia
-              </a>{' '}
-              (via the ArabicText-Large collection) and are used under{' '}
-              <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" className="text-wine-600 hover:underline">
-                CC BY-SA 4.0
-              </a>
-              ; each example links to its article. They were parsed automatically with the{' '}
-              <a href="https://stanfordnlp.github.io/stanza/" target="_blank" rel="noopener noreferrer" className="text-wine-600 hover:underline">
-                Stanza
-              </a>{' '}
-              Arabic parser. Only pairs that occur at least {index?.meta.minFreq ?? 5} times are listed, ranked by logDice.
-              Some pairs will be wrong — check each against its sentences.
-            </p>
-          )}
-        </div>
       </div>
 
       {reading && (
         <VerseReader sura={reading.s} aya={reading.a} highlight={reading.words} onClose={() => setReading(null)} />
       )}
+      {method && <CollocationMethod layer={method.layer} meta={method.meta} onClose={closeMethod} />}
     </>
   );
 }
@@ -452,7 +452,7 @@ function CollocateText({ group, item, col }) {
   return group.order === 'hc' ? <>{prepEl} {colEl}</> : <>{colEl} {prepEl}</>;
 }
 
-function ExampleRef({ layer, ex, onRead }) {
+function ExampleRef({ layer, ex, onRead, books }) {
   if (layer === 'quran') {
     return (
       <button
@@ -465,6 +465,14 @@ function ExampleRef({ layer, ex, onRead }) {
         ({ex.s}:{ex.a})
       </button>
     );
+  }
+  if (layer === 'classical') {
+    const label = bookLabel(books?.[ex.b]);
+    return label ? (
+      <span className="inline-flex align-middle text-gray-400 cursor-help" title={label} aria-label={`Source: ${label}`}>
+        <BookOpen className="h-3 w-3" />
+      </span>
+    ) : null;
   }
   if (!ex.w) return null;
   return (
@@ -481,7 +489,7 @@ function ExampleRef({ layer, ex, onRead }) {
   );
 }
 
-function PatternBlock({ layer, group, head, lemmaById, openIdx, onToggle, onOpenLemma, onRead }) {
+function PatternBlock({ layer, books, group, head, lemmaById, openIdx, onToggle, onOpenLemma, onRead }) {
   const [all, setAll] = useState(false);
   const items = group.items;
   const shown = all ? items : items.slice(0, SHOWN);
@@ -522,7 +530,7 @@ function PatternBlock({ layer, group, head, lemmaById, openIdx, onToggle, onOpen
               <>
                 {' '}
                 <ExampleText ex={item.ex[0]} muted className={`${exFont} ${inlineEx}`} />{' '}
-                <ExampleRef layer={layer} ex={item.ex[0]} onRead={onRead} />
+                <ExampleRef layer={layer} ex={item.ex[0]} onRead={onRead} books={books} />
               </>
             )}
           </span>
@@ -555,6 +563,16 @@ function PatternBlock({ layer, group, head, lemmaById, openIdx, onToggle, onOpen
                   <BookOpen className="h-3.5 w-3.5" />
                   {SURAH_NAMES[ex.s] || `Surah ${ex.s}`} ({ex.s}:{ex.a}) · Read āyah
                 </button>
+              ) : layer === 'classical' ? (
+                books?.[ex.b] && (
+                  <p className="mt-1 flex items-center gap-1 text-[11px] sm:text-xs text-gray-400">
+                    <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                    <bdi dir="rtl" lang="ar" className="font-arabic">{books[ex.b][0]}</bdi>
+                    <span>—</span>
+                    <bdi dir="rtl" lang="ar" className="font-arabic">{books[ex.b][1]}</bdi>
+                    <span>(d. {books[ex.b][2]} AH)</span>
+                  </p>
+                )
               ) : ex.w && (
                 <a
                   href={wikiUrl(ex.w)}

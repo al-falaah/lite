@@ -7,6 +7,7 @@ import VerseReader from '../../components/common/VerseReader';
 import { getSura, listTranslations, credit } from '../../services/quranenc';
 import { getSuraArabic } from '../../services/quranText';
 import { SURAH_NAMES, AYAH_COUNTS } from '../../utils/quran';
+import ToolTitle from '../../components/tools/ToolTitle';
 
 /**
  * Meaning Match — a comprehension drill. Each round shows an āyah's meaning
@@ -168,12 +169,9 @@ export default function MeaningMatch() {
         description="A quick Qur'an comprehension game: read an āyah's meaning in your language and pick the matching Arabic āyah — or the reverse. 76 translations, Juz ʿAmma to the whole Qur'an."
       />
 
-      <div className="border-b border-gray-200">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-          <h1 className="text-xl sm:text-3xl font-semibold text-gray-900 mb-1.5 tracking-tight">Meaning Match</h1>
-          <p className="text-sm sm:text-base text-gray-600">
-            Read an āyah&apos;s meaning in your own language and find the Arabic it translates — reading for understanding, not just recitation.
-          </p>
+      <div className="bg-white border-b border-gray-200">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-12">
+          <ToolTitle path="/tools/meaning-match" />
         </div>
       </div>
 
