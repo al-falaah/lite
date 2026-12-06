@@ -9,6 +9,8 @@ import Card from '../components/common/Card';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
 import usePricing from '../hooks/usePricing';
 import SubsidizedPrice from '../components/common/SubsidizedPrice';
+import CoverFeeOption from '../components/common/CoverFeeOption';
+import { feeToCoverCents, dollars } from '../utils/stripeFees';
 
 const StripePaymentPage = () => {
   const [searchParams] = useSearchParams();
@@ -25,6 +27,9 @@ const StripePaymentPage = () => {
   const [email, setEmail] = useState(emailFromUrl || '');
   const [loading, setLoading] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState('');
+  // Optional card-fee cover; one-time and annual payments only (monthly
+  // invoices are recorded at the amount charged, so a fee would skew balances).
+  const [coverFees, setCoverFees] = useState(false);
   const { pricing } = usePricing();
 
   const programConfig = PROGRAMS[programFromUrl];
@@ -40,6 +45,13 @@ const StripePaymentPage = () => {
   const fullPrice = liveP?.full_price;
   const fullMonthly = liveP?.full_monthly;
   const fullAnnual = liveP?.full_annual;
+
+  // Price shown on the pay button: with the card fee added when ticked.
+  const withFee = (price) => {
+    if (!coverFees) return price;
+    const cents = Math.round(price * 100);
+    return dollars(cents + feeToCoverCents(cents));
+  };
 
   const handlePayment = async (planType) => {
     if (!email) {
@@ -71,6 +83,7 @@ const StripePaymentPage = () => {
             email,
             planType,
             program: programFromUrl, // Pass program to backend
+            coverFees: coverFees && planType !== 'monthly',
           }),
         }
       );
@@ -179,6 +192,7 @@ const StripePaymentPage = () => {
                     <span className="text-sm text-gray-700 leading-relaxed">Certificate upon completion</span>
                   </li>
                 </ul>
+                <CoverFeeOption price={oneTimePrice} checked={coverFees} onChange={setCoverFees} />
                 <Button
                   onClick={() => handlePayment('oneTime')}
                   disabled={loading}
@@ -193,7 +207,7 @@ const StripePaymentPage = () => {
                   ) : (
                     <>
                       <CreditCard className="h-5 w-5 mr-2" />
-                      Pay ${oneTimePrice} Now
+                      Pay ${withFee(oneTimePrice)} Now
                     </>
                   )}
                 </Button>
@@ -285,6 +299,7 @@ const StripePaymentPage = () => {
                     <span className="text-sm text-gray-700 leading-relaxed">Total: ${annualPrice * (programConfig?.duration.years || 2)} over {programConfig?.duration.display || '2 years'} (save ${((monthlyPrice * 12) - annualPrice) * (programConfig?.duration.years || 2)}!)</span>
                   </li>
                 </ul>
+                <CoverFeeOption price={annualPrice} checked={coverFees} onChange={setCoverFees} />
                 <Button
                   onClick={() => handlePayment('annual')}
                   disabled={loading}
@@ -298,7 +313,7 @@ const StripePaymentPage = () => {
                   ) : (
                     <>
                       <DollarSign className="h-5 w-5 mr-2" />
-                      Pay ${annualPrice}/year
+                      Pay ${withFee(annualPrice)}{coverFees ? '' : '/year'}
                     </>
                   )}
                 </Button>

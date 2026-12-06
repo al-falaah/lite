@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, ArrowRight, ArrowLeft, X } from 'lucide-react';
 import { DONATION_LINK } from '../utils/donation';
+import DonationFeeNote from '../components/common/DonationFeeNote';
 const OurMission = () => {
   const [founderBioExpanded, setFounderBioExpanded] = useState(false);
 
@@ -183,6 +184,7 @@ const OurMission = () => {
                   </button>
                 </Link>
               </div>
+              <DonationFeeNote className="max-w-lg mx-auto" />
             </div>
           </div>
         </div>

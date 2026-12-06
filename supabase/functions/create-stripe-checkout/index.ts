@@ -15,7 +15,8 @@ serve(async (req) => {
   }
 
   try {
-    const { email, planType, program } = await req.json() // program: 'essentials' or 'tajweed' (optional)
+    // coverFees: the payer chose to add Stripe's card fee (one-time / annual only)
+    const { email, planType, program, coverFees } = await req.json() // program: 'essentials' or 'tajweed' (optional)
 
     if (!email || !planType) {
       return new Response(
@@ -191,6 +192,26 @@ serve(async (req) => {
           quantity: 1,
         })
       }
+    }
+
+    // Optional card-fee cover, worked out here from the real price (never taken
+    // from the browser). Not offered on monthly subscriptions: their invoices are
+    // recorded at the amount charged, so a fee line would count towards the fees.
+    // 2.7% + 30c — keep in step with src/utils/stripeFees.js.
+    if (coverFees && planType !== 'monthly') {
+      const gross = Math.ceil((priceCents + 30) / (1 - 0.027))
+      sessionConfig.line_items.push({
+        price_data: {
+          currency: programConfig.pricing.currency.toLowerCase(),
+          product_data: {
+            name: 'Card processing fee (optional)',
+            description: 'Covers the Stripe fee so the full course fee reaches the madrasah. Jazākumullāhu khayran.',
+          },
+          unit_amount: gross - priceCents,
+        },
+        quantity: 1,
+      })
+      sessionConfig.metadata.cover_fee_cents = String(gross - priceCents)
     }
 
     const session = await stripe.checkout.sessions.create(sessionConfig)
