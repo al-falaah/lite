@@ -1,5 +1,6 @@
 import { Heart } from 'lucide-react';
 import { DONATION_LINK } from '../../utils/donation';
+import DonationFeeNote from '../common/DonationFeeNote';
 
 // Shown above the footer on every tools page (ToolsLayout).
 export default function SupportCard() {
@@ -12,6 +13,7 @@ export default function SupportCard() {
             These tools are free and have no ads. If they help you, support The FastTrack Madrasah so we can keep
             them online, pay for the data and servers, and build more. A sadaqah jāriyah for everyone who benefits.
           </p>
+          <DonationFeeNote className="mt-2" />
         </div>
         <a
           href={DONATION_LINK}

@@ -3,11 +3,25 @@
 // Triggered when application is approved
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { sendEmail } from '../_shared/email.ts';
 import { EMAIL_STYLES, getHeaderHTML, getFooterHTML } from '../_shared/email-template.ts';
 import { getProgram } from '../_shared/programs.ts';
 
-function generateEmailHTML(applicantData: any, appUrl: string): string {
+// The price the applicant will be charged: the live program_pricing row (the same
+// source create-stripe-checkout uses), else the static config.
+async function oneTimePrice(program: string): Promise<number> {
+  try {
+    const supabase = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+    const { data } = await supabase.from('program_pricing').select('current_price').eq('program_id', program).single();
+    if (data?.current_price != null) return Number(data.current_price);
+  } catch (e) {
+    console.warn('Live pricing lookup failed, using static config:', e);
+  }
+  return getProgram(program)?.pricing.oneTime || 0;
+}
+
+function generateEmailHTML(applicantData: any, appUrl: string, price: number): string {
   const { full_name, email, program } = applicantData;
 
   // Get program details from centralized config
@@ -46,7 +60,7 @@ function generateEmailHTML(applicantData: any, appUrl: string): string {
 
             <center>
               <a href="${appUrl}/payment?email=${encodeURIComponent(email)}&program=${program}" class="cta-button">
-                ${isOneTimePayment ? `Pay $${programConfig?.pricing.oneTime || 0} Now` : 'Choose Payment Plan & Pay Now'}
+                ${isOneTimePayment ? `Pay $${price} Now` : 'Choose Payment Plan & Pay Now'}
               </a>
             </center>
 
@@ -57,7 +71,7 @@ function generateEmailHTML(applicantData: any, appUrl: string): string {
             <p class="paragraph"><strong>Complete Your Enrollment:</strong></p>
             <ol style="margin: 16px 0; padding-left: 28px; color: #4a5568;">
               <li style="margin-bottom: 12px; line-height: 1.7; padding-left: 8px;">Click the button above to access the payment page</li>
-              <li style="margin-bottom: 12px; line-height: 1.7; padding-left: 8px;">${isOneTimePayment ? `Complete your $${programConfig?.pricing.oneTime || 0} payment` : 'Choose your preferred payment plan (monthly or annual)'}</li>
+              <li style="margin-bottom: 12px; line-height: 1.7; padding-left: 8px;">${isOneTimePayment ? `Complete your $${price} payment` : 'Choose your preferred payment plan (monthly or annual)'}</li>
               <li style="margin-bottom: 12px; line-height: 1.7; padding-left: 8px;">Complete secure payment via Stripe</li>
               <li style="margin-bottom: 12px; line-height: 1.7; padding-left: 8px;">You'll receive a welcome email with your student details</li>
               <li style="margin-bottom: 12px; line-height: 1.7; padding-left: 8px;">Your personalized classes will be scheduled</li>
@@ -112,7 +126,7 @@ serve(async (req) => {
     const baseUrl = appUrl || Deno.env.get('APP_URL') || 'https://tftmadrasah.nz';
     console.log(`Generating payment link: ${baseUrl}/payment?email=${encodeURIComponent(applicantData.email)}&program=${applicantData.program}`);
     
-    const emailHTML = generateEmailHTML(applicantData, baseUrl);
+    const emailHTML = generateEmailHTML(applicantData, baseUrl, await oneTimePrice(applicantData.program));
 
     const result = await sendEmail({
       to: applicantData.email,
