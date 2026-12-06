@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Copy, AlertTriangle, X } from 'lucide-react';
+import { Copy, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../services/supabase';
 import { callReferralFn, referralStatus, referralTotals, money } from '../../services/referrals';
 import { REMOVAL_REASON_OPTIONS } from '../../content/referralTerms';
 
 const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
-const lastName = (n) => (n || '').trim().split(/\s+/).pop()?.toLowerCase() || '';
 const reasonLabel = (k) => REMOVAL_REASON_OPTIONS.find((o) => o.key === k)?.label || k;
 
 const CARD = 'bg-white rounded-lg border border-gray-200';
@@ -284,13 +283,11 @@ export default function ReferralLeaderboard() {
               <tbody>
                 {referrals.map((r) => {
                   const st = referralStatus(r);
-                  const sameSurname = lastName(r.referrer?.full_name) && lastName(r.referrer?.full_name) === lastName(r.referred?.full_name);
                   return (
                     <tr key={r.id} className="border-t border-gray-100">
                       <td className={TD}>
                         <div className="font-medium text-gray-900">{r.referred?.full_name || '—'}</div>
                         <div className="text-gray-500 text-xs">{r.referred?.email}</div>
-                        {sameSurname && <div className="mt-1 inline-flex items-center gap-1 text-xs text-amber-700"><AlertTriangle className="h-3 w-3" /> Same surname as referrer: check household</div>}
                       </td>
                       <td className={TD}>
                         <div className="text-gray-900">{r.referrer?.full_name || '—'}</div>

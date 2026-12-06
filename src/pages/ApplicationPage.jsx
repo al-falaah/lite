@@ -183,10 +183,6 @@ const ApplicationPage = () => {
           toast.error('Please enter a valid date of birth');
           return false;
         }
-        if (age < 14) {
-          toast.error('Applicant must be at least 14 years old');
-          return false;
-        }
         if (age > 100) {
           toast.error('Please enter a valid date of birth (age cannot exceed 100 years)');
           return false;

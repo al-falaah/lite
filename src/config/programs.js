@@ -79,7 +79,7 @@ export const PROGRAMS = {
 
     // Prerequisites (from Programs page collapsible section)
     prerequisites: {
-      age: '14+ years old',
+      age: 'All ages',
       proficiency: "Must be able to read the Qur'anic script fluently but currently lacks the technical knowledge or practical application of Tajweed rules.",
     },
 
@@ -158,7 +158,7 @@ export const PROGRAMS = {
 
     // Prerequisites (from Programs page collapsible section)
     prerequisites: {
-      age: '14+ years old',
+      age: 'All ages',
       proficiency: "Must be able to read the Qur'an or Arabic text with ḥarakāt (vowel markings) fluently.",
     },
 
@@ -225,7 +225,7 @@ PROGRAMS[PROGRAM_IDS.QARI] = {
   },
 
   prerequisites: {
-    age: '14+ years old',
+    age: 'All ages',
     proficiency: 'No prior knowledge required except the ability to read English. This course is for absolute beginners.',
   },
 

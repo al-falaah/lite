@@ -8,7 +8,7 @@ export const REFERRAL_COUPON = 'REFERRAL_25_OFF'
 
 // Text used in the removal email. Keys match the director's reason picker.
 export const REMOVAL_REASONS: Record<string, string> = {
-  self_referral: 'Your code was used for your own enrolment, a second account, or someone in your household.',
+  self_referral: 'Your code was used for your own enrolment or for a second account of yours.',
   public_posting: 'Your code was posted on coupon or deal sites, in paid ads, or sent as unsolicited messages.',
   misrepresentation: 'The madrasah, its programs or its prices were described inaccurately when your code was shared.',
   chargeback: 'A payment made with your code was disputed or charged back.',
