@@ -1,0 +1,182 @@
+// Course items: weeks of typed items (lesson_chapters rows) and their due dates.
+//
+// Due dates come from each student's own class timetable (class_schedules), so
+// one course works for every intake. A schedule row's week_number counts
+// within its academic_year; lesson items use the overall week (EASI runs
+// weeks 1–104), so rows are converted with weeksPerYear.
+
+import { supabase } from './supabase';
+import { PROGRAMS } from '../config/programs';
+
+export const ITEM_TYPES = {
+  text: { label: 'Text lesson', short: 'Reading', badge: 'T', tone: 'bg-blue-50 text-blue-700' },
+  pdf: { label: 'PDF', short: 'PDF', badge: 'PDF', tone: 'bg-gray-100 text-gray-700' },
+  video: { label: 'Video', short: 'Video', badge: '▶', tone: 'bg-red-50 text-red-700' },
+  quiz: { label: 'Quiz', short: 'Quiz', badge: 'Q', tone: 'bg-violet-50 text-violet-700' },
+  recitation: { label: 'Recitation task', short: 'Recitation', badge: 'R', tone: 'bg-emerald-50 text-emerald-700' },
+};
+export const ITEM_TYPE_ORDER = ['text', 'pdf', 'video', 'quiz', 'recitation'];
+
+export const DUE_RULES = [
+  { id: 'none', label: 'Optional (no due date)', short: 'Optional' },
+  { id: 'before_main_class', label: "Before the week's main class", short: 'Before main class' },
+  { id: 'end_of_week', label: 'End of the week (Sunday)', short: 'End of week' },
+  { id: 'before_next_main_class', label: "Before next week's main class", short: 'Before next class' },
+];
+export const dueRuleLabel = (id) => DUE_RULES.find((r) => r.id === id)?.short || 'Optional';
+
+// New items of these types default to due at the end of the week.
+export const DEFAULT_DUE = { text: 'none', pdf: 'none', video: 'none', quiz: 'end_of_week', recitation: 'end_of_week' };
+
+/** Order items within a week. */
+export const byPosition = (a, b) =>
+  (a.position ?? a.chapter_number * 10) - (b.position ?? b.chapter_number * 10) || a.chapter_number - b.chapter_number;
+
+export function weeksPerYear(program) {
+  const p = PROGRAMS[program];
+  const years = p?.duration?.years || 1;
+  const weeks = p?.duration?.weeks || 52;
+  return Math.ceil(weeks / years);
+}
+
+/** Overall week number of a class_schedules row. */
+export const overallWeek = (row, program) =>
+  ((row.academic_year || 1) - 1) * weeksPerYear(program) + row.week_number;
+
+/**
+ * Class dates per overall week for one program:
+ * { [week]: { main: Date|null, first: Date|null } }
+ */
+export function classDatesByWeek(schedules, program) {
+  const map = {};
+  (schedules || [])
+    .filter((s) => s.program === program && s.scheduled_date && s.week_number)
+    .forEach((s) => {
+      const w = overallWeek(s, program);
+      const d = new Date(s.scheduled_date);
+      const e = map[w] || (map[w] = { main: null, first: null });
+      if (s.class_type === 'main' && (!e.main || d < e.main)) e.main = d;
+      if (!e.first || d < e.first) e.first = d;
+    });
+  return map;
+}
+
+const endOfSunday = (date) => {
+  const d = new Date(date);
+  const add = (7 - d.getDay()) % 7; // Sunday = 0
+  d.setDate(d.getDate() + add);
+  d.setHours(23, 59, 0, 0);
+  return d;
+};
+
+/** Due date for an item, or null if it has none or the timetable is unknown. */
+export function dueDate(item, dates) {
+  if (!item?.due_rule || item.due_rule === 'none' || !item.week_number) return null;
+  const wk = dates[item.week_number];
+  const anchor = wk?.main || wk?.first;
+  switch (item.due_rule) {
+    case 'before_main_class':
+      return anchor || null;
+    case 'end_of_week':
+      return anchor ? endOfSunday(anchor) : null;
+    case 'before_next_main_class': {
+      const nx = dates[item.week_number + 1];
+      return nx?.main || nx?.first || (anchor ? endOfSunday(anchor) : null);
+    }
+    default:
+      return null;
+  }
+}
+
+export const fmtDue = (d) =>
+  d.toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short' });
+
+/**
+ * Done-state for a student's items.
+ * Returns { read:Set(itemId), quizByItem:{itemId:quizId}, attempts:{quizId:{score,total}},
+ *           recByItem:{itemId: recitation row} }
+ */
+export async function loadProgress(items, { authUserId, studentId } = {}) {
+  const ids = items.map((i) => i.id);
+  const out = { read: new Set(), quizByItem: {}, attempts: {}, recByItem: {} };
+  if (!ids.length) return out;
+
+  const { data: quizzes } = await supabase
+    .from('lesson_quizzes')
+    .select('id, chapter_id, is_published')
+    .in('chapter_id', ids);
+  (quizzes || []).forEach((q) => { if (q.is_published) out.quizByItem[q.chapter_id] = q.id; });
+
+  if (authUserId) {
+    const quizIds = Object.values(out.quizByItem);
+    const [att, read] = await Promise.all([
+      quizIds.length
+        ? supabase.from('quiz_drill_attempts').select('quiz_id, score, total_questions').eq('student_id', authUserId).in('quiz_id', quizIds)
+        : Promise.resolve({ data: [] }),
+      supabase.from('lesson_progress').select('chapter_id').eq('student_id', authUserId).in('chapter_id', ids),
+    ]);
+    (att.data || []).forEach((a) => { out.attempts[a.quiz_id] = { score: a.score, total: a.total_questions }; });
+    out.read = new Set((read.data || []).map((r) => r.chapter_id));
+  }
+
+  const recIds = items.filter((i) => i.item_type === 'recitation').map((i) => i.id);
+  if (studentId && recIds.length) {
+    const { data: recs } = await supabase
+      .from('recitations')
+      .select('id, lesson_item_id, status, grade, submitted_at, reviewed_at')
+      .eq('student_id', studentId)
+      .in('lesson_item_id', recIds);
+    (recs || []).forEach((r) => { out.recByItem[r.lesson_item_id] = r; });
+  }
+  return out;
+}
+
+/** Whether a student has finished an item. */
+export function isDone(item, p) {
+  if (!p) return false;
+  if (item.item_type === 'quiz') {
+    const q = p.quizByItem[item.id];
+    return q ? !!p.attempts[q] : p.read.has(item.id);
+  }
+  if (item.item_type === 'recitation') {
+    const r = p.recByItem[item.id];
+    return r ? r.status === 'submitted' || r.status === 'reviewed' : false;
+  }
+  return p.read.has(item.id);
+}
+
+/**
+ * Unfinished items due in the next 7 days, or overdue by up to 14 days,
+ * soonest first: [{ item, date }].
+ */
+export function dueSoon(items, progress, dates, now = new Date()) {
+  return items
+    .filter((i) => !isDone(i, progress))
+    .map((i) => ({ item: i, date: dueDate(i, dates) }))
+    .filter((x) => x.date && x.date - now < 7 * 86400000 && now - x.date < 14 * 86400000)
+    .sort((a, b) => a.date - b.date);
+}
+
+/** Record that the signed-in student finished an item. */
+export async function markDone(itemId) {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+  await supabase
+    .from('lesson_progress')
+    .upsert({ student_id: user.id, chapter_id: itemId }, { onConflict: 'student_id,chapter_id', ignoreDuplicates: true });
+}
+
+const AR_TRANSLIT = {
+  ا: 'a', ب: 'b', ت: 't', ث: 'th', ج: 'j', ح: 'h', خ: 'kh', د: 'd', ذ: 'dh', ر: 'r', ز: 'z', س: 's', ش: 'sh',
+  ص: 's', ض: 'd', ط: 't', ظ: 'z', ع: 'a', غ: 'gh', ف: 'f', ق: 'q', ك: 'k', ل: 'l', م: 'm', ن: 'n', ه: 'h',
+  و: 'w', ي: 'y', ة: 'h', ء: '', أ: 'a', إ: 'i', آ: 'a', ى: 'a', ئ: 'y', ؤ: 'w',
+};
+
+export const slugify = (text) =>
+  String(text || '')
+    .replace(/[؀-ۿ]/g, (ch) => AR_TRANSLIT[ch] ?? '')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60) || 'item';

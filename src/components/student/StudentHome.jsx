@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, CalendarDays, Mic, Video } from 'lucide-react';
-import { PROGRAMS, getProgramName } from '../../config/programs';
+import { PROGRAMS } from '../../config/programs';
+import { fmtDue } from '../../services/courseItems';
 
 const CARD = 'rounded-lg border border-[var(--mq-rule)] bg-white';
 const CAPTION = 'text-sm font-medium text-[var(--mq-ink-faint)]';
@@ -56,6 +57,8 @@ export default function StudentHome({
   mastery, // { pct, hasTest }
   attendance, // { completed, total, pct }
   recitationPrompt,
+  dueItems = [], // [{ item, date }] unfinished items due soon
+  onOpenItem, // (itemId) => void
   onContinue,
   onOpenClasses,
   onOpenRecitation,
@@ -150,39 +153,53 @@ export default function StudentHome({
           </dl>
         </section>
 
-        {/* Continue lessons */}
-        <section className={`${CARD} p-5 lg:col-span-2`}>
-          <p className={CAPTION}>Continue where you left off</p>
-          <div className="mt-3 flex flex-wrap items-center gap-4">
-            <div className="min-w-0 flex-1">
-              <p className="font-medium text-[var(--mq-ink)]">{enrollment ? getProgramName(enrollment.program) : 'Lessons'}</p>
-              {contextInfo?.milestoneName && <p className="text-sm text-[var(--mq-ink-faint)]">Milestone: {contextInfo.milestoneName}</p>}
-            </div>
+        {/* Due this week */}
+        <section className={`${CARD} p-5 ${recitationPrompt ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
+          <div className="flex items-start justify-between gap-4">
+            <p className={CAPTION}>Due this week</p>
             {onContinue && (
-              <button onClick={onContinue} className={BTN_SECONDARY}>Continue <ArrowRight className="h-4 w-4" /></button>
+              <button onClick={onContinue} className="inline-flex items-center gap-1 text-sm font-medium text-[var(--mq-accent)] hover:underline mashq-focus">
+                Continue lessons <ArrowRight className="h-4 w-4" />
+              </button>
             )}
           </div>
+          {dueItems.length === 0 ? (
+            <p className="mt-2 text-sm text-[var(--mq-ink-soft)]">Nothing due in the next 7 days.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-[var(--mq-rule-soft)]">
+              {dueItems.slice(0, 5).map(({ item, date }) => {
+                const overdue = date < new Date(now);
+                return (
+                  <li key={item.id}>
+                    <button onClick={() => onOpenItem?.(item.id)} className="flex w-full items-center gap-3 py-2.5 text-left text-sm hover:text-[var(--mq-accent)] mashq-focus">
+                      <span className="min-w-0 flex-1 truncate font-medium text-[var(--mq-ink)]" dir="auto">{item.title}</span>
+                      {item.week_number && <span className="hidden shrink-0 text-xs text-[var(--mq-ink-faint)] sm:inline">Week {item.week_number}</span>}
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${overdue ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>
+                        {overdue ? 'Overdue · ' : ''}{fmtDue(date)}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </section>
 
-        {/* Recitation */}
-        <section className={`${CARD} p-5`}>
-          <p className={CAPTION}>Recitation</p>
-          {recitationPrompt ? (
-            <>
-              <p className="mt-1 font-medium text-[var(--mq-ink)]">
-                {recitationPrompt.kind === 'reviewed' ? 'Your teacher has reviewed your reading' : 'A passage is waiting for you'}
-              </p>
-              <p className="mt-0.5 text-sm text-[var(--mq-ink-faint)]">
-                {recitationPrompt.kind === 'reviewed' ? 'See your grade and feedback.' : 'Record it and send it to your teacher.'}
-              </p>
-            </>
-          ) : (
-            <p className="mt-1 text-sm text-[var(--mq-ink-soft)]">Nothing waiting. You can choose a passage to practise.</p>
-          )}
-          <button onClick={onOpenRecitation} className={`${recitationPrompt ? BTN_PRIMARY : BTN_SECONDARY} mt-4`}>
-            <Mic className="h-4 w-4" /> {recitationPrompt?.kind === 'reviewed' ? 'See feedback' : 'Open recitation'}
-          </button>
-        </section>
+        {/* Recitation from the teacher */}
+        {recitationPrompt && (
+          <section className={`${CARD} p-5`}>
+            <p className={CAPTION}>Recitation</p>
+            <p className="mt-1 font-medium text-[var(--mq-ink)]">
+              {recitationPrompt.kind === 'reviewed' ? 'Your teacher has reviewed your reading' : 'A passage is waiting for you'}
+            </p>
+            <p className="mt-0.5 text-sm text-[var(--mq-ink-faint)]">
+              {recitationPrompt.kind === 'reviewed' ? 'See your grade and feedback.' : 'Record it and send it to your teacher.'}
+            </p>
+            <button onClick={onOpenRecitation} className={`${BTN_PRIMARY} mt-4`}>
+              <Mic className="h-4 w-4" /> {recitationPrompt.kind === 'reviewed' ? 'See feedback' : 'Open recitation'}
+            </button>
+          </section>
+        )}
       </div>
     </div>
   );

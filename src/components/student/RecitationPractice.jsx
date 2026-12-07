@@ -8,7 +8,7 @@ import VoiceNote from '../common/VoiceNote';
 import PassageView from '../recitation/PassageView';
 import PassagePicker from '../recitation/PassagePicker';
 import useRecorder, { fmtTime, audioExt } from '../../hooks/useRecorder';
-import { fetchHistory, passageColumns, nextLevel, MAX_LEVEL } from '../../services/recitationPassages';
+import { fetchHistory, fetchRange, passageColumns, passageLabel, nextLevel, MAX_LEVEL } from '../../services/recitationPassages';
 
 const METER_BARS = 28;
 
@@ -19,6 +19,40 @@ const GRADE_LABELS = {
   needs_improvement: 'Needs improvement',
 };
 
+const plain = (html) => String(html || '')
+  .replace(/<br\s*\/?>/g, '\n').replace(/<[^>]*>/g, ' ')
+  .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  .replace(/[ \t]+/g, ' ').trim();
+
+// The recitation row for a week's recitation item, created on first open.
+async function itemRecitation(item, studentId, programId, teacherId) {
+  const find = () => supabase.from('recitations').select('*').eq('student_id', studentId).eq('lesson_item_id', item.id).maybeSingle();
+  const { data } = await find();
+  if (data) return data;
+  const rows = await fetchRange(item.recitation_sura, item.recitation_aya_from, item.recitation_aya_to).catch(() => []);
+  const words = rows.reduce((n, r) => n + r.words, 0);
+  const row = {
+    student_id: studentId,
+    program_id: programId,
+    status: 'assigned',
+    lesson_item_id: item.id,
+    passage: passageLabel(item.recitation_sura, item.recitation_aya_from, item.recitation_aya_to),
+    sura: item.recitation_sura,
+    aya_from: item.recitation_aya_from,
+    aya_to: item.recitation_aya_to,
+    word_count: words || null,
+    notes: plain(item.content) || null,
+  };
+  if (teacherId) row.teacher_id = teacherId;
+  const { data: made, error } = await supabase.from('recitations').insert(row).select().single();
+  if (error) {
+    if (error.code === '23505') return (await find()).data; // opened twice at once
+    throw error;
+  }
+  return made;
+}
+
+
 /**
  * Reading practice, student side.
  *
@@ -28,8 +62,13 @@ const GRADE_LABELS = {
  * records (no time limit, pause/resume), listens back, and sends it. After the
  * teacher grades it, the recording is deleted to save space; the grade,
  * written feedback and teacher's voice note remain.
+ *
+ * With `item` (a recitation item from a course week) the passage is the
+ * item's, and the recitation row is tied to the item. Without it, this shows
+ * the latest recitation not tied to an item (one the teacher sent).
+ * allowChoose=false hides choosing a passage yourself.
  */
-export default function RecitationPractice({ studentId, programId, teacherId }) {
+export default function RecitationPractice({ studentId, programId, teacherId, item = null, allowChoose = true, onSubmitted }) {
   const [rec, setRec] = useState(null);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -39,6 +78,9 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
   const [studentUrl, setStudentUrl] = useState(null);
   const [teacherUrl, setTeacherUrl] = useState(null);
   const [teacherRecording, setTeacherRecording] = useState(false);
+  const itemRef = useRef(item);
+  itemRef.current = item;
+  const itemId = item?.id;
   const broadcastRef = useRef(null);
 
   // Tell the teacher's screen when the student is recording.
@@ -57,7 +99,13 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
   const load = useCallback(async () => {
     try {
       const rows = await fetchHistory(studentId, programId);
-      const latest = rows[0] ? (await supabase.from('recitations').select('*').eq('id', rows[0].id).single()).data : null;
+      let latest;
+      if (itemRef.current) {
+        latest = await itemRecitation(itemRef.current, studentId, programId, teacherId);
+      } else {
+        const own = rows.find((r) => !r.lesson_item_id);
+        latest = own ? (await supabase.from('recitations').select('*').eq('id', own.id).single()).data : null;
+      }
       setHistory(rows);
       setRec(latest);
       setStudentUrl(null);
@@ -78,7 +126,7 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
     } finally {
       setLoading(false);
     }
-  }, [studentId, programId]);
+  }, [studentId, programId, itemId, teacherId]); // eslint-disable-line react-hooks/exhaustive-deps -- reload when the item changes
 
   useEffect(() => { if (studentId && programId) load(); }, [studentId, programId, load]);
 
@@ -147,6 +195,7 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
       if (de) throw de;
       recorder.reset();
       toast.success('Sent to your teacher');
+      onSubmitted?.();
       load();
     } catch (e) {
       console.error(e);
@@ -207,7 +256,7 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
           <span className="text-[var(--mq-rule-strong)]">·</span>
           <span className={`text-sm ${statusTone}`}>{statusText}</span>
         </div>
-        {(status === 'reviewed' || !rec) && !showStart && (
+        {allowChoose && !item && (status === 'reviewed' || !rec) && !showStart && (
           <button onClick={() => setShowStart(true)} className={M.BTN_SECONDARY + ' !py-1.5 !px-3'}>
             {rec ? 'Next passage' : 'Choose a passage'}
           </button>
@@ -235,9 +284,11 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
         <div className="px-5 sm:px-6 py-8 text-center">
           <Mic className="mx-auto h-6 w-6 text-[var(--mq-ink-ghost)]" strokeWidth={1.75} />
           <p className="mt-3 text-sm text-[var(--mq-ink-soft)] max-w-sm mx-auto">
-            Your teacher sets a passage, or you can choose one. Passages start short and get longer as you improve.
+            {allowChoose
+              ? 'Your teacher sets a passage, or you can choose one. Passages start short and get longer as you improve.'
+              : 'No recitation from your teacher right now.'}
           </p>
-          <button onClick={() => setShowStart(true)} className={`${M.BTN_PRIMARY} mt-5`}>Choose a passage</button>
+          {allowChoose && <button onClick={() => setShowStart(true)} className={`${M.BTN_PRIMARY} mt-5`}>Choose a passage</button>}
         </div>
       )}
 
@@ -249,7 +300,7 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
               <p className="text-sm font-semibold text-[var(--mq-ink)]">{rec.passage}</p>
               {levelLine && <p className="text-xs text-[var(--mq-ink-faint)]">{levelLine}{rec.word_count ? ` · ${rec.word_count} words` : ''}</p>}
             </div>
-            {state === 'idle' && !blob && (
+            {state === 'idle' && !blob && allowChoose && !item && (
               <button onClick={discardPassage} className="text-xs text-[var(--mq-ink-ghost)] hover:text-[var(--mq-bad)]">Remove</button>
             )}
           </div>
