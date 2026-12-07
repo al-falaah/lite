@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Shield, UserCog, Ban, Trash2, RotateCcw, AlertTriangle } from 'lucide-react';
-import PortalHeader from '../components/layout/PortalHeader';
+import StaffShell from '../components/layout/StaffShell';
 import { toast } from 'sonner';
 import { supabase } from '../services/supabase';
 import Button from '../components/common/Button';
@@ -276,10 +276,11 @@ const AdminRoles = () => {
         <title>User Control | The FastTrack Madrasah</title>
       </Helmet>
 
-      <PortalHeader title="User control" back={{ to: '/director', label: 'Director' }} width="max-w-4xl" />
-      <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-4xl mx-auto">
-          <p className="mb-6 text-gray-600">
+      <StaffShell>
+      <div>
+        <div className="max-w-4xl">
+          <h1 className="text-2xl font-semibold tracking-tight">Staff and roles</h1>
+          <p className="mt-1 mb-6 text-sm text-gray-500">
             Change roles, suspend or delete users. Directors have full access.
           </p>
 
@@ -439,6 +440,7 @@ const AdminRoles = () => {
           </div>
         </div>
       </div>
+      </StaffShell>
 
       {/* Confirmation Modal */}
       {confirmAction && (

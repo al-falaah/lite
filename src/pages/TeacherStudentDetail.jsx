@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
 import OralTestGrading from '../components/admin/OralTestGrading';
 import RecitationAssignments from '../components/admin/RecitationAssignments';
+import StaffShell from '../components/layout/StaffShell';
 
 /**
  * Teacher's student-detail page.
@@ -109,8 +110,7 @@ export default function TeacherStudentDetail() {
   const isActive = enrollment?.status === 'active';
 
   const goBackToStudents = () => {
-    try { sessionStorage.setItem('teacherTab', 'students'); } catch { /* ignore */ }
-    navigate('/teacher');
+    navigate('/teacher?tab=students');
   };
 
   // Load teacher + student + assignments + schedules + enrollments
@@ -232,11 +232,11 @@ export default function TeacherStudentDetail() {
   const programLabel = programConfig?.shortName || program;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <StaffShell role="teacher" name={teacher?.full_name} wide>
       <Helmet><title>{`${student.full_name} | Teacher`}</title></Helmet>
 
       {/* Sticky page header */}
-      <div className="sticky top-0 z-30 bg-white border-b border-slate-200">
+      <div className="sticky top-14 z-20 bg-white border-b border-slate-200 md:top-0">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3">
           <button
             onClick={goBackToStudents}
@@ -435,6 +435,6 @@ export default function TeacherStudentDetail() {
           </section>
         )}
       </div>
-    </div>
+    </StaffShell>
   );
 }

@@ -1,1049 +1,419 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Download, Loader2, BookOpen } from 'lucide-react';
-import PortalHeader from '../components/layout/PortalHeader';
+import { BookOpen, Download, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import StaffShell from '../components/layout/StaffShell';
 import VersePicker from '../components/common/VersePicker';
+import { Segmented, SelectMenu } from '../components/common/Picker';
 import { normalizeUthmani } from '../utils/uthmani';
 
 /*
- * Brand Studio — a lightweight Canva-style branded-image generator for the
- * marketing team. Pick a LAYOUT (quote, āyah, āyah+tafsīr, term, announcement),
- * a PALETTE (colour scheme), and a SIZE, fill in the fields, and download a PNG
- * rendered client-side via html2canvas-pro (same engine the certificates use).
- * Everything stays in the FastTrack Madrasah maroon / cream / gold brand.
- *
- * Two orthogonal axes:
- *   - LAYOUT decides which fields exist and how they're arranged.
- *   - PALETTE decides the colours; any palette works with any layout.
+ * Brand Studio: posters in one house style. A small label, a large headline
+ * with one coloured phrase, a supporting line, a rule and the logo, with three
+ * stepped arches in the corner. Pick a template, a colour and a size, fill in
+ * the text, download a PNG (rendered client-side with html2canvas-pro).
  */
 
-const LOGO = '/tftmadrasah-logo-wine.svg';
-const LOGO_WHITE = '/tftmadrasah-logo-white.svg';
-// Clean single-colour brand marks used as the tiled watermark texture.
-const MARK_WINE = '/brand-mark-wine.svg';
-const MARK_WHITE = '/favicon-white.svg';
-const SITE = 'WWW.TFTMADRASAH.COM';
-
-const AR = "'Amiri', serif";
-const ARQ = "'Amiri Quran', 'Amiri', serif";
-
-// Shared professional field styling — soft border, quiet hover, a calm wine
-// focus ring, and 16px text on mobile (denser on ≥sm) so iOS never zooms.
-const INPUT =
-  'w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 sm:py-2 text-base sm:text-sm text-gray-900 placeholder-gray-400 shadow-sm transition-colors hover:border-gray-400 focus:border-wine-600 focus:ring-2 focus:ring-wine-600/25 outline-none';
-
-// --- Marketing size presets (px) -----------------------------------------
 const SIZES = [
-  { id: 'square', label: 'Square', sub: 'Instagram / Feed', w: 1080, h: 1080 },
-  { id: 'portrait', label: 'Portrait', sub: 'Instagram / Feed', w: 1080, h: 1350 },
-  { id: 'story', label: 'Story', sub: 'IG / WhatsApp Status', w: 1080, h: 1920 },
-  { id: 'landscape', label: 'Landscape', sub: 'X / Twitter / LinkedIn', w: 1200, h: 675 },
+  { value: 'square', label: 'Square', w: 1080, h: 1080, note: 'Instagram feed' },
+  { value: 'portrait', label: 'Portrait', w: 1080, h: 1350, note: 'Instagram feed' },
+  { value: 'story', label: 'Story', w: 1080, h: 1920, note: 'Status and stories' },
+  { value: 'wide', label: 'Wide', w: 1200, h: 675, note: 'X, LinkedIn, WhatsApp link' },
 ];
 
-// --- Arabic script options ------------------------------------------------
+const THEMES = [
+  { id: 'night', name: 'Night', bg: '#1f0d11', ink: '#ffffff', soft: '#d9c9cc', accent: '#c9a25b', rule: 'rgba(255,255,255,0.18)', logo: '/favicon-white.svg', arches: ['#7a2e39', '#c9a25b', '#efe4d2'] },
+  { id: 'wine', name: 'Wine', bg: '#67262f', ink: '#ffffff', soft: '#f1dfe2', accent: '#efc98a', rule: 'rgba(255,255,255,0.25)', logo: '/favicon-white.svg', arches: ['#1f0d11', '#c9a25b', '#efe4d2'] },
+  { id: 'paper', name: 'Paper', bg: '#f7f1e7', ink: '#1f0d11', soft: '#5b4a4d', accent: '#67262f', rule: 'rgba(31,13,17,0.15)', logo: '/favicon-wine.svg', arches: ['#67262f', '#c9a25b', '#1f0d11'] },
+  { id: 'white', name: 'White', bg: '#ffffff', ink: '#111827', soft: '#4b5563', accent: '#67262f', rule: '#e5e7eb', logo: '/favicon-wine.svg', arches: ['#efe4d2', '#c9a25b', '#67262f'] },
+];
+
 const ARABIC_FONTS = [
-  // The King Fahd Complex mushaf font — renders verified āyāt (incl. the
-  // mushaf's open tanwīn forms) exactly as printed. Default.
-  { id: 'kfgqpc', label: 'KFGQPC Hafs (mushaf — best for āyāt)', css: "'KFGQPC Hafs', 'Noto Naskh Arabic', serif", mushaf: true },
-  { id: 'amiri', label: 'Amiri (traditional serif)', css: AR },
-  { id: 'quran', label: 'Amiri Quran', css: ARQ },
-  { id: 'cairo', label: 'Cairo (modern sans)', css: "'Cairo', 'Amiri', sans-serif" },
-  { id: 'tajawal', label: 'Tajawal (light modern sans)', css: "'Tajawal', 'Amiri', sans-serif" },
-  { id: 'plex', label: 'IBM Plex Sans Arabic (clean sans)', css: "'IBM Plex Sans Arabic', 'Amiri', sans-serif" },
+  { value: 'kfgqpc', label: 'KFGQPC Hafs (mushaf, best for āyāt)', css: "'KFGQPC Hafs', 'Noto Naskh Arabic', serif", mushaf: true },
+  { value: 'amiri', label: 'Amiri', css: "'Amiri', serif" },
+  { value: 'quran', label: 'Amiri Quran', css: "'Amiri Quran', 'Amiri', serif" },
+  { value: 'naskh', label: 'Noto Naskh Arabic', css: "'Noto Naskh Arabic', 'Amiri', serif" },
+  { value: 'cairo', label: 'Cairo (sans)', css: "'Cairo', 'Amiri', sans-serif" },
+  { value: 'plex', label: 'IBM Plex Sans Arabic', css: "'IBM Plex Sans Arabic', 'Amiri', sans-serif" },
 ];
 
-// --- Palettes (colour schemes) -------------------------------------------
-const PALETTES = [
-  {
-    id: 'cream-gold',
-    name: 'Cream & Gold',
-    bg: '#faf7f0',
-    dark: false,
-    watermarkOpacity: 0.022,
-    arabic: '#b08d4a',
-    ink: '#3a2a2e', // primary body / english
-    accent: '#7a2e39', // maroon — attribution, headlines
-    muted: '#b08d4a', // gold — source, secondary
-    footer: 'rgba(58,42,46,0.55)',
-    rule: '#d4a94e',
-    frame: 'rgba(122,46,57,0.18)', // āyah frame border
-    frameBg: 'rgba(122,46,57,0.04)',
-  },
-  {
-    id: 'maroon-deep',
-    name: 'Deep Maroon',
-    bg: '#4a1d25',
-    dark: true,
-    watermarkOpacity: 0.03,
-    arabic: '#f4d9a8',
-    ink: '#fdf6ec',
-    accent: '#f4d9a8',
-    muted: '#d4a94e',
-    footer: 'rgba(253,246,236,0.55)',
-    rule: '#a94b5b',
-    frame: 'rgba(244,217,168,0.28)',
-    frameBg: 'rgba(244,217,168,0.05)',
-  },
-  {
-    id: 'paper-maroon',
-    name: 'Paper & Maroon',
-    bg: '#fffdf7',
-    dark: false,
-    watermarkOpacity: 0.025,
-    arabic: '#7a2e39',
-    ink: '#2a1e1a',
-    accent: '#7a2e39',
-    muted: '#a94b5b',
-    footer: 'rgba(42,30,26,0.5)',
-    rule: '#7a2e39',
-    frame: 'rgba(122,46,57,0.2)',
-    frameBg: 'rgba(122,46,57,0.03)',
-  },
-  {
-    id: 'gold-on-wine',
-    name: 'Gold on Wine',
-    bg: '#57202a',
-    dark: true,
-    watermarkOpacity: 0.035,
-    arabic: '#f4d9a8',
-    ink: '#f6e5e8',
-    accent: '#f4d9a8',
-    muted: '#eccace',
-    footer: 'rgba(246,229,232,0.5)',
-    rule: '#d4a94e',
-    frame: 'rgba(244,217,168,0.3)',
-    frameBg: 'rgba(244,217,168,0.05)',
-  },
-];
-
-// --- Field definitions ----------------------------------------------------
-// kind: 'text' | 'area'  ·  ar: true renders as RTL Arabic input
-// quran: true adds a "Pick from Qurʾān" button that inserts a verified āyah.
-const F = {
-  arabic: { key: 'arabic', label: 'Arabic quote', kind: 'area', ar: true, rows: 3, quran: true },
-  ayah: { key: 'ayah', label: 'Āyah (Arabic)', kind: 'area', ar: true, rows: 3, quran: true },
-  english: { key: 'english', label: 'English translation', kind: 'area', rows: 3 },
-  meaning: { key: 'meaning', label: 'English meaning', kind: 'area', rows: 3 },
-  tafsir: { key: 'tafsir', label: 'Tafsīr excerpt (English)', kind: 'area', rows: 5 },
-  attribution: { key: 'attribution', label: 'Attribution', kind: 'text' },
-  honorific: { key: 'honorific', label: 'Honorific (Arabic)', kind: 'text', ar: true },
-  attributionSuffix: { key: 'attributionSuffix', label: 'Attribution suffix', kind: 'text' },
-  source: { key: 'source', label: 'Source / citation', kind: 'text' },
-  ayahRef: { key: 'ayahRef', label: 'Sūrah : āyah', kind: 'text' },
-  tafsirRef: { key: 'tafsirRef', label: 'Tafsīr source', kind: 'text' },
-  term: { key: 'term', label: 'Arabic term', kind: 'text', ar: true },
-  translit: { key: 'translit', label: 'Transliteration', kind: 'text' },
-  definition: { key: 'definition', label: 'Definition / explanation', kind: 'area', rows: 4 },
-  eyebrow: { key: 'eyebrow', label: 'Eyebrow (small label)', kind: 'text' },
-  headline: { key: 'headline', label: 'Headline', kind: 'area', rows: 2 },
-  body: { key: 'body', label: 'Body text', kind: 'area', rows: 3 },
-  cta: { key: 'cta', label: 'Call to action', kind: 'text' },
+// Field definitions. ar: Arabic input. quran: offers the verse picker.
+const FIELDS = {
+  kicker: { label: 'Label', kind: 'text' },
+  headline: { label: 'Headline', kind: 'area', rows: 2, hint: 'Put [brackets] around the words to colour.' },
+  body: { label: 'Supporting line', kind: 'area', rows: 2 },
+  arabic: { label: 'Arabic', kind: 'area', rows: 3, ar: true, quran: true },
+  translation: { label: 'Translation', kind: 'area', rows: 3, hint: 'Put [brackets] around the words to colour.' },
+  reference: { label: 'Reference', kind: 'text' },
+  term: { label: 'Term', kind: 'text' },
+  termAr: { label: 'Term in Arabic', kind: 'text', ar: true },
+  definition: { label: 'Meaning', kind: 'area', rows: 3 },
+  date: { label: 'Date', kind: 'text' },
+  time: { label: 'Time', kind: 'text' },
+  place: { label: 'Where', kind: 'text' },
+  quote: { label: 'Quote', kind: 'area', rows: 3, hint: 'Put [brackets] around the words to colour.' },
+  attribution: { label: 'Said by', kind: 'text' },
+  footer: { label: 'Under the logo', kind: 'text' },
 };
 
-// Auto-scale a font down as text gets longer, so long strings still fit.
-function scale(text, base, min, freeChars, rate = 0.06) {
-  const len = (text || '').length;
-  return Math.max(min, base - Math.max(0, len - freeChars) * rate);
-}
-
-// ---- Shared card primitives (all take the render context `c`) ------------
-// The brand lockup used on every card: the mark ON TOP, then the two-line
-// "The FastTrack / Madrasah" wordmark centred beneath it (Space Grotesk, with
-// "Madrasah" letter-spaced to the width of "The FastTrack"). Centred at the top
-// of the card. The wordmark ink follows the palette so it stays legible on
-// light and dark cards alike.
-function Wordmark({ c }) {
-  const { pal, w } = c;
-  const mark = pal.dark ? LOGO_WHITE : LOGO;
-  const markH = w * 0.085;
-  const line = w * 0.024;
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: w * 0.014 }}>
-      <img src={mark} alt="" crossOrigin="anonymous" style={{ height: markH, width: 'auto' }} />
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          lineHeight: 1.04,
-          textAlign: 'center',
-          fontFamily: "'Space Grotesk', sans-serif",
-          fontWeight: 600,
-          color: pal.ink,
-        }}
-      >
-        <span style={{ fontSize: line, letterSpacing: '0.005em' }}>The FastTrack</span>
-        {/* paddingLeft cancels the trailing tracking space so the letter-spaced
-           word stays optically centred under "The FastTrack". */}
-        <span style={{ fontSize: line, letterSpacing: '0.28em', paddingLeft: '0.28em' }}>Madrasah</span>
-      </div>
-    </div>
-  );
-}
-
-function Logo({ c, corner = true }) {
-  if (corner) {
-    // Top-centre. The block reserves the lockup's full height plus a gap so the
-    // content below can never ride up into it.
-    return (
-      <div
-        style={{
-          position: 'relative',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'flex-start',
-          minHeight: c.logoReserve,
-        }}
-      >
-        {c.showLogo && <Wordmark c={c} />}
-      </div>
-    );
-  }
-  return <Wordmark c={c} />;
-}
-
-function Watermark({ c }) {
-  // Tiled brand mark at very low opacity — a subtle repeating texture that
-  // sits behind the text without competing with it for readability.
-  const tile = c.w * 0.16; // mark size within each repeated cell
-  return (
-    <div
-      aria-hidden
-      style={{
-        position: 'absolute',
-        inset: 0,
-        backgroundImage: `url(${c.pal.dark ? MARK_WHITE : MARK_WINE})`,
-        backgroundRepeat: 'repeat',
-        backgroundSize: `${tile}px ${tile}px`,
-        backgroundPosition: `${tile * 0.25}px ${tile * 0.25}px`,
-        opacity: c.pal.watermarkOpacity,
-        userSelect: 'none',
-        pointerEvents: 'none',
-      }}
-    />
-  );
-}
-
-function Footer({ c }) {
-  if (!c.showFooter) return null;
-  return (
-    <div style={{ position: 'relative', textAlign: 'center' }}>
-      <div
-        style={{
-          width: c.w * 0.14,
-          height: 2,
-          background: c.pal.rule,
-          opacity: 0.4,
-          margin: `0 auto ${c.w * 0.02}px`,
-        }}
-      />
-      <div style={{ fontSize: c.w * 0.018, letterSpacing: '0.32em', color: c.pal.footer, fontWeight: 600 }}>
-        {SITE}
-      </div>
-    </div>
-  );
-}
-
-function AttributionLine({ c }) {
-  const { f, pal, w, arFont } = c;
-  if (!f.attribution) return null;
-  return (
-    <div style={{ fontSize: w * 0.026, color: pal.accent, textAlign: 'center', fontWeight: 700 }}>
-      {f.attribution}
-      {f.honorific && (
-        <span style={{ fontFamily: arFont, fontWeight: 400 }} dir="rtl" lang="ar">
-          {' '}
-          {c.ar(f.honorific)}
-        </span>
-      )}
-      {f.attributionSuffix && <span style={{ fontWeight: 700 }}> {f.attributionSuffix}</span>}
-    </div>
-  );
-}
-
-function ArabicBlock({ c, text, framed = false }) {
-  const { pal, w, arFont } = c;
-  const size = scale(text, w * 0.052, w * 0.03, 90);
-  const el = (
-    <div
-      dir="rtl"
-      lang="ar"
-      style={{
-        fontFamily: arFont,
-        fontSize: size,
-        color: pal.arabic,
-        lineHeight: 1.9,
-        textAlign: 'center',
-        fontWeight: 400,
-      }}
-    >
-      {c.ar(text)}
-    </div>
-  );
-  if (!framed) return el;
-  return (
-    <div
-      style={{
-        border: `2px solid ${pal.frame}`,
-        background: pal.frameBg,
-        borderRadius: w * 0.03,
-        padding: `${w * 0.05}px ${w * 0.045}px`,
-      }}
-    >
-      {el}
-    </div>
-  );
-}
-
-// ---- Layouts -------------------------------------------------------------
-// Each layout: fields it exposes + a render(c) returning the card body
-// (everything between the top logo and the footer).
-const LAYOUTS = [
+const TEMPLATES = [
   {
-    id: 'quote',
-    name: 'Quote card',
-    desc: 'Arabic quote, translation, attribution, source',
-    fields: ['arabic', 'attribution', 'honorific', 'attributionSuffix', 'english', 'source'],
-    sample: {
-      arabic:
-        'مَنْ صَدَقَ فِي تَرْكِ شَهْوَةٍ كُفِيَ مُؤْنَتَهَا، وَكَانَ اللَّهُ أَكْرَمَ مِنْ أَنْ يُعَذِّبَ قَلْبًا بِشَهْوَةٍ تُرِكَتْ لَهُ',
-      english:
-        'Whoever is sincere in giving up a desire will be spared the burden of it, and Allah is too Generous to torment a heart with a desire that was given up for His sake',
-      attribution: 'Abu Sulaymān ad-Dārānī',
-      honorific: 'رحمه الله',
-      attributionSuffix: 'said:',
-      source: 'Ḥilyah al-Awliyāʾ 9/256',
-    },
-    render: (c) => {
-      const { f, pal, w } = c;
-      const enSize = scale(f.english, w * 0.05, w * 0.028, 120);
-      return (
-        <Center gap={w * 0.035}>
-          {f.arabic && <ArabicBlock c={c} text={f.arabic} />}
-          <AttributionLine c={c} />
-          {f.english && (
-            <div
-              style={{
-                fontSize: enSize,
-                color: pal.ink,
-                lineHeight: 1.35,
-                textAlign: 'center',
-                fontWeight: 700,
-                letterSpacing: '-0.01em',
-                maxWidth: '92%',
-                margin: '0 auto',
-              }}
-            >
-              {f.english}
-            </div>
-          )}
-          {f.source && <Source c={c} text={`(${f.source})`} />}
-        </Center>
-      );
-    },
+    id: 'announcement', name: 'Announcement',
+    fields: ['kicker', 'headline', 'body', 'footer'],
+    sample: { kicker: 'Enrolment', headline: 'The [2027 intake] is now open.', body: "Tajwīd, Qur'an reading and Arabic. Live one-to-one classes online.", footer: 'tftmadrasah.nz/apply' },
   },
   {
-    id: 'ayah',
-    name: 'Āyah (verse card)',
-    desc: 'Framed āyah, translation, reference',
-    fields: ['ayah', 'meaning', 'ayahRef'],
-    sample: {
-      ayah: 'وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا',
-      meaning: 'And whoever fears Allah — He will make for him a way out',
-      ayahRef: 'Sūrat aṭ-Ṭalāq 65:2',
-    },
-    render: (c) => {
-      const { f, pal, w } = c;
-      const mSize = scale(f.meaning, w * 0.046, w * 0.03, 90);
-      return (
-        <Center gap={w * 0.045}>
-          {f.ayah && <ArabicBlock c={c} text={f.ayah} framed />}
-          {f.meaning && (
-            <div
-              style={{
-                fontSize: mSize,
-                color: pal.ink,
-                lineHeight: 1.4,
-                textAlign: 'center',
-                fontWeight: 600,
-                maxWidth: '90%',
-                margin: '0 auto',
-                fontStyle: 'italic',
-              }}
-            >
-              “{f.meaning}”
-            </div>
-          )}
-          {f.ayahRef && <Source c={c} text={f.ayahRef} />}
-        </Center>
-      );
-    },
+    id: 'ayah', name: 'Āyah',
+    fields: ['kicker', 'arabic', 'translation', 'reference'],
+    sample: { kicker: 'Āyah of the week', arabic: 'فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا', translation: 'For indeed, with hardship [comes ease].', reference: 'Al-Sharḥ 94:5' },
   },
   {
-    id: 'ayah-tafsir',
-    name: 'Āyah + Tafsīr',
-    desc: 'Āyah, translation, tafsīr excerpt, two references',
-    fields: ['ayah', 'meaning', 'tafsir', 'ayahRef', 'tafsirRef'],
-    sample: {
-      ayah: 'إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ',
-      meaning: 'You alone we worship, and You alone we ask for help',
-      tafsir:
-        'Worship is not complete without seeking help, and seeking help is worthless without worship. The servant places both between his hands: none is worshipped but Allah, and none is relied upon but Him.',
-      ayahRef: 'Sūrat al-Fātiḥah 1:5',
-      tafsirRef: 'Tafsīr as-Saʿdī',
-    },
-    render: (c) => {
-      const { f, pal, w } = c;
-      const ayahSize = scale(f.ayah, w * 0.05, w * 0.032, 60);
-      const tSize = scale(f.tafsir, w * 0.03, w * 0.021, 200, 0.02);
-      return (
-        <Center gap={w * 0.03} justify="flex-start" pad={w * 0.02}>
-          {f.ayah && (
-            <div
-              dir="rtl"
-              lang="ar"
-              style={{
-                fontFamily: c.arFont,
-                fontSize: ayahSize,
-                color: pal.arabic,
-                lineHeight: 1.85,
-                textAlign: 'center',
-                borderBottom: `2px solid ${pal.frame}`,
-                paddingBottom: w * 0.03,
-                width: '100%',
-              }}
-            >
-              {c.ar(f.ayah)}
-            </div>
-          )}
-          {f.meaning && (
-            <div
-              style={{
-                fontSize: w * 0.032,
-                color: pal.ink,
-                lineHeight: 1.35,
-                textAlign: 'center',
-                fontWeight: 700,
-                maxWidth: '92%',
-                margin: '0 auto',
-              }}
-            >
-              {f.meaning}
-            </div>
-          )}
-          {f.ayahRef && <Source c={c} text={f.ayahRef} small />}
-          {f.tafsir && (
-            <div
-              style={{
-                fontSize: tSize,
-                color: pal.ink,
-                opacity: 0.9,
-                lineHeight: 1.55,
-                textAlign: 'center',
-                maxWidth: '94%',
-                margin: `${w * 0.01}px auto 0`,
-                fontWeight: 400,
-              }}
-            >
-              {f.tafsir}
-            </div>
-          )}
-          {f.tafsirRef && (
-            <div style={{ fontSize: w * 0.022, color: pal.muted, textAlign: 'center', fontWeight: 600 }}>
-              — {f.tafsirRef}
-            </div>
-          )}
-        </Center>
-      );
-    },
+    id: 'term', name: 'Term',
+    fields: ['kicker', 'term', 'termAr', 'definition', 'footer'],
+    sample: { kicker: 'Term', term: 'Tajwīd', termAr: 'تَجْوِيد', definition: 'Giving every letter its right: its correct articulation and its qualities.', footer: '' },
   },
   {
-    id: 'term',
-    name: 'Term / concept',
-    desc: 'Arabic term, transliteration, definition',
-    fields: ['term', 'translit', 'definition'],
-    sample: {
-      term: 'اَلتَّقْوَىٰ',
-      translit: 'at-taqwā',
-      definition:
-        'God-consciousness: to place a barrier between oneself and what Allah has forbidden, by acting on what He commands and avoiding what He prohibits.',
-    },
-    render: (c) => {
-      const { f, pal, w } = c;
-      const termSize = scale(f.term, w * 0.1, w * 0.06, 10);
-      const dSize = scale(f.definition, w * 0.034, w * 0.024, 120, 0.03);
-      return (
-        <Center gap={w * 0.025}>
-          {f.term && (
-            <div dir="rtl" lang="ar" style={{ fontFamily: c.arFont, fontSize: termSize, color: pal.arabic, lineHeight: 1.4, textAlign: 'center' }}>
-              {c.ar(f.term)}
-            </div>
-          )}
-          {f.translit && (
-            <div style={{ fontSize: w * 0.03, color: pal.accent, textAlign: 'center', fontWeight: 700, fontStyle: 'italic', letterSpacing: '0.02em' }}>
-              {f.translit}
-            </div>
-          )}
-          <div style={{ width: w * 0.1, height: 2, background: pal.rule, opacity: 0.5, margin: `${w * 0.01}px auto` }} />
-          {f.definition && (
-            <div style={{ fontSize: dSize, color: pal.ink, lineHeight: 1.5, textAlign: 'center', maxWidth: '90%', margin: '0 auto', fontWeight: 400 }}>
-              {f.definition}
-            </div>
-          )}
-        </Center>
-      );
-    },
+    id: 'event', name: 'Event',
+    fields: ['kicker', 'headline', 'date', 'time', 'place', 'footer'],
+    sample: { kicker: 'Open class', headline: 'Try a tajwīd class [free].', date: 'Sat 10 Jan', time: '7:00 pm NZT', place: 'Online', footer: 'Register at tftmadrasah.nz' },
   },
   {
-    id: 'announcement',
-    name: 'Announcement',
-    desc: 'Eyebrow, headline, body, call-to-action',
-    fields: ['eyebrow', 'headline', 'body', 'cta'],
-    sample: {
-      eyebrow: 'NOW ENROLLING',
-      headline: 'Learn to read the Qurʾān — and understand it',
-      body: 'Structured Arabic & Islamic studies, from the alphabet to fluency. Live and self-paced tracks.',
-      cta: 'Apply at tftmadrasah.com',
-    },
-    render: (c) => {
-      const { f, pal, w } = c;
-      const hSize = scale(f.headline, w * 0.062, w * 0.04, 40);
-      return (
-        <Center gap={w * 0.03}>
-          {f.eyebrow && (
-            <div style={{ fontSize: w * 0.024, letterSpacing: '0.28em', color: pal.muted, textAlign: 'center', fontWeight: 700 }}>
-              {f.eyebrow}
-            </div>
-          )}
-          {f.headline && (
-            <div style={{ fontSize: hSize, color: pal.accent, lineHeight: 1.15, textAlign: 'center', fontWeight: 700, letterSpacing: '-0.015em', maxWidth: '94%', margin: '0 auto' }}>
-              {f.headline}
-            </div>
-          )}
-          {f.body && (
-            <div style={{ fontSize: w * 0.03, color: pal.ink, lineHeight: 1.45, textAlign: 'center', maxWidth: '86%', margin: '0 auto', fontWeight: 400 }}>
-              {f.body}
-            </div>
-          )}
-          {f.cta && (
-            <div style={{ marginTop: w * 0.02, display: 'flex', justifyContent: 'center' }}>
-              <div
-                style={{
-                  background: pal.dark ? pal.accent : pal.accent,
-                  color: pal.dark ? '#4a1d25' : '#fffdf7',
-                  fontWeight: 700,
-                  fontSize: w * 0.028,
-                  padding: `${w * 0.022}px ${w * 0.05}px`,
-                  borderRadius: 999,
-                }}
-              >
-                {f.cta}
-              </div>
-            </div>
-          )}
-        </Center>
-      );
-    },
+    id: 'quote', name: 'Quote',
+    fields: ['kicker', 'arabic', 'quote', 'attribution', 'reference'],
+    sample: { kicker: 'From the scholars', arabic: '', quote: 'Write the quote here. [Colour] the key words.', attribution: 'Name of the scholar', reference: 'Book, volume and page' },
+  },
+  {
+    id: 'milestone', name: 'Milestone',
+    fields: ['kicker', 'headline', 'body'],
+    sample: { kicker: 'Graduation', headline: '[Our students] finished Tajwīd Mastery.', body: 'Congratulations to each of them and to their teachers.' },
   },
 ];
 
-// Small helpers used by layouts
-function Center({ children, gap = 0, justify = 'center', pad = 0 }) {
+// "[word]" → coloured span. Returns React nodes; never injects HTML.
+function Accent({ text, color }) {
+  const parts = String(text || '').split(/(\[[^\]]+\])/g);
+  return parts.map((p, i) => (p.startsWith('[') && p.endsWith(']')
+    ? <span key={i} style={{ color }}>{p.slice(1, -1)}</span>
+    : <span key={i}>{p}</span>));
+}
+
+const plainLen = (t) => String(t || '').replace(/[[\]]/g, '').length;
+// Shrink type as text grows so long lines still fit.
+const fit = (text, base, free, min = 0.55, rate = 0.012) =>
+  base * Math.max(min, Math.min(1, 1 - (plainLen(text) - free) * rate));
+
+function Poster({ tpl, f, theme, size, arFont, arches }) {
+  const { w, h } = size;
+  const tall = h / w;
+  // Scale against the square design. Wide cards keep type larger than their
+  // height alone would allow; stories get slightly larger type.
+  const s = (Math.min(w, h * 1.15) / 1080) * (tall > 1.4 ? 1.12 : 1);
+  const pad = 96 * s;
+  const archW = 120 * s;
+  const archSet = arches ? 3 * archW : 0;
+  const archH = [540, 420, 310].map((x) => x * s * (tall > 1.4 ? 1.3 : 1));
+  const bottomW = w - pad - archSet - 40 * s;
+  // On wide cards the arches take the right side, so text stays left of them.
+  const textW = tall < 0.7 ? bottomW : w - 2 * pad;
+  const ar = (t) => (arFont.mushaf ? t : normalizeUthmani(t || ''));
+  const t = theme;
+
+  const kicker = f.kicker ? (
+    <p style={{ fontWeight: 600, fontSize: 32 * s, color: t.ink, letterSpacing: '-0.01em', margin: 0 }}>{f.kicker}</p>
+  ) : null;
+  const headline = (text, free = 28) => (
+    <h2 style={{ margin: `${52 * s}px 0 0`, fontWeight: 800, fontSize: fit(text, 116 * s, free), lineHeight: 1.03, letterSpacing: '-0.035em', color: t.ink, maxWidth: textW }}>
+      <Accent text={text} color={t.accent} />
+    </h2>
+  );
+  const body = (text) => (text ? (
+    <p style={{ margin: `0 0 ${44 * s}px`, fontSize: 34 * s, lineHeight: 1.5, color: t.soft, maxWidth: bottomW }}>{text}</p>
+  ) : null);
+  const arabic = (text, base, free) => (text ? (
+    <p dir="rtl" lang="ar" style={{ margin: `${56 * s}px 0 0`, fontFamily: arFont.css, fontSize: fit(text, base * s, free, 0.5, 0.01), lineHeight: 1.75, color: t.ink, textAlign: 'right', maxWidth: w - 2 * pad }}>{ar(text)}</p>
+  ) : null);
+
+  let top = null;
+  let bottom = null;
+  if (tpl.id === 'announcement' || tpl.id === 'milestone') {
+    top = <>{kicker}{headline(f.headline)}</>;
+    bottom = body(f.body);
+  } else if (tpl.id === 'event') {
+    top = (
+      <>
+        {kicker}
+        {headline(f.headline)}
+        <div style={{ marginTop: 56 * s, display: 'flex', gap: 56 * s, color: t.ink, flexWrap: 'wrap' }}>
+          {[['Date', f.date], ['Time', f.time], ['Where', f.place]].filter(([, v]) => v).map(([k, v]) => (
+            <div key={k}>
+              <p style={{ margin: 0, fontSize: 26 * s, color: t.soft }}>{k}</p>
+              <p style={{ margin: `${4 * s}px 0 0`, fontWeight: 700, fontSize: 44 * s, letterSpacing: '-0.02em' }}>{v}</p>
+            </div>
+          ))}
+        </div>
+      </>
+    );
+  } else if (tpl.id === 'ayah') {
+    top = (
+      <>
+        {kicker}
+        {arabic(f.arabic, 100, 40)}
+        <p style={{ margin: `${24 * s}px 0 0`, fontWeight: 700, fontSize: fit(f.translation, 60 * s, 50, 0.6, 0.008), lineHeight: 1.2, letterSpacing: '-0.02em', color: t.ink, maxWidth: textW }}>
+          <Accent text={f.translation} color={t.accent} />
+        </p>
+        {f.reference && <p style={{ margin: `${20 * s}px 0 0`, fontSize: 30 * s, color: t.soft }}>{f.reference}</p>}
+      </>
+    );
+  } else if (tpl.id === 'term') {
+    top = (
+      <>
+        {kicker}
+        <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: `0 ${36 * s}px`, marginTop: 52 * s }}>
+          <h2 style={{ margin: 0, fontWeight: 800, fontSize: fit(f.term, 128 * s, 10, 0.5, 0.04), letterSpacing: '-0.035em', color: t.accent }}>{f.term}</h2>
+          {f.termAr && <span dir="rtl" lang="ar" style={{ fontFamily: arFont.css, fontSize: 104 * s, color: t.ink }}>{ar(f.termAr)}</span>}
+        </div>
+        <p style={{ margin: `${36 * s}px 0 0`, fontWeight: 600, fontSize: fit(f.definition, 52 * s, 80, 0.6, 0.006), lineHeight: 1.3, letterSpacing: '-0.015em', color: t.ink, maxWidth: textW }}>{f.definition}</p>
+      </>
+    );
+  } else if (tpl.id === 'quote') {
+    top = (
+      <>
+        {kicker}
+        {arabic(f.arabic, 80, 60)}
+        <p style={{ margin: `${f.arabic ? 24 * s : 52 * s}px 0 0`, fontWeight: 700, fontSize: fit(f.quote, 64 * s, 60, 0.55, 0.008), lineHeight: 1.2, letterSpacing: '-0.025em', color: t.ink, maxWidth: textW }}>
+          <Accent text={f.quote} color={t.accent} />
+        </p>
+        {(f.attribution || f.reference) && (
+          <p style={{ margin: `${28 * s}px 0 0`, fontSize: 30 * s, color: t.soft }}>
+            {f.attribution && <span style={{ fontWeight: 600, color: t.ink }}>{f.attribution}</span>}
+            {f.attribution && f.reference ? ' · ' : ''}{f.reference}
+          </p>
+        )}
+      </>
+    );
+  }
+
+  const sub = tpl.fields.includes('footer') ? f.footer : '';
+
   return (
-    <div
-      style={{
-        position: 'relative',
-        flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: justify,
-        gap,
-        paddingTop: pad,
-      }}
-    >
-      {children}
+    <div style={{ width: w, height: h, background: t.bg, position: 'relative', overflow: 'hidden', fontFamily: "'Inter', sans-serif", boxSizing: 'border-box', display: 'flex', flexDirection: 'column', padding: `${(tall > 1.4 ? 320 : tall < 0.7 ? 110 : 144) * s}px ${pad}px ${88 * s}px` }}>
+      <div>{top}</div>
+      <div style={{ flex: 1 }} />
+      <div>
+        {bottom}
+        <div style={{ width: bottomW }}>
+          <div style={{ height: Math.max(1, 2 * s), background: t.rule }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 20 * s, marginTop: 32 * s }}>
+            <img src={t.logo} alt="" style={{ width: 60 * s, height: 60 * s }} />
+            <div style={{ lineHeight: 1.25 }}>
+              <div style={{ fontWeight: 700, fontSize: 30 * s, color: t.ink, whiteSpace: 'nowrap' }}>The FastTrack Madrasah</div>
+              {sub && <div style={{ fontSize: 24 * s, color: t.soft }}>{sub}</div>}
+            </div>
+          </div>
+        </div>
+      </div>
+      {arches && t.arches.map((c, i) => (
+        <div
+          key={i}
+          style={{
+            position: 'absolute', bottom: 0, right: (2 - i) * archW, width: archW, height: archH[i],
+            background: c, borderTopLeftRadius: archW / 2, borderTopRightRadius: archW / 2,
+          }}
+        />
+      ))}
     </div>
   );
 }
 
-function Source({ c, text, small = false }) {
-  return (
-    <div style={{ fontSize: c.w * (small ? 0.024 : 0.028), color: c.pal.muted, textAlign: 'center', fontWeight: 600 }}>
-      {text}
-    </div>
-  );
-}
-
-// Track an element's rendered width so the preview scales fluidly to whatever
-// space it has — never wider than its container, so the page never gains a
-// horizontal scrollbar on a phone.
-function useMeasuredWidth() {
+function useBoxSize() {
   const ref = useRef(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const update = () => setWidth(el.clientWidth);
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
+  const [box, setBox] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    if (!ref.current) return undefined;
+    const ro = new ResizeObserver(([e]) => setBox({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(ref.current);
     return () => ro.disconnect();
   }, []);
-  return [ref, width];
+  return [ref, box];
 }
 
+const INPUT = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-base text-gray-900 focus:border-wine-600 focus:outline-none focus:ring-2 focus:ring-wine-600/20 sm:text-sm';
+
 export default function BrandStudio() {
-  const cardRef = useRef(null);
-
-  const [layout, setLayout] = useState(LAYOUTS[0]);
-  const [size, setSize] = useState(SIZES[0]);
-  const [pal, setPal] = useState(PALETTES[0]);
-  const [arabicFont, setArabicFont] = useState(ARABIC_FONTS[0]);
-  const [showLogo, setShowLogo] = useState(true);
-  const [showFooter, setShowFooter] = useState(true);
-  // On mobile the control groups live behind a tab bar so you edit one thing
-  // at a time under the sticky preview, instead of scrolling five stacked
-  // sections. On desktop every group shows at once (see `showTab`).
-  const [tab, setTab] = useState('text');
+  const captureRef = useRef(null);
+  const [tplId, setTplId] = useState('announcement');
+  const [themeId, setThemeId] = useState('night');
+  const [sizeId, setSizeId] = useState('square');
+  const [fontId, setFontId] = useState('kfgqpc');
+  const [arches, setArches] = useState(true);
   const [busy, setBusy] = useState(false);
-  // Which Arabic field the Qurʾān verse picker is filling (null = closed).
-  const [pickerField, setPickerField] = useState(null);
+  const [picker, setPicker] = useState(null);
+  const [values, setValues] = useState(() => Object.fromEntries(TEMPLATES.map((t) => [t.id, { ...t.sample }])));
 
-  // Field values are keyed per-layout so switching layouts doesn't lose text.
-  const [values, setValues] = useState(() => {
-    const init = {};
-    LAYOUTS.forEach((l) => { init[l.id] = { ...l.sample }; });
-    return init;
-  });
-  const f = values[layout.id] || {};
-  const set = (k) => (e) =>
-    setValues((v) => ({ ...v, [layout.id]: { ...v[layout.id], [k]: e.target.value } }));
-  const setField = (k, val) =>
-    setValues((v) => ({ ...v, [layout.id]: { ...v[layout.id], [k]: val } }));
+  const tpl = TEMPLATES.find((t) => t.id === tplId);
+  const theme = THEMES.find((t) => t.id === themeId);
+  const size = SIZES.find((x) => x.value === sizeId);
+  const arFont = ARABIC_FONTS.find((x) => x.value === fontId);
+  const f = values[tplId];
+  const setField = (k, v) => setValues((all) => ({ ...all, [tplId]: { ...all[tplId], [k]: v } }));
+  const hasArabic = tpl.fields.some((k) => FIELDS[k].ar);
 
-  // Insert a verified āyah into the target Arabic field, and — for layouts that
-  // carry a reference/source field — fill the citation too, so quoting a verse
-  // is one action. The reference is only auto-filled when it's currently empty
-  // or was the sample, so it never clobbers something the user typed.
-  const insertAyah = (targetKey) => ({ sura, aya, suraName, text }) => {
-    setField(targetKey, text);
-    const cite = `Sūrat ${suraName} ${sura}:${aya}`;
-    const refKey = layout.fields.includes('ayahRef') ? 'ayahRef' : layout.fields.includes('source') ? 'source' : null;
-    if (refKey) {
-      const current = (f[refKey] || '').trim();
-      const isSample = current === (layout.sample[refKey] || '').trim();
-      if (!current || isSample) setField(refKey, cite);
-    }
-    setPickerField(null);
+  const insertAyah = (key) => ({ sura, aya, suraName, text }) => {
+    setField(key, text);
+    if (tpl.fields.includes('reference')) setField('reference', `${suraName} ${sura}:${aya}`);
+    setPicker(null);
   };
 
-  // The preview is a FIXED AREA the card is fitted inside (contain), so the
-  // WHOLE card is always visible whatever its aspect ratio — a square, a tall
-  // story and a wide landscape all show completely, centered, never clipped.
-  const [previewBoxRef, previewBoxWidth] = useMeasuredWidth();
-  const [viewportH, setViewportH] = useState(() => (typeof window !== 'undefined' ? window.innerHeight : 800));
-  const [isNarrow, setIsNarrow] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 1023px)');
-    const on = () => { setIsNarrow(mq.matches); setViewportH(window.innerHeight); };
-    on();
-    mq.addEventListener('change', on);
-    window.addEventListener('resize', on);
-    return () => { mq.removeEventListener('change', on); window.removeEventListener('resize', on); };
-  }, []);
-  // Available area for the preview: full column width (capped), and a height
-  // budget — a slice of the viewport on mobile (leave room for controls), a
-  // comfortable fixed height on desktop.
-  const areaW = Math.min(previewBoxWidth || 320, 460);
-  const areaH = isNarrow ? Math.round(viewportH * 0.4) : 560;
-  // Contain: one scale that fits both dimensions; the card keeps its shape.
-  const previewScale = Math.min(areaW / size.w, areaH / size.h);
-  const previewW = size.w * previewScale;
-  const previewH = size.h * previewScale;
-
-  // Render context passed to layout renderers and primitives.
-  // Layouts size their type and spacing off a single UNIT `u`, not the raw
-  // width. For square/portrait/story `u` is the width (unchanged). For a short,
-  // wide canvas (landscape) `u` shrinks so the same content fits the reduced
-  // height instead of overflowing the frame. The card's real pixel dimensions
-  // stay size.w × size.h.
-  const aspect = size.h / size.w;
-  const u = size.w * Math.min(1, aspect / 0.85);
-  // Square cards have lots of vertical room, so the centred content otherwise
-  // floats low — leaving a gap above the logo and crowding the Arabic below it.
-  // For roughly-square cards, sit the logo higher (less top padding) and give a
-  // bigger logo→content gap; taller/wider cards keep the tighter defaults.
-  const squarish = aspect >= 0.9 && aspect <= 1.15;
-  const topPad = (squarish ? 0.045 : 0.075) * u;
-  const logoReserve = (squarish ? 0.185 : 0.165) * u;
-  const c = useMemo(
-    () => ({
-      f, pal, w: u, h: size.h, cw: size.w, logoReserve, arFont: arabicFont.css, showLogo, showFooter,
-      // KFGQPC draws the mushaf's open tanwīn (U+0656/0657/065E); other faces
-      // don't, so convert them to standard tanwīn for those fonts only.
-      ar: (t) => (arabicFont.mushaf ? t : normalizeUthmani(t)),
-    }),
-    [f, pal, u, size.h, size.w, logoReserve, arabicFont.css, showLogo, showFooter]
-  );
+  const [stageRef, stage] = useBoxSize();
+  const scale = stage.w ? Math.min((stage.w - 16) / size.w, (stage.h - 16) / size.h, 1) : 0.4;
 
   const download = async () => {
-    if (!cardRef.current) return;
+    if (!captureRef.current) return;
     setBusy(true);
     try {
+      await document.fonts?.ready;
       const html2canvas = (await import('html2canvas-pro')).default;
-      // Capture the OFF-SCREEN true-size node (not the scaled preview) so the
-      // flex layout is laid out at real pixels.
-      const canvas = await html2canvas(cardRef.current, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: pal.bg,
-      });
-
-      const stamp = new Date().toISOString().slice(0, 10);
-      const filename = `ftm-${layout.id}-${pal.id}-${size.id}-${stamp}.png`;
-
-      // A real Blob works everywhere; data: URLs fail in installed PWAs and
-      // hit size limits on mobile.
-      const blob = await new Promise((resolve, reject) =>
-        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png')
-      );
+      const canvas = await html2canvas(captureRef.current, { scale: 1, useCORS: true, backgroundColor: theme.bg });
+      const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'));
+      const filename = `tftm-${tpl.id}-${theme.id}-${size.value}-${new Date().toISOString().slice(0, 10)}.png`;
       const file = new File([blob], filename, { type: 'image/png' });
-
-      // Installed PWA / mobile: the anchor-download trick silently does nothing
-      // in standalone display mode, so prefer the native share/save sheet. Only
-      // use it when the platform can actually share a file.
-      const standalone =
-        window.matchMedia?.('(display-mode: standalone)').matches ||
-        window.navigator.standalone === true;
-      const canShareFile =
-        typeof navigator !== 'undefined' &&
-        navigator.canShare &&
-        navigator.canShare({ files: [file] });
-
-      if (standalone && canShareFile) {
-        try {
-          await navigator.share({ files: [file], title: 'The FastTrack Madrasah' });
-          return;
-        } catch (shareErr) {
-          if (shareErr?.name === 'AbortError') return; // user dismissed the sheet
-          // fall through to the download fallback
-        }
+      const standalone = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (standalone && navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'The FastTrack Madrasah' }); return; } catch (e) { if (e?.name === 'AbortError') return; }
       }
-
-      // Desktop / browser tab: object-URL anchor download.
       const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      link.rel = 'noopener';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      // Revoke after the click has a chance to start the download.
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
-
-      // Last resort for any environment that ignored the download (e.g. an
-      // installed PWA with no share support): offer the image in a new tab so
-      // the user can long-press / right-click to save it.
-      if (standalone && !canShareFile) {
-        window.open(url, '_blank');
-      }
-    } catch (err) {
-      console.error('Image export failed', err);
-      alert('Could not generate the image. Please try again.');
+      if (standalone) window.open(url, '_blank');
+    } catch (e) {
+      console.error('Export failed', e);
+      toast.error('Could not make the image. Try again.');
     } finally {
       setBusy(false);
     }
   };
 
-  const renderCard = (captureRef) => (
-    <div
-      ref={captureRef}
-      style={{
-        width: size.w,
-        height: size.h,
-        background: pal.bg,
-        position: 'relative',
-        overflow: 'hidden',
-        display: 'flex',
-        flexDirection: 'column',
-        fontFamily: "'Figtree', 'Inter', sans-serif",
-        boxSizing: 'border-box',
-        // Top padding sits the logo higher on square cards; bottom keeps the
-        // footer margin; horizontal is a share of the true width.
-        padding: `${topPad}px ${size.w * 0.075}px ${u * 0.075}px`,
-      }}
-    >
-      <Watermark c={c} />
-      <Logo c={c} corner />
-      {layout.render(c)}
-      <Footer c={c} />
-    </div>
-  );
+  const poster = <Poster tpl={tpl} f={f} theme={theme} size={size} arFont={arFont} arches={arches} />;
 
   return (
-    <>
-      <Helmet>
-        <title>Brand Studio | The FastTrack Madrasah</title>
-      </Helmet>
-
-      <div className="min-h-screen bg-gray-50">
-        <PortalHeader
-          title="Brand Studio"
-          back={{ to: '/academic-dean', label: 'Hub' }}
-          width="max-w-6xl"
-          actions={
-            <button
-              onClick={download}
-              disabled={busy}
-              className="inline-flex items-center gap-2 rounded-lg bg-wine-700 px-3.5 py-2 text-sm font-medium text-white hover:bg-wine-800 disabled:opacity-60"
-            >
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-              Download PNG
-            </button>
-          }
-        />
-
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 lg:py-8 grid lg:grid-cols-[1fr_400px] lg:gap-8 items-start">
-          {/* ---- Preview ----
-             On a phone the preview sticks below the header so changes to the
-             controls (which scroll beneath it) are visible live. On desktop it
-             sits in its own column beside the controls. */}
-          <div className="sticky top-14 z-[5] -mx-4 sm:-mx-6 lg:mx-0 lg:top-8 bg-gray-50 px-4 sm:px-6 lg:px-0 pt-2 pb-3 lg:py-0 border-b border-gray-200 lg:border-0 min-w-0">
-            {/* This wrapper is what we measure — it's a plain block so it takes
-               exactly the available column width. The preview box below is then
-               sized to previewW (measured, capped) so the scaled 1080px card can
-               never push the column wider than the viewport. */}
-            <div ref={previewBoxRef} className="flex flex-col items-center min-w-0">
-              {/* Fixed-height stage centers the fitted card, so switching between
-                 square / story / landscape never shifts the controls below and
-                 the whole card always shows. */}
-              <div className="flex w-full items-center justify-center" style={{ height: areaH }}>
-                <div
-                  className="rounded-xl shadow-lg ring-1 ring-black/5 overflow-hidden bg-white"
-                  style={{ width: previewW, height: previewH }}
+    <StaffShell wide>
+      <Helmet><title>Brand studio | The FastTrack Madrasah</title></Helmet>
+      <div className="flex flex-col lg:h-screen lg:flex-row">
+        {/* Controls */}
+        <div className="order-2 space-y-5 border-gray-200 bg-white p-5 text-sm lg:order-1 lg:w-80 lg:flex-none lg:overflow-y-auto lg:border-r">
+          <h1 className="text-lg font-semibold">Brand studio</h1>
+          <div>
+            <p className="mb-1.5 font-medium">Template</p>
+            <div className="grid grid-cols-2 gap-2">
+              {TEMPLATES.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setTplId(t.id)}
+                  className={`rounded-md px-2 py-1.5 text-xs ${t.id === tplId ? 'border-2 border-wine-700 font-medium text-gray-900' : 'border border-gray-300 text-gray-600 hover:border-gray-400'}`}
                 >
-                  <div style={{ width: size.w, height: size.h, transform: `scale(${previewScale})`, transformOrigin: 'top left' }}>
-                    {renderCard(null)}
-                  </div>
-                </div>
-              </div>
-              <p className="text-[11px] text-gray-400 mt-2 text-center">
-                {layout.name} · {size.label} · {size.w}×{size.h}px
-              </p>
+                  {t.name}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Off-screen true-size capture target for html2canvas */}
-          <div aria-hidden style={{ position: 'fixed', top: 0, left: -99999, pointerEvents: 'none', opacity: 0 }}>
-            {renderCard(cardRef)}
+          <div>
+            <p className="mb-1.5 font-medium">Colour</p>
+            <div className="flex gap-2.5" role="radiogroup" aria-label="Colour">
+              {THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  role="radio"
+                  aria-checked={t.id === themeId}
+                  title={t.name}
+                  onClick={() => setThemeId(t.id)}
+                  className={`h-8 w-8 rounded-full border border-gray-300 ${t.id === themeId ? 'ring-2 ring-wine-700 ring-offset-2' : ''}`}
+                  style={{ background: t.bg }}
+                >
+                  <span className="sr-only">{t.name}</span>
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* ---- Controls ---- */}
-          <div className="pt-3 lg:pt-0 min-w-0">
-            {/* Mobile tab bar — one control group at a time, so the whole panel
-               fits under the sticky preview without a long scroll. Hidden on
-               desktop, where all groups show stacked in the side column. */}
-            <div className="lg:hidden sticky top-14 z-[4] -mx-4 sm:-mx-6 px-4 sm:px-6 bg-gray-50 pb-2">
-              <div className="grid grid-cols-3 gap-1 rounded-lg bg-gray-100 p-1">
-                {[
-                  { id: 'format', label: 'Format' },
-                  { id: 'text', label: 'Text' },
-                  { id: 'style', label: 'Style' },
-                ].map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() => setTab(t.id)}
-                    className={`rounded-md py-2 text-sm font-medium transition ${
-                      tab === t.id ? 'bg-white text-wine-700 shadow-sm' : 'text-gray-500'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+          <div>
+            <p className="mb-1.5 font-medium">Size</p>
+            <Segmented size="sm" value={sizeId} onChange={setSizeId} options={SIZES} ariaLabel="Size" />
+            <p className="mt-1 text-xs text-gray-500">{size.w} × {size.h} · {size.note}</p>
+          </div>
 
-            <div className="space-y-6 pt-4 lg:pt-0">
-            {/* Layout */}
-            <section className={tab === 'format' ? '' : 'hidden lg:block'}>
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Layout</h2>
-              <div className="space-y-2">
-                {LAYOUTS.map((l) => (
-                  <button
-                    key={l.id}
-                    onClick={() => setLayout(l)}
-                    className={`w-full rounded-lg border px-3 py-2 text-left transition ${
-                      layout.id === l.id ? 'border-wine-600 ring-1 ring-wine-600 bg-wine-50' : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  >
-                    <div className="text-sm font-medium text-gray-800">{l.name}</div>
-                    <div className="text-[11px] text-gray-400">{l.desc}</div>
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            {/* Palette */}
-            <section className={tab === 'style' ? '' : 'hidden lg:block'}>
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Palette</h2>
-              <div className="grid grid-cols-2 gap-2">
-                {PALETTES.map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => setPal(p)}
-                    className={`rounded-lg border p-2 text-left transition ${
-                      pal.id === p.id ? 'border-wine-600 ring-1 ring-wine-600' : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  >
-                    <div
-                      className="h-10 rounded mb-1.5 flex items-center justify-center text-[13px]"
-                      style={{ background: p.bg, color: p.arabic, fontFamily: AR }}
-                    >
-                      نص
-                    </div>
-                    <span className="text-xs font-medium text-gray-700">{p.name}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            {/* Size */}
-            <section className={tab === 'format' ? '' : 'hidden lg:block'}>
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">Size</h2>
-              <div className="grid grid-cols-2 gap-2">
-                {SIZES.map((s) => (
-                  <button
-                    key={s.id}
-                    onClick={() => setSize(s)}
-                    className={`rounded-lg border px-3 py-2 text-left transition ${
-                      size.id === s.id ? 'border-wine-600 ring-1 ring-wine-600 bg-wine-50' : 'border-gray-200 hover:border-gray-300'
-                    }`}
-                  >
-                    <div className="text-sm font-medium text-gray-800">{s.label}</div>
-                    <div className="text-[11px] text-gray-400">{s.sub}</div>
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            {/* Content — fields driven by the active layout */}
-            <section className={tab === 'text' ? '' : 'hidden lg:block'}>
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Content</h2>
-              <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-                {layout.fields.map((key) => {
-                  const def = F[key];
-                  if (!def) return null;
-                  const action = def.quran ? (
-                    <button
-                      type="button"
-                      onClick={() => setPickerField(key)}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-wine-700 hover:bg-wine-50"
-                    >
-                      <BookOpen className="h-3.5 w-3.5" />
-                      Pick from Qurʾān
+          {tpl.fields.map((k) => {
+            const d = FIELDS[k];
+            return (
+              <div key={k}>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label htmlFor={`f-${k}`} className="font-medium">{d.label}</label>
+                  {d.quran && (
+                    <button type="button" onClick={() => setPicker(k)} className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-wine-700 hover:bg-wine-50">
+                      <BookOpen className="h-3.5 w-3.5" />Pick an āyah
                     </button>
-                  ) : null;
-                  return (
-                    <Field key={key} label={def.label} action={action}>
-                      {def.kind === 'area' ? (
-                        <textarea
-                          rows={def.rows || 3}
-                          dir={def.ar ? 'rtl' : undefined}
-                          lang={def.ar ? 'ar' : undefined}
-                          value={f[key] || ''}
-                          onChange={set(key)}
-                          className={`${INPUT} resize-y ${def.ar ? 'text-lg leading-relaxed' : ''}`}
-                          style={def.ar ? { fontFamily: AR } : undefined}
-                        />
-                      ) : (
-                        <input
-                          dir={def.ar ? 'rtl' : undefined}
-                          value={f[key] || ''}
-                          onChange={set(key)}
-                          className={INPUT}
-                          style={def.ar ? { fontFamily: AR } : undefined}
-                        />
-                      )}
-                    </Field>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* Style */}
-            <section className={tab === 'style' ? '' : 'hidden lg:block'}>
-              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Style</h2>
-              <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-                <Field label="Arabic font">
-                  <select
-                    value={arabicFont.id}
-                    onChange={(e) => setArabicFont(ARABIC_FONTS.find((x) => x.id === e.target.value))}
-                    className={`${INPUT} cursor-pointer appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22 fill=%22%239ca3af%22><path d=%22M5.25 7.5 10 12.25 14.75 7.5z%22/></svg>')] bg-[length:20px_20px] bg-[right_0.6rem_center] bg-no-repeat pr-10`}
-                  >
-                    {ARABIC_FONTS.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.label}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <div className="flex items-center gap-6 border-t border-gray-100 pt-3.5">
-                  <Toggle checked={showLogo} onChange={setShowLogo} label="Logo" />
-                  <Toggle checked={showFooter} onChange={setShowFooter} label="Website footer" />
+                  )}
                 </div>
+                {d.kind === 'area' ? (
+                  <textarea
+                    id={`f-${k}`}
+                    rows={d.rows}
+                    dir={d.ar ? 'rtl' : undefined}
+                    value={f[k] || ''}
+                    onChange={(e) => setField(k, e.target.value)}
+                    className={`${INPUT} resize-y ${d.ar ? 'text-lg leading-relaxed' : ''}`}
+                    style={d.ar ? { fontFamily: "'Amiri', serif" } : undefined}
+                  />
+                ) : (
+                  <input
+                    id={`f-${k}`}
+                    dir={d.ar ? 'rtl' : undefined}
+                    value={f[k] || ''}
+                    onChange={(e) => setField(k, e.target.value)}
+                    className={INPUT}
+                    style={d.ar ? { fontFamily: "'Amiri', serif" } : undefined}
+                  />
+                )}
+                {d.hint && <p className="mt-1 text-xs text-gray-500">{d.hint}</p>}
               </div>
-            </section>
+            );
+          })}
+
+          {hasArabic && (
+            <div>
+              <p className="mb-1.5 font-medium">Arabic font</p>
+              <SelectMenu value={fontId} onChange={setFontId} options={ARABIC_FONTS} ariaLabel="Arabic font" />
+            </div>
+          )}
+
+          <label className="flex cursor-pointer items-center gap-2.5">
+            <input type="checkbox" checked={arches} onChange={(e) => setArches(e.target.checked)} className="h-4 w-4 rounded border-gray-300 text-wine-700 focus:ring-wine-600" />
+            <span>Corner arches</span>
+          </label>
+        </div>
+
+        {/* Preview */}
+        <div className="order-1 flex flex-1 flex-col items-center gap-4 bg-gray-50 p-4 sm:p-8 lg:order-2">
+          <div ref={stageRef} className="flex h-[48vh] w-full flex-1 items-center justify-center lg:h-auto">
+            <div className="overflow-hidden shadow-2xl" style={{ width: size.w * scale, height: size.h * scale }}>
+              <div style={{ width: size.w, height: size.h, transform: `scale(${scale})`, transformOrigin: 'top left' }}>{poster}</div>
             </div>
           </div>
+          <button onClick={download} disabled={busy} className="inline-flex items-center gap-2 rounded-md bg-wine-700 px-4 py-2 text-sm font-medium text-white hover:bg-wine-800 disabled:opacity-60">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            Download PNG
+          </button>
         </div>
       </div>
 
-      {pickerField && (
-        <VersePicker
-          onInsert={insertAyah(pickerField)}
-          onClose={() => setPickerField(null)}
-        />
-      )}
-    </>
-  );
-}
+      {/* Full-size copy, off screen, for the PNG */}
+      <div aria-hidden style={{ position: 'fixed', top: 0, left: -99999, pointerEvents: 'none' }}>
+        <div ref={captureRef}>{poster}</div>
+      </div>
 
-function Field({ label, children, action }) {
-  return (
-    <label className="block">
-      <span className="mb-1.5 flex min-h-[26px] items-center justify-between">
-        <span className="text-[13px] font-medium text-gray-700">{label}</span>
-        {action}
-      </span>
-      {children}
-    </label>
-  );
-}
-
-function Toggle({ checked, onChange, label }) {
-  // On-brand switch (wine when on) — a designed control, not the default
-  // browser checkbox.
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className="group inline-flex cursor-pointer select-none items-center gap-2.5"
-    >
-      <span
-        className={`relative inline-flex h-[22px] w-[38px] shrink-0 items-center rounded-full transition-colors duration-200 group-focus-visible:ring-2 group-focus-visible:ring-wine-600/40 ${
-          checked ? 'bg-wine-600' : 'bg-gray-300'
-        }`}
-      >
-        <span
-          className={`inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-sm transition-transform duration-200 ${
-            checked ? 'translate-x-[18px]' : 'translate-x-[2px]'
-          }`}
-        />
-      </span>
-      <span className="text-sm text-gray-700">{label}</span>
-    </button>
+      {picker && <VersePicker onInsert={insertAyah(picker)} onClose={() => setPicker(null)} />}
+    </StaffShell>
   );
 }

@@ -1,59 +1,141 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Menu, X } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Menu, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
-// Sidebar layout for the academic staff tools: courses, tests, lesson plans
-// and the blog. Desktop: fixed sidebar. Phone: top bar with a slide-in menu.
+// Sidebar layout for every staff area: teacher, registrar, academic dean and
+// director. Each role sees only its own sections. Desktop: fixed sidebar.
+// Phone: top bar with a slide-in menu.
 
-const ACADEMIC_NAV = [
-  { id: 'courses', label: 'Courses', to: '/research/admin' },
-  { id: 'tests', label: 'Tests', to: '/research/admin?s=tests' },
-  { id: 'plans', label: 'Lesson plans', to: '/research/admin?s=plans' },
-  { id: 'results', label: 'Results', to: '/research/admin?s=results' },
-  { id: 'blog', label: 'Blog', to: '/blog/admin' },
-];
+const SCHOOL = {
+  title: 'School',
+  items: [
+    { label: 'Applications', to: '/admin?tab=applications' },
+    { label: 'Students', to: '/admin?tab=students' },
+    { label: 'Teachers', to: '/admin?tab=teachers' },
+    { label: 'Scheduling', to: '/admin?tab=availability' },
+    { label: 'Certificates', to: '/admin?tab=certificates' },
+  ],
+};
 
-const ROLE_LABEL = { director: 'Director', academic_dean: 'Academic dean' };
+const ACADEMIC = {
+  title: 'Academic',
+  items: [
+    { label: 'Courses', to: '/research/admin' },
+    { label: 'Tests', to: '/research/admin?s=tests' },
+    { label: 'Lesson plans', to: '/research/admin?s=plans' },
+    { label: 'Results', to: '/research/admin?s=results' },
+    { label: 'Blog', to: '/blog/admin' },
+    { label: 'Brand studio', to: '/academic-dean/studio' },
+  ],
+};
 
-export default function StaffShell({ active, children, wide = false }) {
+const NAV = {
+  teacher: [
+    {
+      items: [
+        { label: 'Home', to: '/teacher' },
+        { label: 'Students', to: '/teacher?tab=students', also: ['/teacher/students/'] },
+        { label: 'Recitations', to: '/teacher?tab=recitations' },
+        { label: 'Lessons', to: '/teacher?tab=lessons' },
+        { label: 'Calendar', to: '/teacher?tab=calendar' },
+      ],
+    },
+  ],
+  registrar: [
+    { items: [{ label: 'Calendar', to: '/admin?tab=calendar' }] },
+    SCHOOL,
+    { title: 'Business', items: [{ label: 'Store', to: '/store/admin' }] },
+  ],
+  academic_dean: [ACADEMIC],
+  director: [
+    {
+      items: [
+        { label: 'Overview', to: '/director' },
+        { label: 'Calendar', to: '/director?tab=calendar' },
+        { label: 'Planner', to: '/director?tab=planner' },
+      ],
+    },
+    SCHOOL,
+    ACADEMIC,
+    {
+      title: 'Business',
+      items: [
+        { label: 'Store', to: '/store/admin' },
+        { label: 'Referrals', to: '/director?tab=referrals' },
+      ],
+    },
+    {
+      title: 'Admin',
+      items: [
+        { label: 'Staff and roles', to: '/admin/roles' },
+        { label: 'Settings', to: '/director?tab=settings' },
+      ],
+    },
+  ],
+};
+
+const ROLE_LABEL = { teacher: 'Teacher', registrar: 'Registrar', academic_dean: 'Academic dean', director: 'Director' };
+
+// The active item: same path, and every query value it names matches the
+// current URL. An item without a query wins only when no sibling matches.
+function activeItem(items, { pathname, search }) {
+  const cur = new URLSearchParams(search);
+  const parsed = items.map((i) => {
+    const [path, q = ''] = i.to.split('?');
+    return { i, path, params: [...new URLSearchParams(q)] };
+  });
+  const also = parsed.find((p) => p.i.also?.some((pre) => pathname.startsWith(pre)));
+  if (also) return also.i;
+  const same = parsed.filter((p) => p.path === pathname);
+  const exact = same.find((p) => p.params.length && p.params.every(([k, v]) => cur.get(k) === v));
+  return (exact || same.find((p) => !p.params.length))?.i || null;
+}
+
+export default function StaffShell({ children, wide = false, role: roleProp, name: nameProp, onSignOut }) {
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [open, setOpen] = useState(false);
-  const hub = profile?.role === 'director' ? '/director' : '/academic-dean';
+  const role = roleProp || profile?.role || 'director';
+  const groups = NAV[role] || NAV.director;
+  const active = activeItem(groups.flatMap((g) => g.items), location);
 
   const logout = async () => {
+    if (onSignOut) { onSignOut(); return; }
     try { await signOut(); } finally { navigate('/login'); }
   };
 
   const nav = (
     <>
-      <div className="flex items-center gap-2.5 px-5 py-5">
+      <Link to="/" className="flex items-center gap-2.5 px-5 py-4">
         <img src="/favicon-wine.svg" alt="" className="h-8 w-8" />
         <div className="leading-tight">
           <div className="text-sm font-semibold text-gray-900">The FastTrack Madrasah</div>
-          <div className="text-xs text-gray-500">Academic</div>
+          <div className="text-xs text-gray-500">{ROLE_LABEL[role]}</div>
         </div>
-      </div>
-      <nav className="flex-1 space-y-0.5 px-3 text-sm">
-        {ACADEMIC_NAV.map((n) => (
-          <Link
-            key={n.id}
-            to={n.to}
-            onClick={() => setOpen(false)}
-            className={`block rounded-md px-3 py-2 ${active === n.id ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
-          >
-            {n.label}
-          </Link>
+      </Link>
+      <nav className="flex-1 space-y-3 overflow-y-auto px-3 pb-4 text-sm">
+        {groups.map((g, gi) => (
+          <div key={g.title || gi}>
+            {g.title && <p className="px-3 pb-1 text-xs font-medium text-gray-400">{g.title}</p>}
+            {g.items.map((n) => (
+              <Link
+                key={n.to}
+                to={n.to}
+                onClick={() => setOpen(false)}
+                className={`block rounded-md px-3 py-1 ${active === n ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+              >
+                {n.label}
+              </Link>
+            ))}
+          </div>
         ))}
-        <Link to={hub} className="mt-4 flex items-center gap-2 rounded-md px-3 py-2 text-gray-500 hover:bg-gray-50 hover:text-gray-900">
-          <ArrowLeft className="h-4 w-4" /> Back to hub
-        </Link>
       </nav>
       <div className="border-t border-gray-200 p-4 text-sm">
-        <div className="truncate font-medium text-gray-900">{profile?.full_name || 'Staff'}</div>
+        <div className="truncate font-medium text-gray-900">{nameProp || profile?.full_name || 'Staff'}</div>
         <div className="flex items-center justify-between">
-          <span className="text-xs text-gray-500">{ROLE_LABEL[profile?.role] || ''}</span>
+          <span className="text-xs text-gray-500">{ROLE_LABEL[role]}</span>
           <button onClick={logout} className="text-xs text-gray-500 hover:text-gray-900">Sign out</button>
         </div>
       </div>
@@ -67,7 +149,7 @@ export default function StaffShell({ active, children, wide = false }) {
       <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-gray-200 bg-white px-4 md:hidden">
         <button onClick={() => setOpen(true)} aria-label="Open menu" className="-ml-1 rounded p-1.5 text-gray-600 hover:bg-gray-100"><Menu className="h-5 w-5" /></button>
         <img src="/favicon-wine.svg" alt="" className="h-6 w-6" />
-        <span className="text-sm font-medium">{ACADEMIC_NAV.find((n) => n.id === active)?.label || 'Academic'}</span>
+        <span className="text-sm font-medium">{active?.label || ROLE_LABEL[role]}</span>
       </header>
       {open && (
         <div className="fixed inset-0 z-40 md:hidden">
@@ -80,7 +162,7 @@ export default function StaffShell({ active, children, wide = false }) {
       )}
 
       <main className="md:pl-60">
-        <div className={wide ? '' : 'mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-8'}>{children}</div>
+        <div className={wide ? '' : 'mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8'}>{children}</div>
       </main>
     </div>
   );

@@ -102,7 +102,7 @@ export default function ResearchAdmin() {
   const s = SECTIONS[params.get('s')] ? params.get('s') : 'courses';
   const Section = SECTIONS[s];
   return (
-    <StaffShell active={s}>
+    <StaffShell>
       <Helmet><title>{TITLES[s]} | The FastTrack Madrasah</title></Helmet>
       <Section />
     </StaffShell>
