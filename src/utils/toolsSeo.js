@@ -14,11 +14,13 @@ const PUBLISHER = {
 };
 
 // A free, browser-based educational tool.
-export function webApplicationLd({ name, path, description }) {
+export function webApplicationLd({ name, path, description, alternateName, keywords }) {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
     name,
+    ...(alternateName ? { alternateName } : {}),
+    ...(keywords ? { keywords } : {}),
     url: `${SITE_URL}${path}`,
     description,
     applicationCategory: 'EducationalApplication',

@@ -48,7 +48,7 @@ const META = {
   },
   '/tools': {
     title: "Free Qur'anic Learning Tools | The FastTrack Madrasah",
-    description: "Free tools for studying tajweed, Arabic grammar, Qur'anic morphology and hadith — Shawaahid (examples finder), Tasreef (root explorer), Arabiyyah Workbench, Safha (page insights), and Mawsūʿah (hadith encyclopedia).",
+    description: "Free tools for studying tajweed, Arabic grammar, Qur'anic morphology and hadith — Shawaahid (examples finder), Tasreef (root explorer), Muʿjam al-Mutalāzimāt (Arabic collocation dictionary), Arabiyyah Workbench, Safha (page insights), and Mawsūʿah (hadith encyclopedia).",
   },
   '/tools/examples': {
     title: "Shawaahid — Qur'anic Examples Finder | The FastTrack Madrasah",
@@ -80,7 +80,7 @@ const META = {
   },
   '/tools/collocations': {
     title: 'Muʿjam al-Mutalāzimāt — Arabic Collocation Dictionary | The FastTrack Madrasah',
-    description: "Search an Arabic word and see the words it combines with in the Qur'an — verbs and their objects, nouns and their adjectives, iḍāfah, verbs and their prepositions — each with its āyah.",
+    description: "Search an Arabic word and see the words it combines with — verbs and their objects, nouns and their adjectives, iḍāfah, verbs and their prepositions — with real examples from the Qur'an, classical works and modern Arabic.",
   },
   '/tools/pages': {
     title: "Safha — Qur'an Page Insights | The FastTrack Madrasah",

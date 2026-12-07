@@ -227,6 +227,8 @@ function Collocations() {
       title="Muʿjam al-Mutalāzimāt — Arabic Collocation Dictionary | The FastTrack Madrasah"
       name="Muʿjam al-Mutalāzimāt — Arabic Collocation Dictionary"
       description="Search an Arabic word and see the words it combines with — verbs and their objects, nouns and their adjectives, iḍāfah, verbs and their prepositions — with real examples from the Qur'an, classical works and modern Arabic."
+      alternateName={['معجم المتلازمات', 'Muʿjam al-Mutalāzimāt', 'Mujam al-Mutalazimat', 'Arabic Collocation Dictionary', 'Arabic collocations dictionary']}
+      keywords="Arabic collocations, Arabic collocation dictionary, معجم المتلازمات, المتلازمات اللفظية, Arabic word combinations, Arabic verb preposition, Arabic idafah examples, Quranic Arabic vocabulary, learn Arabic vocabulary"
     />
   );
 

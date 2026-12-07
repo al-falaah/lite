@@ -1,6 +1,7 @@
+import { Select as PickerSelect } from '../../components/common/Picker';
 import ToolSeo from '../../components/tools/ToolSeo';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Play, Pause, SkipBack, SkipForward, Loader2, Volume2, ChevronDown } from 'lucide-react';
+import { Play, Pause, SkipBack, SkipForward, Loader2, Volume2 } from 'lucide-react';
 import SurahSelect from '../../components/tools/SurahSelect';
 import TranslationSelect from '../../components/tools/TranslationSelect';
 import { AUDIO_TRANSLATIONS, RECITERS, getSura, listTranslations, credit, meaningAudioUrl, recitationUrl } from '../../services/quranenc';
@@ -24,16 +25,9 @@ const PREF_KEY = 'listen-meaning-prefs';
 const readPrefs = () => { try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; } };
 const clean = (t) => String(t || '').replace(/\s*\[\d+\]/g, '').trim();
 
+// Styled picker with the same <option> children as before.
 function Select({ value, onChange, children, label }) {
-  return (
-    <div className="relative">
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
-        className="w-full appearance-none rounded-lg border border-gray-300 bg-white pl-3 pr-9 py-2.5 text-base sm:text-sm text-gray-900 shadow-sm hover:border-gray-400 focus:border-wine-600 focus:ring-2 focus:ring-wine-600/25 outline-none">
-        {children}
-      </select>
-      <ChevronDown className="h-4 w-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-    </div>
-  );
+  return <PickerSelect value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} size="lg" className="w-full">{children}</PickerSelect>;
 }
 
 export default function ListenMeaning() {

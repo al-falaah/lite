@@ -11,12 +11,13 @@ import { SITE_URL, SITE_NAME, webApplicationLd, breadcrumbLd } from '../../utils
  *
  * `title` is the full <title>; `name` is the short tool name for OG/JSON-LD.
  */
-export default function ToolSeo({ path, title, name, description }) {
+export default function ToolSeo({ path, title, name, description, alternateName, keywords }) {
   const url = `${SITE_URL}${path}`;
   return (
     <Helmet>
       <title>{title}</title>
       <meta name="description" content={description} />
+      {keywords && <meta name="keywords" content={keywords} />}
       <meta name="robots" content="index, follow, max-image-preview:large" />
       <link rel="canonical" href={url} />
 
@@ -37,7 +38,7 @@ export default function ToolSeo({ path, title, name, description }) {
 
       {/* Structured data */}
       <script type="application/ld+json">
-        {JSON.stringify(webApplicationLd({ name, path, description }))}
+        {JSON.stringify(webApplicationLd({ name, path, description, alternateName, keywords }))}
       </script>
       <script type="application/ld+json">
         {JSON.stringify(breadcrumbLd([

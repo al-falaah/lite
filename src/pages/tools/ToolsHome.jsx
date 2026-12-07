@@ -11,7 +11,7 @@ function ToolsHome() {
         path="/tools"
         title="Free Qur'anic Learning Tools | The FastTrack Madrasah"
         name="Qur'anic Learning Tools"
-        description="Free tools for tajweed, Arabic grammar, Qur'anic roots, translations and hadith, from The FastTrack Madrasah."
+        description="Free tools for tajweed, Arabic grammar, Qur'anic roots, an Arabic collocation dictionary, translations and hadith, from The FastTrack Madrasah."
       />
 
       <header className="bg-white border-b border-gray-200">
