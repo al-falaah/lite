@@ -344,6 +344,7 @@ serve(async (req) => {
                 student_id: student.student_id,
                 program: program,
                 referral_code: student.referral_code,
+                date_of_birth: student.date_of_birth,
               },
               inviteLink: student.invite_link,
               baseUrl: appUrl,

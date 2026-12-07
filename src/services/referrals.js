@@ -16,6 +16,17 @@ export async function callReferralFn(name, body) {
 }
 
 export const HOLD_DAYS = 30;
+export const MIN_AGE = 18;
+
+// True when the date of birth (YYYY-MM-DD) is at least MIN_AGE years ago.
+// Missing date = false. Same rule as isAdult in supabase/functions/_shared/referral.ts.
+export function isAdult(dob, now = new Date()) {
+  if (!dob) return false;
+  const [y, m, d] = String(dob).slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return false;
+  const cutoff = Date.UTC(now.getUTCFullYear() - MIN_AGE, now.getUTCMonth(), now.getUTCDate());
+  return Date.UTC(y, m - 1, d) <= cutoff;
+}
 
 // Referral status from its row: pending (in hold), counted or reversed.
 export function referralStatus(r, now = Date.now()) {

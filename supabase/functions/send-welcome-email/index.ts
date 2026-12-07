@@ -5,10 +5,11 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { sendEmail } from '../_shared/email.ts';
 import { a, button, code, details, esc, h, list, p, renderEmail, signoff } from '../_shared/layout.ts';
+import { isAdult } from '../_shared/referral.ts';
 import { getProgram } from '../_shared/programs.ts';
 
 function generateEmailHTML(studentData: any, baseUrl: string, inviteLink: string): string {
-  const { full_name, email, student_id, program, referral_code } = studentData;
+  const { full_name, email, student_id, program, date_of_birth } = studentData;
 
   const programConfig = getProgram(program);
   const programName = programConfig ? `${programConfig.name} (${programConfig.shortName})` : program;
@@ -34,7 +35,7 @@ function generateEmailHTML(studentData: any, baseUrl: string, inviteLink: string
       'Lessons, drills and progress',
       'Enrolment details and payment history',
     ]),
-    h('Referral program') + p('Join from the Refer tab in your portal. New students who use your code get 25% off their first payment, and we pay you $50 NZD for every 3 who enrol.'),
+    !isAdult(date_of_birth) ? '' : h('Referral program') + p('Join from the Refer tab in your portal. New students who use your code get 25% off their first payment, and we pay you $50 NZD for every 3 who enrol.'),
     p(`Questions: ${a('admin@tftmadrasah.nz', 'mailto:admin@tftmadrasah.nz')}`),
     signoff(),
   ].join('');

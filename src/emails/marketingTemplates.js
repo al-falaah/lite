@@ -28,6 +28,7 @@ export const MARKETING_TEMPLATES = [
     label: 'Referral program announcement',
     description: 'The $50 for 3 referrals program: join from the portal',
     subject: 'Our referral program',
+    adultsOnly: true, // students under 18 are skipped when sending
     body: [
       p('As-salāmu ʿalaykum {{full_name}},'),
       p('Jazākumullāhu khayran for studying with The FastTrack Madrasah. If you know someone who would benefit, you can now refer them.'),
@@ -55,7 +56,6 @@ export const MARKETING_TEMPLATES = [
       p('Enrolment for our next cohort is open.'),
       p('[Edit: program name, start date, schedule, price.]'),
       button('See programs', 'https://www.tftmadrasah.nz/programs'),
-      p('Referral program members: new students who use your code get 25% off their first payment. Join from the Refer tab in your portal.'),
       p('Reply to this email with any questions.'),
       signoff,
     ].join('\n'),
