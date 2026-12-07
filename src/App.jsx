@@ -22,6 +22,7 @@ import Blog from './pages/Blog';
 import BlogPost from './pages/BlogPost';
 import BlogAdmin from './pages/BlogAdmin';
 import FAQs from './pages/FAQs';
+import ReferralTerms from './pages/ReferralTerms';
 import Unsubscribe from './pages/Unsubscribe';
 import StorePage from './pages/StorePage';
 import StoreOrderPage from './pages/StoreOrderPage';
@@ -116,6 +117,7 @@ function AppRoutes() {
           <Route path="/blog" element={<Blog />} />
           <Route path="/blog/:slug" element={<BlogPost />} />
           <Route path="/faqs" element={<FAQs />} />
+          <Route path="/referral-terms" element={<ReferralTerms />} />
           <Route path="/store" element={<StorePage />} />
           <Route path="/verify" element={<VerifyCertificate />} />
           <Route path="*" element={<NotFoundPage />} />
