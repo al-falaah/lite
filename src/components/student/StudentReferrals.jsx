@@ -27,6 +27,7 @@ function BankFields({ name, number, setName, setNumber }) {
 
 export default function StudentReferrals() {
   const [data, setData] = useState(null);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [agree, setAgree] = useState(false);
   const [name, setName] = useState('');
@@ -38,6 +39,7 @@ export default function StudentReferrals() {
   async function load() {
     const { data: summary, error } = await supabase.rpc('my_referral_summary');
     if (error) console.error(error);
+    setLoadError(!!error);
     setData(summary || null);
     setLoading(false);
   }
@@ -86,7 +88,8 @@ export default function StudentReferrals() {
   }
 
   if (loading) return <p className="text-sm text-[var(--mq-ink-faint)]">Loading…</p>;
-  if (!data) return <p className="text-sm text-[var(--mq-ink-faint)]">Referral details are not available for this account.</p>;
+  if (loadError) return <p className="text-sm text-[var(--mq-ink-faint)]">The referral program is not open yet. Check back soon.</p>;
+  if (!data) return <p className="text-sm text-[var(--mq-ink-faint)]">We could not find a student record for this account. Email admin@tftmadrasah.nz.</p>;
 
   const member = data.member;
 

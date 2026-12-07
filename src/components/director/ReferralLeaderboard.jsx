@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Copy, X } from 'lucide-react';
+import { Copy, X, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../services/supabase';
 import { callReferralFn, referralStatus, referralTotals, money } from '../../services/referrals';
@@ -8,6 +8,57 @@ import { REMOVAL_REASON_OPTIONS } from '../../content/referralTerms';
 
 const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 const reasonLabel = (k) => REMOVAL_REASON_OPTIONS.find((o) => o.key === k)?.label || k;
+
+// ── Warning flags (alerts only; nothing is removed automatically) ──
+const BURST = { count: 5, days: 7 };
+const normPhone = (v) => (v || '').replace(/\D/g, '').slice(-9);
+const normEmail = (v) => {
+  const [user = '', domain = ''] = (v || '').toLowerCase().trim().split('@');
+  const base = user.split('+')[0];
+  return `${['gmail.com', 'googlemail.com'].includes(domain) ? base.replace(/\./g, '') : base}@${domain}`;
+};
+const normBank = (v) => (v || '').replace(/\D/g, '');
+
+// Why a referral looks like the referrer's own second account.
+function referralFlags(r, memberById) {
+  const a = r.referrer || {};
+  const b = r.referred || {};
+  const out = [];
+  if (normPhone(a.phone) && normPhone(a.phone) === normPhone(b.phone)) out.push('Same phone as referrer');
+  if (a.date_of_birth && a.date_of_birth === b.date_of_birth) out.push('Same date of birth as referrer');
+  if (a.email && b.email && normEmail(a.email) === normEmail(b.email)) out.push('Same email as referrer (variant)');
+  const bankA = normBank(memberById[r.referrer_student_id]?.bank_account_number);
+  const bankB = normBank(memberById[r.referred_student_id]?.bank_account_number);
+  if (bankA && bankA === bankB) out.push('Same bank account as referrer');
+  return out;
+}
+
+// Referrers whose code got BURST.count or more uses within BURST.days.
+function burstReferrers(referrals) {
+  const byReferrer = {};
+  for (const r of referrals) (byReferrer[r.referrer_student_id] ||= []).push(new Date(r.created_at).getTime());
+  const window = BURST.days * 86400000;
+  const flagged = new Set();
+  for (const [id, times] of Object.entries(byReferrer)) {
+    times.sort((x, y) => x - y);
+    for (let i = 0, j = 0; j < times.length; j++) {
+      while (times[j] - times[i] > window) i++;
+      if (j - i + 1 >= BURST.count) { flagged.add(id); break; }
+    }
+  }
+  return flagged;
+}
+
+function Flags({ items }) {
+  if (!items.length) return null;
+  return (
+    <div className="mt-1 space-y-0.5">
+      {items.map((f) => (
+        <div key={f} className="flex items-center gap-1 text-xs text-amber-700"><AlertTriangle className="h-3 w-3 flex-none" /> {f}</div>
+      ))}
+    </div>
+  );
+}
 
 const CARD = 'bg-white rounded-lg border border-gray-200';
 const TH = 'px-4 py-2 font-medium';
@@ -137,7 +188,7 @@ export default function ReferralLeaderboard() {
       supabase.from('referral_members').select('*, students(full_name, email, referral_code)').order('accepted_at', { ascending: false }),
       supabase
         .from('referrals')
-        .select('*, referrer:students!referrals_referrer_student_id_fkey(full_name, email), referred:students!referrals_referred_student_id_fkey(full_name, email)')
+        .select('*, referrer:students!referrals_referrer_student_id_fkey(full_name, email, phone, date_of_birth), referred:students!referrals_referred_student_id_fkey(full_name, email, phone, date_of_birth)')
         .order('created_at', { ascending: false }),
       supabase.from('referral_payouts').select('*, students(full_name, email)').order('owed_at', { ascending: false }),
     ]);
@@ -151,6 +202,12 @@ export default function ReferralLeaderboard() {
   useEffect(() => { load(); }, []);
 
   const memberById = useMemo(() => Object.fromEntries(members.map((m) => [m.student_id, m])), [members]);
+  const bursts = useMemo(() => burstReferrers(referrals), [referrals]);
+  const flagsFor = (r) => [
+    ...referralFlags(r, memberById),
+    ...(bursts.has(r.referrer_student_id) ? [`Referrer had ${BURST.count}+ uses in ${BURST.days} days: check where the code was posted`] : []),
+  ];
+  const flaggedCount = referrals.filter((r) => !r.reversed_at && flagsFor(r).length).length;
 
   async function quick(body, id, ok) {
     setBusyId(id);
@@ -174,7 +231,7 @@ export default function ReferralLeaderboard() {
 
   const tabs = [
     ['payouts', `Payouts owed (${owed.length})`],
-    ['referrals', `Referrals (${referrals.length})`],
+    ['referrals', `Referrals (${referrals.length})${flaggedCount ? ` · ${flaggedCount} flagged` : ''}`],
     ['members', `Members (${members.length})`],
   ];
 
@@ -288,6 +345,7 @@ export default function ReferralLeaderboard() {
                       <td className={TD}>
                         <div className="font-medium text-gray-900">{r.referred?.full_name || '—'}</div>
                         <div className="text-gray-500 text-xs">{r.referred?.email}</div>
+                        <Flags items={flagsFor(r)} />
                       </td>
                       <td className={TD}>
                         <div className="text-gray-900">{r.referrer?.full_name || '—'}</div>
@@ -340,6 +398,7 @@ export default function ReferralLeaderboard() {
                         <div className="font-medium text-gray-900">{m.students?.full_name || '—'}</div>
                         <div className="text-gray-500 text-xs">{m.students?.email}</div>
                         <div className="text-gray-500 text-xs">Joined {fmt(m.accepted_at)} · terms {m.terms_version}</div>
+                        <Flags items={bursts.has(m.student_id) ? [`${BURST.count}+ uses in ${BURST.days} days`] : []} />
                         {m.status === 'removed' && (
                           <div className="mt-1 text-xs text-red-700">Removed {fmt(m.removed_at)}: {reasonLabel(m.removed_reason_key)}{m.forfeited_unpaid ? ' (forfeited)' : ''}</div>
                         )}

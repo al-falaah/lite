@@ -461,6 +461,51 @@ serve(async (req) => {
       }
     }
 
+    // Referral: stop counting a referral when the referred student's first
+    // payment is fully refunded or disputed. A director can count it again
+    // (e.g. after winning a dispute). Unpaid payouts that depended on it are
+    // withdrawn by sync_referral_payouts.
+    if (event.type === 'charge.refunded' || event.type === 'charge.dispute.created') {
+      try {
+        const obj = event.data.object
+        const charge = event.type === 'charge.refunded'
+          ? obj
+          : await stripe.charges.retrieve(typeof obj.charge === 'string' ? obj.charge : obj.charge?.id)
+        const fullyRefunded = event.type !== 'charge.refunded' || charge.refunded === true
+        if (charge && fullyRefunded) {
+          let query = null
+          if (charge.invoice) {
+            // Monthly plan: only the first invoice of the subscription counts.
+            const invoice = await stripe.invoices.retrieve(typeof charge.invoice === 'string' ? charge.invoice : charge.invoice.id)
+            if (invoice.billing_reason === 'subscription_create' && invoice.subscription) {
+              const { data: enr } = await supabaseClient
+                .from('enrollments').select('id').eq('stripe_subscription_id', invoice.subscription).maybeSingle()
+              if (enr) query = (q) => q.eq('enrollment_id', enr.id)
+            }
+          } else if (charge.payment_intent) {
+            const sessions = await stripe.checkout.sessions.list({ payment_intent: charge.payment_intent, limit: 1 })
+            const sid = sessions.data?.[0]?.id
+            if (sid) query = (q) => q.eq('stripe_session_id', sid)
+          }
+          if (query) {
+            const reason = event.type === 'charge.refunded' ? 'Payment refunded (Stripe)' : 'Payment disputed (Stripe)'
+            const { data: reversed, error: revErr } = await query(
+              supabaseClient.from('referrals')
+                .update({ reversed_at: new Date().toISOString(), reversed_reason: reason })
+                .is('reversed_at', null)
+            ).select('id, referrer_student_id')
+            if (revErr) console.error('Referral reversal error:', revErr)
+            for (const r of reversed || []) {
+              await supabaseClient.rpc('sync_referral_payouts', { p_student: r.referrer_student_id })
+              console.log('Referral stopped:', r.id, reason)
+            }
+          }
+        }
+      } catch (refErr) {
+        console.error('Referral refund/dispute handling failed (non-fatal):', refErr?.message || refErr)
+      }
+    }
+
     return new Response(JSON.stringify({ received: true }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
