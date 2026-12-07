@@ -113,7 +113,7 @@ export async function suggestPassage(history = []) {
 export async function fetchHistory(studentId, programId, limit = 10) {
   const { data, error } = await supabase
     .from('recitations')
-    .select('id, sura, aya_from, aya_to, word_count, level, grade, status, passage, created_at, reviewed_at')
+    .select('id, sura, aya_from, aya_to, word_count, level, grade, status, passage, created_at, reviewed_at, lesson_item_id')
     .eq('student_id', studentId)
     .eq('program_id', programId)
     .order('created_at', { ascending: false })

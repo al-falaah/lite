@@ -1,1103 +1,375 @@
 import { Helmet } from 'react-helmet-async';
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { supabase } from '../services/supabase';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import DOMPurify from 'dompurify';
+import { ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
-import { Save, Eye, Trash2, Edit2, Home, Pin, PinOff } from 'lucide-react';
-import PortalHeader from '../components/layout/PortalHeader';
-import Button from '../components/common/Button';
+import { supabase } from '../services/supabase';
 import { useAuth } from '../context/AuthContext';
-import Card from '../components/common/Card';
+import StaffShell from '../components/layout/StaffShell';
 import RichTextEditor from '../components/common/TiptapEditor';
+import { Segmented, SelectMenu } from '../components/common/Picker';
+import { slugify } from '../services/courseItems';
 
 const CATEGORIES = [
-  'General',
-  'Quran & Tafsir',
-  'Hadith & Sunnah',
-  'Aqeedah',
-  'Fiqh',
-  'Arabic Language',
-  'Seerah',
-  'Akhlaq & Adab',
-  'Heart Softeners',
-  'Ramadan & Seasons'
+  'General', 'Quran & Tafsir', 'Hadith & Sunnah', 'Aqeedah', 'Fiqh', 'Arabic Language',
+  'Seerah', 'Akhlaq & Adab', 'Heart Softeners', 'Ramadan & Seasons',
 ];
+const MAX_PINNED = 2;
+const INPUT = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-wine-600 focus:outline-none';
 
-const BlogAdmin = () => {
-  const { user, profile, loading: authLoading, signIn, signOut } = useAuth();
+const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const since = (d) => {
+  const s = Math.round((Date.now() - d) / 1000);
+  if (s < 10) return 'just now';
+  if (s < 60) return `${s} s ago`;
+  return `${Math.round(s / 60)} min ago`;
+};
 
-  // Determine back link based on user role
-  const [posts, setPosts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingProgress, setLoadingProgress] = useState(0);
-  const [loggingIn, setLoggingIn] = useState(false);
-  const [editingPost, setEditingPost] = useState(null);
-  const [formData, setFormData] = useState({
-    title: '',
-    slug: '',
-    excerpt: '',
-    content: '',
-    featured_image: '',
-    author_name: 'Dr Abdulquadri Alaka',
-    author_bio: "Allah's servant who is most in need of His help.",
-    category: 'General',
-    status: 'draft',
-    is_pinned: false
-  });
+// ── Posts list ──────────────────────────────────────────────────────────────
 
-  useEffect(() => {
-    fetchAllPosts();
+function PostList({ onOpen, onNew }) {
+  const [posts, setPosts] = useState(null);
+  const [subs, setSubs] = useState(null);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState('all');
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('blog_posts')
+      .select('id, title, slug, status, category, is_pinned, views, featured_image, published_at, updated_at, created_at')
+      .order('is_pinned', { ascending: false })
+      .order('updated_at', { ascending: false });
+    if (error) { toast.error('Could not load posts'); setPosts([]); return; }
+    setPosts(data || []);
+    const { count, error: e2 } = await supabase.from('blog_subscribers').select('id', { count: 'exact', head: true });
+    if (!e2) setSubs(count);
   }, []);
-
-  const fetchAllPosts = async () => {
-    console.log('[BlogAdmin] Fetching all posts using direct API...');
-    let progressInterval;
-    
-    try {
-      setLoading(true);
-      setLoadingProgress(0);
-
-      // Simulate progress
-      progressInterval = setInterval(() => {
-        setLoadingProgress(prev => {
-          if (prev >= 100) return 100;
-          if (prev >= 90) return prev;
-          return Math.min(prev + Math.random() * 15, 100);
-        });
-      }, 300);
-
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-      const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-      // Get auth token from localStorage to fetch both drafts and published posts
-      const storageKey = `sb-${supabaseUrl.split('//')[1].split('.')[0]}-auth-token`;
-      const authData = localStorage.getItem(storageKey);
-
-      const headers = {
-        'apikey': supabaseKey,
-        'Content-Type': 'application/json'
-      };
-
-      // Add Authorization header if we have an access token (to see draft posts)
-      if (authData) {
-        try {
-          const parsed = JSON.parse(authData);
-          const accessToken = parsed.access_token || parsed.accessToken;
-          if (accessToken) {
-            headers['Authorization'] = `Bearer ${accessToken}`;
-            console.log('[BlogAdmin] Added auth header to fetch drafts');
-          }
-        } catch (e) {
-          console.warn('[BlogAdmin] Could not parse auth data:', e);
-        }
-      }
-
-      const response = await fetch(`${supabaseUrl}/rest/v1/blog_posts?order=created_at.desc&select=*`, {
-        headers
-      });
-
-      console.log('[BlogAdmin] Fetch response:', response.status);
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      console.log('[BlogAdmin] Posts fetched:', data?.length || 0, 'posts');
-
-      setPosts(data || []);
-    } catch (error) {
-      console.error('[BlogAdmin] Error fetching posts:', error);
-      toast.error(`Failed to load posts: ${error.message || 'Unknown error'}`);
-      setPosts([]);
-    } finally {
-      if (progressInterval) clearInterval(progressInterval);
-      setLoadingProgress(100);
-      setLoading(false);
-    }
-  };
-
-  const generateSlug = (title) => {
-    return title
-      .toLowerCase()
-      .replace(/[^a-z0-9\s-]/g, '')
-      .replace(/\s+/g, '-')
-      .replace(/-+/g, '-')
-      .trim();
-  };
-
-  const handleTitleChange = (title) => {
-    setFormData({
-      ...formData,
-      title,
-      slug: generateSlug(title)
-    });
-  };
-
-  const handleSave = async (publishNow = false) => {
-    console.log('handleSave called with publishNow:', publishNow);
-    console.log('Current formData:', formData);
-    console.log('Editing post:', editingPost?.id);
-
-    // Check authentication status before attempting save
-    // IMPORTANT: We skip getSession() because it hangs. Instead, use user from context.
-    console.log('[Auth Check] Using user from context:', user?.id);
-
-    if (!user) {
-      console.error('[Auth Check] No user in context! Please log in.');
-      toast.error('Not logged in. Please refresh the page and log in again.');
-      return;
-    }
-
-    console.log('[Auth Check] User email:', user.email);
-    console.log('[Auth Check] Profile is_admin:', profile?.is_admin);
-
-    if (!formData.title || !formData.content) {
-      toast.error('Title and content are required');
-      return;
-    }
-
-    try {
-      // Determine the new status
-      const newStatus = publishNow ? 'published' : (formData.status || 'draft');
-
-      // Determine published_at
-      let publishedAt = formData.published_at;
-
-      // If we're publishing and there's no published_at yet, set it now
-      if (publishNow && !publishedAt) {
-        publishedAt = new Date().toISOString();
-      }
-
-      // If we're switching from published to draft, clear published_at
-      if (!publishNow && formData.status === 'published') {
-        publishedAt = null;
-      }
-
-      const postData = {
-        title: formData.title,
-        slug: formData.slug,
-        excerpt: formData.excerpt || null,
-        content: formData.content,
-        featured_image: formData.featured_image || null,
-        author_name: formData.author_name || 'Admin',
-        author_bio: formData.author_bio || null,
-        category: formData.category || 'General',
-        author_id: user.id, // CRITICAL: Set author_id to current user
-        status: newStatus,
-        published_at: publishedAt,
-        is_pinned: formData.is_pinned || false
-      };
-
-      console.log('Attempting to save post:', postData);
-
-      // Skip session refresh - it hangs due to Supabase Auth API timeout.
-      // The Supabase client should automatically use auth from localStorage.
-      console.log('[Database] Proceeding directly to database operation...');
-
-      let result;
-      if (editingPost) {
-        console.log('Updating existing post:', editingPost.id);
-        console.log('Update data:', postData);
-
-        // Add timeout to prevent hanging
-        console.log('[DB] BYPASSING SUPABASE CLIENT - Using direct fetch...');
-
-        // Get auth token from localStorage
-        const storageKey = `sb-${import.meta.env.VITE_SUPABASE_URL.split('//')[1].split('.')[0]}-auth-token`;
-        const authData = localStorage.getItem(storageKey);
-        console.log('[DB] Looking for auth in localStorage key:', storageKey);
-        console.log('[DB] Auth data found:', authData ? 'Yes' : 'No');
-
-        let accessToken = null;
-        if (authData) {
-          try {
-            const parsed = JSON.parse(authData);
-            accessToken = parsed.access_token || parsed.accessToken;
-            console.log('[DB] Access token extracted:', accessToken ? 'Yes' : 'No');
-          } catch (e) {
-            console.error('[DB] Failed to parse auth data:', e);
-          }
-        }
-
-        // Direct fetch to Supabase REST API
-        const updatePromise = new Promise((resolve, reject) => {
-          console.log('[DB] Starting direct fetch request...');
-
-          const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-          const url = `${supabaseUrl}/rest/v1/blog_posts?id=eq.${editingPost.id}`;
-
-          console.log('[DB] Fetch URL:', url);
-
-          const headers = {
-            'Content-Type': 'application/json',
-            'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY,
-            'Prefer': 'return=representation'
-          };
-
-          // Add Authorization header if we have an access token
-          if (accessToken) {
-            headers['Authorization'] = `Bearer ${accessToken}`;
-            console.log('[DB] Added Authorization header with access token');
-          } else {
-            console.warn('[DB] No access token found - request may be unauthenticated');
-          }
-
-          fetch(url, {
-            method: 'PATCH',
-            headers,
-            body: JSON.stringify(postData)
-          })
-          .then(async response => {
-            console.log('[DB] Fetch response received:', response.status, response.statusText);
-
-            // Parse response body to get error details
-            const responseData = await response.json();
-
-            if (!response.ok) {
-              console.error('[DB] Error response body:', responseData);
-              const error = new Error(`HTTP ${response.status}: ${responseData.message || response.statusText}`);
-              error.details = responseData;
-              throw error;
-            }
-
-            return responseData;
-          })
-          .then(data => {
-            console.log('[DB] Fetch data parsed:', data);
-            resolve({ data: Array.isArray(data) ? data : [data], error: null });
-          })
-          .catch(error => {
-            console.error('[DB] Fetch error:', error);
-            console.error('[DB] Error details:', error.details);
-            reject(error);
-          });
-        });
-
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => {
-            console.error('[DB] Timeout reached!');
-            reject(new Error('Update request timed out after 10 seconds'));
-          }, 10000)
-        );
-
-        console.log('[DB] About to await Promise.race...');
-        const updateResult = await Promise.race([updatePromise, timeoutPromise]);
-        console.log('[DB] Promise.race completed!');
-        console.log('Update result:', updateResult);
-
-        // Extract single item from array result
-        result = {
-          data: updateResult.data?.[0] || null,
-          error: updateResult.error
-        };
-      } else {
-        console.log('Inserting new post');
-        console.log('Insert data:', postData);
-
-        // BYPASS SUPABASE CLIENT - Use direct REST API
-        console.log('[DIRECT API] Bypassing Supabase client, using direct REST API...');
-
-        const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-        const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-        // Get auth token - check all possible storage locations
-        console.log('[DIRECT API] Looking for auth token in storage...');
-
-        let accessToken = null;
-
-        // Try different localStorage keys that Supabase might use
-        const possibleKeys = [
-          `sb-${supabaseUrl.split('//')[1].split('.')[0]}-auth-token`,
-          'supabase.auth.token',
-          'sb-auth-token'
-        ];
-
-        for (const key of possibleKeys) {
-          const data = localStorage.getItem(key);
-          if (data) {
-            console.log('[DIRECT API] Found data in key:', key);
-            try {
-              const parsed = JSON.parse(data);
-              accessToken = parsed.access_token || parsed.accessToken || parsed.currentSession?.access_token;
-              if (accessToken) {
-                console.log('[DIRECT API] Extracted access token from:', key);
-                break;
-              }
-            } catch (e) {
-              console.error('[DIRECT API] Failed to parse data from', key, ':', e);
-            }
-          }
-        }
-
-        // If still no token, just use the apikey (anon key) which should work with RLS disabled
-        if (!accessToken) {
-          console.log('[DIRECT API] No access token found - using apikey only');
-        }
-
-        console.log('[DIRECT API] Auth token:', accessToken ? 'Found' : 'Not found');
-
-        const headers = {
-          'Content-Type': 'application/json',
-          'apikey': supabaseKey,
-          'Prefer': 'return=representation'
-        };
-
-        // Add auth token if we have one (but should work without it since RLS is disabled)
-        if (accessToken) {
-          headers['Authorization'] = `Bearer ${accessToken}`;
-          console.log('[DIRECT API] Added Authorization header');
-        } else {
-          console.log('[DIRECT API] No auth token - relying on apikey only');
-        }
-
-        console.log('[DIRECT API] Making fetch request...');
-
-        try {
-          const response = await fetch(`${supabaseUrl}/rest/v1/blog_posts`, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(postData)
-          });
-
-          console.log('[DIRECT API] Response status:', response.status, response.statusText);
-
-          const responseData = await response.json();
-          console.log('[DIRECT API] Response data:', responseData);
-
-          if (!response.ok) {
-            result = {
-              data: null,
-              error: {
-                message: responseData.message || response.statusText,
-                details: responseData,
-                code: responseData.code
-              }
-            };
-          } else {
-            result = {
-              data: Array.isArray(responseData) ? responseData[0] : responseData,
-              error: null
-            };
-          }
-        } catch (fetchError) {
-          console.error('[DIRECT API] Fetch error:', fetchError);
-          throw fetchError;
-        }
-      }
-
-      if (result.error) {
-        console.error('Supabase operation failed:');
-        console.error('  Error message:', result.error.message);
-        console.error('  Error code:', result.error.code);
-        console.error('  Error details:', result.error.details);
-        console.error('  Error hint:', result.error.hint);
-        throw result.error;
-      }
-
-      console.log('Save successful, data:', result.data);
-
-      const successMessage = editingPost
-        ? (publishNow ? 'Post updated and republished!' : 'Post updated successfully!')
-        : (publishNow ? 'Post published successfully!' : 'Post saved as draft');
-
-      toast.success(successMessage);
-
-      // Reset form immediately, don't wait for fetchAllPosts
-      resetForm();
-
-      // Fetch posts in background (don't block on this)
-      fetchAllPosts().catch(err => {
-        console.error('[handleSave] Failed to refresh posts list:', err);
-        // Don't show error to user - they can refresh manually
-      });
-    } catch (error) {
-      console.error('Error saving post:', error);
-      console.error('Error details:', JSON.stringify(error, null, 2));
-      toast.error(`Failed to save post: ${error.message || 'Unknown error'}`);
-    }
-  };
-
-  const handleEdit = (post) => {
-    setEditingPost(post);
-    setFormData({
-      title: post.title,
-      slug: post.slug,
-      excerpt: post.excerpt || '',
-      content: post.content,
-      featured_image: post.featured_image || '',
-      author_name: post.author_name || '',
-      author_bio: post.author_bio || '',
-      category: post.category || 'General',
-      status: post.status,
-      published_at: post.published_at,
-      is_pinned: post.is_pinned || false
-    });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleDelete = async (id) => {
-    if (!confirm('Are you sure you want to delete this post?')) return;
-
-    try {
-      const { error } = await supabase
-        .from('blog_posts')
-        .delete()
-        .eq('id', id);
-
-      if (error) throw error;
-
-      toast.success('Post deleted successfully');
-      fetchAllPosts();
-    } catch (error) {
-      console.error('Error deleting post:', error);
-      toast.error('Failed to delete post');
-    }
-  };
-
-  const handleToggleStatus = async (post) => {
-    const newStatus = post.status === 'published' ? 'draft' : 'published';
-    const publishedAt = newStatus === 'published' ? new Date().toISOString() : null;
-
-    try {
-      // Get auth token from localStorage
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-      const storageKey = `sb-${supabaseUrl.split('//')[1].split('.')[0]}-auth-token`;
-      const authData = localStorage.getItem(storageKey);
-
-      let accessToken = null;
-      if (authData) {
-        try {
-          const parsed = JSON.parse(authData);
-          accessToken = parsed.access_token || parsed.accessToken;
-        } catch (e) {
-          console.error('Failed to parse auth data:', e);
-        }
-      }
-
-      const headers = {
-        'Content-Type': 'application/json',
-        'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY,
-        'Prefer': 'return=representation'
-      };
-
-      if (accessToken) {
-        headers['Authorization'] = `Bearer ${accessToken}`;
-      }
-
-      const response = await fetch(`${supabaseUrl}/rest/v1/blog_posts?id=eq.${post.id}`, {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify({
-          status: newStatus,
-          published_at: publishedAt
-        })
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to update status');
-      }
-
-      toast.success(`Post ${newStatus === 'published' ? 'published' : 'unpublished'} successfully`);
-      fetchAllPosts();
-    } catch (error) {
-      console.error('Error toggling status:', error);
-      toast.error('Failed to update post status');
-    }
-  };
-
-  const handleTogglePin = async (post) => {
-    const willPin = !post.is_pinned;
-
-    // Enforce the max-2-pinned-posts rule (same as the form)
-    if (willPin) {
-      const pinnedCount = posts.filter(p => p.is_pinned && p.id !== post.id).length;
-      if (pinnedCount >= 2) {
-        toast.error('Maximum 2 posts can be pinned. Please unpin another post first.');
-        return;
-      }
-    }
-
-    try {
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-      const storageKey = `sb-${supabaseUrl.split('//')[1].split('.')[0]}-auth-token`;
-      const authData = localStorage.getItem(storageKey);
-
-      let accessToken = null;
-      if (authData) {
-        try {
-          const parsed = JSON.parse(authData);
-          accessToken = parsed.access_token || parsed.accessToken;
-        } catch (e) {
-          console.error('Failed to parse auth data:', e);
-        }
-      }
-
-      const headers = {
-        'Content-Type': 'application/json',
-        'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY,
-        'Prefer': 'return=representation'
-      };
-
-      if (accessToken) {
-        headers['Authorization'] = `Bearer ${accessToken}`;
-      }
-
-      const response = await fetch(`${supabaseUrl}/rest/v1/blog_posts?id=eq.${post.id}`, {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify({ is_pinned: willPin })
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to update pin status');
-      }
-
-      toast.success(willPin ? 'Post pinned' : 'Post unpinned');
-      fetchAllPosts();
-    } catch (error) {
-      console.error('Error toggling pin:', error);
-      toast.error('Failed to update pin status');
-    }
-  };
-
-  const resetForm = () => {
-    setEditingPost(null);
-    setFormData({
-      title: '',
-      slug: '',
-      excerpt: '',
-      content: '',
-      featured_image: '',
-      author_name: 'Dr Abdulquadri Alaka',
-      author_bio: "Allah's servant who is most in need of His help.",
-      category: 'General',
-      status: 'draft',
-      is_pinned: false
-    });
-  };
-
-
-
-  // Only show loading while auth is checking
-  // Don't wait indefinitely for profile if user exists
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-wine-50 to-white flex items-center justify-center p-4">
-        <div className="text-center">
-          <img src="/favicon-wine.svg" alt="The FastTrack Madrasah" className="h-12 w-12 mx-auto mb-4" />
-          <div className="relative w-24 h-24 inline-block">
-            <svg className="w-24 h-24" viewBox="0 0 80 80">
-              <circle
-                className="text-gray-200"
-                strokeWidth="6"
-                stroke="currentColor"
-                fill="transparent"
-                r="34"
-                cx="40"
-                cy="40"
-              />
-              <circle
-                className="text-wine-600"
-                strokeWidth="6"
-                strokeDasharray={213.628}
-                strokeDashoffset={213.628 - (213.628 * loadingProgress) / 100}
-                strokeLinecap="round"
-                stroke="currentColor"
-                fill="transparent"
-                r="34"
-                cx="40"
-                cy="40"
-                style={{ transform: 'rotate(-90deg)', transformOrigin: '50% 50%' }}
-              />
-            </svg>
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-lg font-semibold text-gray-700">
-                {Math.round(loadingProgress)}%
-              </span>
-            </div>
-          </div>
-          <p className="mt-4 text-sm text-gray-500">
-            {loadingProgress < 30 && 'Connecting...'}
-            {loadingProgress >= 30 && loadingProgress < 60 && 'Loading...'}
-            {loadingProgress >= 60 && loadingProgress < 90 && 'Processing...'}
-            {loadingProgress >= 90 && 'Almost there...'}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  // Debug logging for auth state
-  console.log('[BlogAdmin] Auth state:', {
-    hasUser: !!user,
-    userEmail: user?.email,
-    hasProfile: !!profile,
-    isAdmin: profile?.is_admin,
-    profileData: profile
-  });
-
-  // Show login/error if not authenticated as admin
-  // Wait for profile to load if user exists
-  if (!user || (user && !profile) || (user && profile && !profile.is_admin)) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-wine-50 to-white flex items-center justify-center p-4">
-        <Card className="w-full max-w-md">
-          <div className="text-center mb-8">
-            <Link to="/" className="inline-flex items-center gap-2 hover:opacity-80 transition-opacity mb-4">
-              <img src="/favicon-wine.svg" alt="The FastTrack Madrasah" className="h-10 w-10" />
-              <div className="flex flex-col leading-none -space-y-1">
-                <span className="text-base sm:text-lg font-bold text-gray-900" style={{letterSpacing: "0.0005em"}}>The FastTrack</span>
-                <span className="text-base sm:text-lg font-bold text-gray-900" style={{letterSpacing: "0.28em"}}>Madrasah</span>
-              </div>
-            </Link>
-            <h2 className="text-2xl font-bold text-gray-900 mt-4">Blog Admin</h2>
-            <p className="text-gray-600 mt-2">Sign in to manage blog posts</p>
-            {user && profile && (
-              <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                <p className="text-xs text-blue-800 font-mono">
-                  Debug: email={user.email}, is_admin={String(profile.is_admin)}, role={profile.role}
-                </p>
-              </div>
-            )}
-          </div>
-
-          {!user ? (
-            <form onSubmit={async (e) => {
-              e.preventDefault();
-              const formData = new FormData(e.target);
-              const email = formData.get('email');
-              const password = formData.get('password');
-
-              setLoggingIn(true);
-              try {
-                await signIn(email, password);
-                toast.success('Signed in successfully');
-                // Don't set loggingIn to false here - let the component re-render with user
-              } catch {
-                toast.error('Invalid credentials');
-                setLoggingIn(false);
-              }
-            }} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
-                <input
-                  type="email"
-                  name="email"
-                  required
-                  disabled={loggingIn}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Password</label>
-                <input
-                  type="password"
-                  name="password"
-                  required
-                  disabled={loggingIn}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-transparent disabled:bg-gray-100 disabled:cursor-not-allowed"
-                />
-              </div>
-              <Button type="submit" variant="primary" className="w-full" disabled={loggingIn}>
-                {loggingIn ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-solid border-white border-r-transparent"></div>
-                    Signing in...
-                  </span>
-                ) : (
-                  'Sign In'
-                )}
-              </Button>
-            </form>
-          ) : user && !profile ? (
-            <div className="text-center py-8">
-              <div className="relative w-16 h-16 inline-block">
-                <svg className="w-16 h-16" viewBox="0 0 64 64">
-                  <circle
-                    className="text-gray-200"
-                    strokeWidth="5"
-                    stroke="currentColor"
-                    fill="transparent"
-                    r="28"
-                    cx="32"
-                    cy="32"
-                  />
-                  <circle
-                    className="text-wine-600"
-                    strokeWidth="5"
-                    strokeDasharray={175.929}
-                    strokeDashoffset={175.929 - (175.929 * loadingProgress) / 100}
-                    strokeLinecap="round"
-                    stroke="currentColor"
-                    fill="transparent"
-                    r="28"
-                    cx="32"
-                    cy="32"
-                    style={{ transform: 'rotate(-90deg)', transformOrigin: '50% 50%' }}
-                  />
-                </svg>
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="text-sm font-semibold text-gray-700">
-                    {Math.round(loadingProgress)}%
-                  </span>
-                </div>
-              </div>
-              <p className="text-gray-600 text-sm mt-4">Loading profile...</p>
-            </div>
-          ) : !profile?.is_admin ? (
-            <div className="text-center">
-              <p className="text-red-600 mb-4">You do not have admin access to the blog.</p>
-              <Button onClick={signOut} variant="outline" className="w-full">
-                Sign Out
-              </Button>
-            </div>
-          ) : null}
-
-          <div className="mt-6 text-center">
-            <Link to="/" className="text-sm text-wine-600 hover:text-wine-700">
-              ← Back to Home
-            </Link>
-          </div>
-        </Card>
-      </div>
-    );
-  }
+  useEffect(() => { load(); }, [load]);
+
+  const shown = useMemo(() => (posts || []).filter((p) =>
+    (filter === 'all' || p.status === filter) && (!q.trim() || p.title.toLowerCase().includes(q.trim().toLowerCase()))), [posts, filter, q]);
+  const published = (posts || []).filter((p) => p.status === 'published').length;
+  const drafts = (posts || []).length - published;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Helmet><title>Blog Admin | The FastTrack Madrasah</title></Helmet>
-      <PortalHeader
-        title="Blog"
-        user={profile?.full_name}
-        back={{ to: profile?.role === 'director' ? '/director' : '/academic-dean', label: 'Hub' }}
-        onSignOut={signOut}
-        actions={<Link to="/blog" className="hidden sm:inline-flex h-9 items-center rounded-lg px-2.5 text-sm text-gray-600 hover:bg-gray-100 hover:text-gray-900">View blog</Link>}
-        width="max-w-7xl"
-      />
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="grid lg:grid-cols-3 gap-8">
-          {/* Editor Section */}
-          <div className="lg:col-span-2">
-            <div className="bg-white rounded-xl shadow-sm p-6 sm:p-8 border border-gray-200">
-              <h2 className="text-xl font-bold text-gray-900 mb-6">
-                {editingPost ? 'Edit Post' : 'New Post'}
-              </h2>
-
-              {/* Title */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Title *
-                </label>
-                <input
-                  type="text"
-                  value={formData.title}
-                  onChange={(e) => handleTitleChange(e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-transparent"
-                  placeholder="Enter post title"
-                />
-              </div>
-
-              {/* Slug */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Slug (URL)
-                </label>
-                <input
-                  type="text"
-                  value={formData.slug}
-                  onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-transparent"
-                  placeholder="post-url-slug"
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  URL: /blog/{formData.slug || 'your-post-slug'}
-                </p>
-              </div>
-
-              {/* Excerpt */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Excerpt (Preview Text)
-                </label>
-                <textarea
-                  value={formData.excerpt}
-                  onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
-                  rows="3"
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-transparent"
-                  placeholder="Brief description for preview cards"
-                />
-              </div>
-
-              {/* Category */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Category *
-                </label>
-                <select
-                  value={formData.category}
-                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-transparent"
-                >
-                  {CATEGORIES.map((category) => (
-                    <option key={category} value={category}>
-                      {category}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-xs text-gray-500 mt-1">
-                  Select the topic area for this article
-                </p>
-              </div>
-
-              {/* Pin Post Checkbox */}
-              <div className="mb-6">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formData.is_pinned || false}
-                    onChange={async (e) => {
-                      const willPin = e.target.checked;
-
-                      // Check if we already have 2 pinned posts
-                      if (willPin) {
-                        const pinnedCount = posts.filter(p => p.is_pinned && p.id !== editingPost?.id).length;
-                        if (pinnedCount >= 2) {
-                          toast.error('Maximum 2 posts can be pinned. Please unpin another post first.');
-                          return;
-                        }
-                      }
-
-                      setFormData({ ...formData, is_pinned: willPin });
-                    }}
-                    className="w-4 h-4 text-wine-600 border-gray-300 rounded focus:ring-wine-500"
-                  />
-                  <span className="text-sm font-medium text-gray-700">
-                    Pin this post at the top of the blog page
-                  </span>
-                </label>
-                <p className="text-xs text-gray-500 mt-1 ml-6">
-                  Pinned posts appear at the top of the blog page. Maximum 2 posts can be pinned.
-                </p>
-              </div>
-
-              {/* Featured Image */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Featured Image URL
-                </label>
-                <input
-                  type="text"
-                  value={formData.featured_image}
-                  onChange={(e) => setFormData({ ...formData, featured_image: e.target.value })}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-transparent"
-                  placeholder="https://images.unsplash.com/photo-..."
-                />
-                <p className="text-xs text-gray-500 mt-1">
-                  For Unsplash: Right-click image → "Copy image address" to get direct URL
-                </p>
-                {formData.featured_image && (
-                  <div className="mt-3">
-                    <p className="text-xs font-medium text-gray-700 mb-2">Preview:</p>
-                    <img
-                      src={formData.featured_image}
-                      alt="Preview"
-                      className="w-full h-48 object-cover rounded-lg border border-gray-200"
-                      onError={(e) => {
-                        e.target.style.display = 'none';
-                        e.target.nextElementSibling.style.display = 'block';
-                      }}
-                    />
-                    <div className="hidden p-4 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600">
-                      ⚠️ Image failed to load. Please check the URL is correct and publicly accessible.
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Author Name */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Author Name
-                </label>
-                <input
-                  type="text"
-                  value={formData.author_name}
-                  onChange={(e) => setFormData({ ...formData, author_name: e.target.value })}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-transparent"
-                  placeholder="e.g., Ustadh Abdulquadri Alaka"
-                />
-              </div>
-
-              {/* Author Bio */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Author Bio (Optional)
-                </label>
-                <textarea
-                  value={formData.author_bio}
-                  onChange={(e) => setFormData({ ...formData, author_bio: e.target.value })}
-                  rows="3"
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-transparent"
-                  placeholder="A brief bio about the author (shown at the bottom of the post)"
-                />
-              </div>
-
-              {/* Content Editor */}
-              <div className="mb-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Content *
-                </label>
-                <RichTextEditor
-                  value={formData.content}
-                  onChange={(newContent) => setFormData({ ...formData, content: newContent })}
-                  placeholder="Write your blog content here... Use the formatting buttons above to style your content."
-                  useBlogStyle={true}
-                />
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex flex-wrap gap-3 mt-6">
-                <button
-                  type="button"
-                  onClick={() => handleSave(true)}
-                  className="inline-flex items-center gap-2 px-6 py-3 bg-wine-600 hover:bg-wine-700 text-white font-medium rounded-lg transition-colors"
-                >
-                  <Eye className="h-4 w-4" />
-                  {editingPost && formData.status === 'published' ? 'Update & Republish' : 'Publish'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSave(false)}
-                  className="inline-flex items-center gap-2 px-6 py-3 bg-gray-600 hover:bg-gray-700 text-white font-medium rounded-lg transition-colors"
-                >
-                  <Save className="h-4 w-4" />
-                  {editingPost ? 'Update Draft' : 'Save Draft'}
-                </button>
-                {editingPost && (
-                  <button
-                    type="button"
-                    onClick={resetForm}
-                    className="px-6 py-3 border border-gray-300 hover:bg-gray-50 text-gray-700 font-medium rounded-lg transition-colors"
-                  >
-                    Cancel
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Posts List Section */}
-          <div className="lg:col-span-1">
-            <div className="bg-white rounded-xl shadow-sm p-6 border border-gray-200 sticky top-8">
-              <h2 className="text-lg font-bold text-gray-900 mb-4">All Posts</h2>
-
-              {loading ? (
-                <p className="text-gray-500 text-sm">Loading...</p>
-              ) : posts.length === 0 ? (
-                <p className="text-gray-500 text-sm">No posts yet</p>
-              ) : (
-                <div className="space-y-3">
-                  {posts.map((post) => (
-                    <div
-                      key={post.id}
-                      className="border border-gray-200 rounded-lg p-3 hover:border-wine-300 transition-colors"
-                    >
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-medium text-sm text-gray-900 line-clamp-2">
-                            {post.title}
-                          </h3>
-                          {post.is_pinned && (
-                            <span className="inline-flex items-center gap-1 text-xs text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded mt-1">
-                              <Pin className="h-3 w-3" />
-                              Pinned
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 flex-shrink-0">
-                          <span
-                            className={`text-xs px-2 py-1 rounded whitespace-nowrap ${
-                              post.status === 'published'
-                                ? 'bg-wine-100 text-wine-700'
-                                : 'bg-gray-100 text-gray-700'
-                            }`}
-                          >
-                            {post.status}
-                          </span>
-                          <button
-                            onClick={() => handleToggleStatus(post)}
-                            className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-                              post.status === 'published'
-                                ? 'bg-wine-600'
-                                : 'bg-gray-300'
-                            }`}
-                            title={post.status === 'published' ? 'Switch to draft' : 'Publish'}
-                          >
-                            <span
-                              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                                post.status === 'published' ? 'translate-x-5' : 'translate-x-0.5'
-                              }`}
-                            />
-                          </button>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => handleEdit(post)}
-                            className="text-xs text-wine-600 hover:text-wine-700 flex items-center gap-1"
-                          >
-                            <Edit2 className="h-3 w-3" />
-                            Edit
-                          </button>
-                          <button
-                            onClick={() => handleTogglePin(post)}
-                            className={`text-xs flex items-center gap-1 ${
-                              post.is_pinned
-                                ? 'text-amber-600 hover:text-amber-700'
-                                : 'text-gray-500 hover:text-amber-600'
-                            }`}
-                            title={post.is_pinned ? 'Unpin from top' : 'Pin to top'}
-                          >
-                            {post.is_pinned ? (
-                              <>
-                                <PinOff className="h-3 w-3" />
-                                Unpin
-                              </>
-                            ) : (
-                              <>
-                                <Pin className="h-3 w-3" />
-                                Pin
-                              </>
-                            )}
-                          </button>
-                          <button
-                            onClick={() => handleDelete(post.id)}
-                            className="text-xs text-red-600 hover:text-red-700 flex items-center gap-1"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                            Delete
-                          </button>
-                        </div>
-                        <div className="flex items-center gap-1 text-gray-500" title="Views">
-                          <Eye className="h-3 w-3" />
-                          <span className="text-xs">{post.views || 0}</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Blog</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            {posts ? `${published} published · ${drafts} draft${drafts === 1 ? '' : 's'}${subs != null ? ` · ${subs} subscribers` : ''}` : 'Loading…'}
+          </p>
         </div>
+        <div className="flex gap-2">
+          <a href="/blog" target="_blank" rel="noreferrer" className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium hover:bg-gray-50">View blog</a>
+          <button onClick={onNew} className="rounded-md bg-wine-700 px-4 py-2 text-sm font-medium text-white hover:bg-wine-800">New post</button>
+        </div>
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search titles" className={`${INPUT} w-72 max-w-full`} />
+        <Segmented size="sm" value={filter} onChange={setFilter}
+          options={[{ value: 'all', label: 'All' }, { value: 'published', label: 'Published' }, { value: 'draft', label: 'Drafts' }]} />
+      </div>
+
+      <div className="mt-4 overflow-hidden rounded-lg border border-gray-200 bg-white">
+        {posts === null ? <p className="px-5 py-8 text-sm text-gray-500">Loading…</p>
+          : shown.length === 0 ? <p className="px-5 py-8 text-sm text-gray-500">No posts.</p> : (
+            <table className="w-full text-sm">
+              <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs font-medium text-gray-500">
+                <tr>
+                  <th className="px-5 py-2.5">Post</th>
+                  <th className="hidden px-3 md:table-cell">Category</th>
+                  <th className="px-3">Status</th>
+                  <th className="hidden px-3 text-right sm:table-cell">Views</th>
+                  <th className="hidden px-5 text-right sm:table-cell">Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {shown.map((p) => (
+                  <tr key={p.id} onClick={() => onOpen(p.id)} className="cursor-pointer hover:bg-gray-50">
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-3">
+                        {p.featured_image
+                          ? <img src={p.featured_image} alt="" className="h-10 w-14 shrink-0 rounded object-cover" />
+                          : <div className="h-10 w-14 shrink-0 rounded bg-gray-100" />}
+                        <div className="min-w-0">
+                          <div className="font-medium" dir="auto">{p.title || 'Untitled'}{p.is_pinned && <span className="ml-2 text-xs font-medium text-wine-700">Pinned</span>}</div>
+                          <div className="truncate text-xs text-gray-500">/blog/{p.slug}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="hidden px-3 md:table-cell">{p.category || 'General'}</td>
+                    <td className="px-3">
+                      {p.status === 'published'
+                        ? <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-800">Published</span>
+                        : <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">Draft</span>}
+                    </td>
+                    <td className="hidden px-3 text-right tabular-nums sm:table-cell">{p.status === 'published' ? (p.views || 0).toLocaleString() : <span className="text-gray-400">–</span>}</td>
+                    <td className="hidden px-5 text-right text-gray-500 sm:table-cell">{p.status === 'published' ? fmtDate(p.published_at) : `Edited ${fmtDate(p.updated_at)}`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+      </div>
+    </>
+  );
+}
+
+// ── Editor ──────────────────────────────────────────────────────────────────
+
+const EMPTY = { title: '', slug: '', excerpt: '', content: '', featured_image: '', category: 'General', author_name: '', author_bio: '', is_pinned: false, status: 'draft' };
+const EDITABLE = ['title', 'slug', 'excerpt', 'content', 'featured_image', 'category', 'author_name', 'author_bio', 'is_pinned'];
+
+function PostEditor({ postId, onBack, onCreated }) {
+  const { user, profile } = useAuth();
+  const [post, setPost] = useState(null); // saved state
+  const [f, setF] = useState(null); // working copy
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState(null);
+  const [preview, setPreview] = useState(false);
+  const [, tick] = useState(0);
+  const timer = useRef(null);
+  const titleRef = useRef(null);
+
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 15000); return () => clearInterval(t); }, []);
+
+  useEffect(() => {
+    if (postId && post?.id === postId) return; // just created here; keep the working copy
+    if (!postId) {
+      const fresh = { ...EMPTY, author_name: profile?.full_name || '' };
+      setPost(null); setF(fresh); setSlugTouched(false);
+      return;
+    }
+    supabase.from('blog_posts').select('*').eq('id', postId).maybeSingle().then(({ data, error }) => {
+      if (error || !data) { toast.error('Post not found'); onBack(); return; }
+      const row = { ...EMPTY, ...Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v ?? EMPTY[k] ?? v])) };
+      setPost(row); setF(row); setSlugTouched(true);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [postId, profile?.full_name, onBack]);
+
+  // Grow the title box to fit long titles.
+  useEffect(() => {
+    const el = titleRef.current;
+    if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; }
+  }, [f?.title, preview]);
+
+  const dirty = !!f && EDITABLE.some((k) => String((post || EMPTY)[k] ?? '') !== String(f[k] ?? ''));
+
+  const set = (patch) => setF((x) => {
+    const n = { ...x, ...patch };
+    if ('title' in patch && !slugTouched) n.slug = slugify(patch.title);
+    return n;
+  });
+
+  const save = useCallback(async ({ status, quiet } = {}) => {
+    if (!f) return null;
+    if (!f.title.trim()) { if (!quiet) toast.error('Add a title'); return null; }
+    const nextStatus = status || f.status || 'draft';
+    if (nextStatus === 'published' && !f.content.replace(/<[^>]*>/g, '').trim()) { toast.error('Write the post before publishing'); return null; }
+    setSaving(true);
+    const row = {
+      title: f.title.trim(),
+      slug: slugify(f.slug || f.title),
+      excerpt: f.excerpt?.trim() || null,
+      content: f.content || '',
+      featured_image: f.featured_image?.trim() || null,
+      category: f.category || 'General',
+      author_name: f.author_name?.trim() || 'The FastTrack Madrasah',
+      author_bio: f.author_bio?.trim() || null,
+      is_pinned: !!f.is_pinned,
+      status: nextStatus,
+      published_at: nextStatus === 'published' ? (post?.published_at || new Date().toISOString()) : null,
+    };
+    const res = post?.id
+      ? await supabase.from('blog_posts').update(row).eq('id', post.id).select().single()
+      : await supabase.from('blog_posts').insert({ ...row, author_id: user?.id }).select().single();
+    setSaving(false);
+    if (res.error) {
+      console.error(res.error);
+      if (!quiet) toast.error(res.error.code === '23505' ? 'Another post already uses that link' : 'Could not save');
+      return null;
+    }
+    const saved = { ...EMPTY, ...Object.fromEntries(Object.entries(res.data).map(([k, v]) => [k, v ?? EMPTY[k] ?? v])) };
+    setPost(saved);
+    // Keep typing that happened during the save.
+    setF((cur) => ({ ...saved, ...Object.fromEntries(EDITABLE.filter((k) => cur[k] !== f[k]).map((k) => [k, cur[k]])) }));
+    setSavedAt(Date.now());
+    if (!post?.id) onCreated(saved.id);
+    return saved;
+  }, [f, post, user?.id, onCreated]);
+
+  // Drafts save themselves two seconds after you stop typing.
+  useEffect(() => {
+    if (!dirty || !f?.title.trim() || (post && post.status === 'published')) return undefined;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => save({ quiet: true }), 2000);
+    return () => clearTimeout(timer.current);
+  }, [f, dirty, post, save]);
+
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const back = () => {
+    if (dirty && post?.status === 'published' && !confirm('Leave without saving your changes?')) return;
+    if (dirty && post?.status !== 'published') save({ quiet: true });
+    onBack();
+  };
+
+  const publish = async () => {
+    if (!confirm(`Publish "${f.title}"? Subscribers are emailed the first time a post is published.`)) return;
+    const r = await save({ status: 'published' });
+    if (r) toast.success('Published');
+  };
+  const unpublish = async () => {
+    if (!confirm('Move this post back to drafts? It disappears from the blog.')) return;
+    const r = await save({ status: 'draft' });
+    if (r) toast.success('Moved to drafts');
+  };
+
+  const togglePin = async (on) => {
+    if (on) {
+      const { count } = await supabase.from('blog_posts').select('id', { count: 'exact', head: true }).eq('is_pinned', true).neq('id', post?.id || '00000000-0000-0000-0000-000000000000');
+      if ((count || 0) >= MAX_PINNED) { toast.error(`At most ${MAX_PINNED} posts can be pinned. Unpin another first.`); return; }
+    }
+    set({ is_pinned: on });
+  };
+
+  const remove = async () => {
+    if (!post?.id) { onBack(); return; }
+    if (!confirm(`Delete "${post.title}"? This cannot be undone.`)) return;
+    const { error } = await supabase.from('blog_posts').delete().eq('id', post.id);
+    if (error) { toast.error('Could not delete'); return; }
+    toast.success('Deleted');
+    onBack();
+  };
+
+  if (!f) return <p className="p-8 text-sm text-gray-500">Loading…</p>;
+  const isPublished = post?.status === 'published';
+
+  return (
+    <div className="flex h-[calc(100vh-3.5rem)] flex-col bg-white md:h-screen">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-gray-200 px-4 sm:px-5">
+        <button onClick={back} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100"><ArrowLeft className="h-4 w-4" /> Posts</button>
+        <span className="hidden text-sm text-gray-400 sm:inline">
+          {isPublished ? 'Published' : 'Draft'}
+          {saving ? ' · saving…' : dirty ? (isPublished ? ' · unsaved changes' : '') : savedAt ? ` · saved ${since(savedAt)}` : ''}
+        </span>
+        <div className="ml-auto flex gap-2">
+          <button onClick={() => setPreview((p) => !p)} className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50">{preview ? 'Edit' : 'Preview'}</button>
+          {isPublished ? (
+            <>
+              <button onClick={unpublish} className="hidden rounded-md border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50 sm:block">Unpublish</button>
+              <button onClick={async () => { if (await save()) toast.success('Updated'); }} disabled={!dirty || saving} className="rounded-md bg-wine-700 px-4 py-2 text-sm font-medium text-white hover:bg-wine-800 disabled:opacity-50">Update</button>
+            </>
+          ) : (
+            <button onClick={publish} disabled={saving} className="rounded-md bg-wine-700 px-4 py-2 text-sm font-medium text-white hover:bg-wine-800 disabled:opacity-50">Publish</button>
+          )}
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <main className="min-w-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-[72ch] px-5 py-8 sm:px-8 sm:py-10">
+            {preview ? (
+              <article>
+                {f.featured_image && <img src={f.featured_image} alt="" className="mb-8 aspect-[16/9] w-full rounded-lg object-cover" />}
+                <p className="text-sm font-medium text-wine-700">{f.category}</p>
+                <h1 className="mt-1 font-serif text-4xl font-semibold leading-tight" dir="auto">{f.title || 'Untitled'}</h1>
+                <p className="mt-3 text-sm text-gray-500">{f.author_name}</p>
+                <div className="prose prose-lg mt-8 max-w-none font-serif prose-headings:font-sans" dir="auto"
+                  dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(f.content || '') }} />
+              </article>
+            ) : (
+              <>
+                <textarea
+                  ref={titleRef}
+                  rows={1}
+                  value={f.title}
+                  onChange={(e) => set({ title: e.target.value })}
+                  placeholder="Title"
+                  dir="auto"
+                  className="w-full resize-none overflow-hidden border-0 p-0 font-serif text-4xl font-semibold leading-tight placeholder-gray-300 focus:outline-none focus:ring-0"
+                />
+                <div className="mt-6">
+                  <RichTextEditor value={f.content} onChange={(v) => set({ content: v })} placeholder="Write the post" useBlogStyle />
+                </div>
+              </>
+            )}
+          </div>
+        </main>
+
+        <aside className="w-full shrink-0 space-y-5 overflow-y-auto border-t border-gray-200 bg-gray-50 p-5 text-sm lg:w-80 lg:border-l lg:border-t-0">
+          <div>
+            <label className="mb-1.5 block font-medium">Cover image</label>
+            {f.featured_image
+              ? <img src={f.featured_image} alt="" className="mb-2 aspect-[16/9] w-full rounded-md border border-gray-200 object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+              : <div className="mb-2 flex aspect-[16/9] items-center justify-center rounded-md border border-dashed border-gray-300 bg-white text-xs text-gray-400">No image</div>}
+            <input value={f.featured_image} onChange={(e) => set({ featured_image: e.target.value })} placeholder="Paste an image link" className={INPUT} />
+          </div>
+          <div>
+            <label className="mb-1.5 block font-medium">Summary</label>
+            <textarea rows={3} value={f.excerpt} onChange={(e) => set({ excerpt: e.target.value })} className={INPUT} dir="auto" />
+            <p className="mt-1 text-xs text-gray-500">Shown on the blog list and in the email to subscribers.</p>
+          </div>
+          <div>
+            <label className="mb-1.5 block font-medium">Category</label>
+            <SelectMenu value={f.category} onChange={(v) => set({ category: v })} options={CATEGORIES.map((c) => ({ value: c, label: c }))} ariaLabel="Category" />
+          </div>
+          <div>
+            <label className="mb-1.5 block font-medium">Link</label>
+            <div className="flex items-center rounded-md border border-gray-300 bg-white px-3 py-2 focus-within:border-wine-600">
+              <span className="text-gray-400">/blog/</span>
+              <input value={f.slug} onChange={(e) => { setSlugTouched(true); set({ slug: e.target.value }); }} onBlur={() => set({ slug: slugify(f.slug || f.title) })} className="min-w-0 flex-1 border-0 p-0 text-sm focus:outline-none focus:ring-0" />
+            </div>
+            {isPublished && post.slug !== slugify(f.slug) && <p className="mt-1 text-xs text-amber-700">Changing the link breaks links already shared.</p>}
+          </div>
+          <div>
+            <label className="mb-1.5 block font-medium">Author</label>
+            <input value={f.author_name} onChange={(e) => set({ author_name: e.target.value })} className={INPUT} />
+          </div>
+          <div>
+            <label className="mb-1.5 block font-medium">About the author <span className="font-normal text-gray-500">· optional</span></label>
+            <textarea rows={2} value={f.author_bio} onChange={(e) => set({ author_bio: e.target.value })} className={INPUT} />
+          </div>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={!!f.is_pinned} onChange={(e) => togglePin(e.target.checked)} className="rounded text-wine-700 focus:ring-wine-600" />
+            Pin to top of blog <span className="text-xs text-gray-500">(max {MAX_PINNED})</span>
+          </label>
+          <p className="text-xs text-gray-500">{isPublished ? `Published ${fmtDate(post.published_at)}.` : 'Subscribers are emailed when you publish.'}</p>
+          {isPublished && <a href={`/blog/${post.slug}`} target="_blank" rel="noreferrer" className="block text-wine-700 hover:underline">Open on the blog</a>}
+          <div className="border-t border-gray-200 pt-4">
+            <button onClick={remove} className="text-red-700 hover:underline">Delete post</button>
+          </div>
+        </aside>
       </div>
     </div>
   );
-};
+}
 
-export default BlogAdmin;
+export default function BlogAdmin() {
+  const [params, setParams] = useSearchParams();
+  const postParam = params.get('post');
+  const editing = postParam !== null;
+
+  const openPost = useCallback((id) => setParams({ post: id }), [setParams]);
+  const back = useCallback(() => setParams({}), [setParams]);
+  const created = useCallback((id) => setParams({ post: id }, { replace: true }), [setParams]);
+
+  return (
+    <StaffShell active="blog" wide={editing}>
+      <Helmet><title>Blog | The FastTrack Madrasah</title></Helmet>
+      {editing
+        ? <PostEditor postId={postParam || null} onBack={back} onCreated={created} />
+        : <PostList onOpen={openPost} onNew={() => setParams({ post: '' })} />}
+    </StaffShell>
+  );
+}

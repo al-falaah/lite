@@ -19,7 +19,8 @@ import StudentLessons from '../components/student/StudentLessons';
 import StudentQuizLeaderboards from '../components/student/StudentQuizLeaderboards';
 import TestProgressCard from '../components/student/TestProgressCard';
 import StudentCertificateCard from '../components/student/StudentCertificateCard';
-import RecitationPractice from '../components/student/RecitationPractice';
+import useCourseItems from '../hooks/useCourseItems';
+import { classDatesByWeek, dueSoon } from '../services/courseItems';
 import StudentReferrals from '../components/student/StudentReferrals';
 import { isAdult } from '../services/referrals';
 import * as M from '../design/mashq';
@@ -153,7 +154,6 @@ const StudentPortal = () => {
     } catch { /* ignore */ }
     return 'home';
   });
-  const [lessonsSubTab, setLessonsSubTab] = useState('lessons'); // 'lessons' | 'reading'
   // Progress tab sub-view: 'results' (test progress + certificates) | 'rankings' (drill leaderboards)
   const [progressView, setProgressView] = useState('results');
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
@@ -164,6 +164,8 @@ const StudentPortal = () => {
   // Bumped by Home's "Continue learning" — tells StudentLessons to open the
   // student's resume point. The Lessons tab itself is browse-first.
   const [resumeSignal, setResumeSignal] = useState(0);
+  // Bumped by Home's recitation card: opens the teacher's recitation.
+  const [recitationSignal, setRecitationSignal] = useState(0);
 
   // Multi-enrollment program scoping: track the active program for Classes/Lessons/Results tabs
   const [activeProgram, setActiveProgram] = useState(null); // Set on mount to first active enrollment
@@ -357,6 +359,7 @@ const StudentPortal = () => {
           .select('status, program_id, feedback_seen_at, updated_at')
           .eq('student_id', studentId)
           .in('status', ['assigned', 'reviewed'])
+          .is('lesson_item_id', null) // week recitation tasks show in "Due this week"
           .order('updated_at', { ascending: false });
         const reviewed = (recs || []).find(r => r.status === 'reviewed' && !r.feedback_seen_at);
         const assigned = (recs || []).find(r => r.status === 'assigned');
@@ -583,6 +586,17 @@ const StudentPortal = () => {
 
     return { year: totalYears, week: weeksPerYear, weeksPerYear, totalWeeks, totalYears, programSchedules };
   };
+
+  // "Due this week" on Home, for the program Home shows.
+  const homeProgram = useMemo(() => {
+    const active = enrollments.filter(e => e.status === 'active');
+    return (active.find(e => e.program === activeProgram) || active[0])?.program || null;
+  }, [enrollments, activeProgram]);
+  const homeCourse = useCourseItems(homeProgram, { studentId: student?.id });
+  const homeDue = useMemo(
+    () => dueSoon(homeCourse.items, homeCourse.progress, classDatesByWeek(schedules, homeProgram)),
+    [homeCourse.items, homeCourse.progress, schedules, homeProgram]
+  );
 
   // Redirect to login if not authenticated
   // Teacher-marked class progress per program — same calculation the Classes
@@ -833,9 +847,16 @@ const StudentPortal = () => {
                     mastery={enrollment ? masteryByProgram[enrollment.program] : null}
                     attendance={enrollment ? classProgressByProgram[enrollment.program] : null}
                     recitationPrompt={recitationPrompt}
-                    onContinue={enrollment && contextInfo ? () => { setActiveTab('lessons'); setLessonsSubTab('lessons'); setResumeSignal(n => n + 1); } : null}
+                    dueItems={homeDue}
+                    onOpenItem={(id) => {
+                      try { localStorage.setItem(`lessonResume:${homeProgram}`, id); } catch { /* ignore */ }
+                      setActiveProgram(homeProgram);
+                      setActiveTab('lessons');
+                      setResumeSignal(n => n + 1);
+                    }}
+                    onContinue={enrollment && contextInfo ? () => { setActiveTab('lessons'); setResumeSignal(n => n + 1); } : null}
                     onOpenClasses={() => setActiveTab('classes')}
-                    onOpenRecitation={() => { setActiveTab('lessons'); setLessonsSubTab('reading'); }}
+                    onOpenRecitation={() => { setActiveTab('lessons'); setRecitationSignal(n => n + 1); }}
                   />
                 </div>
               );
@@ -1147,48 +1168,19 @@ const StudentPortal = () => {
             </div>
           </div>
 
-          {/* === LESSONS TAB (with sub-tabs) === */}
+          {/* === LESSONS TAB === */}
           <div className={activeTab !== 'lessons' ? 'hidden' : ''}>
-            {/* Tab heading + sub-tabs hide in immersive reader mode too */}
-            <div className={immersive ? 'hidden' : 'mb-5'}>
-              <h1 className="text-xl sm:text-2xl font-semibold text-[var(--mq-ink)]">Lessons & practice</h1>
-              <p className="text-sm text-[var(--mq-ink-faint)] mt-1">
-                Review your chapter notes and practise reading aloud.
-              </p>
-            </div>
-
-            {/* Sub-tabs */}
-            <div className={`${immersive ? 'hidden' : 'flex'} gap-6 mb-6 border-b border-[var(--mq-rule)]`} role="tablist" aria-label="Lessons view">
-              {[
-                { id: 'lessons', label: 'Lessons' },
-                { id: 'reading', label: 'Reading Practice' },
-              ].map(sub => {
-                const on = lessonsSubTab === sub.id;
-                return (
-                  <button
-                    key={sub.id}
-                    role="tab"
-                    aria-selected={on}
-                    onClick={() => setLessonsSubTab(sub.id)}
-                    className={`pb-2.5 pt-1 border-b-2 text-xs transition-colors mashq-focus ${
-                      on ? 'border-[var(--mq-accent)] text-[var(--mq-ink)] font-semibold' : 'border-transparent text-[var(--mq-ink-faint)] hover:text-[var(--mq-ink)]'
-                    }`}
-                  >
-                    {sub.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {lessonsSubTab === 'lessons' && (
-              <ErrorBoundary resetLabel="Try again">
+            <ErrorBoundary resetLabel="Try again">
               <StudentLessons
                 enrollments={enrollments}
+                schedules={schedules}
+                studentId={student?.id}
+                teacherIdByProgram={Object.fromEntries(Object.entries(assignedTeachers).map(([p, t]) => [p, t?.id]))}
                 autoResume
                 resumeSignal={resumeSignal}
+                recitationSignal={recitationSignal}
+                activeProgram={activeProgram}
                 onReaderChange={setReaderOpen}
-                classProgressByProgram={classProgressByProgram}
-                onOpenResults={() => { setActiveTab('progress'); setProgressView('results'); }}
                 currentWeekByProgram={Object.fromEntries(
                   enrollments.filter(e => e.status === 'active').map(e => {
                     const w = getActiveWeekForEnrollment(e);
@@ -1197,27 +1189,7 @@ const StudentPortal = () => {
                   })
                 )}
               />
-              </ErrorBoundary>
-            )}
-
-            {lessonsSubTab === 'reading' && (
-              <div className="space-y-5">
-                {enrollments.filter(e => e.status === 'active' && (enrollments.filter(a => a.status === 'active').length === 1 || e.program === activeProgram)).map(enrollment => (
-                  student?.id && (
-                    <div key={enrollment.id}>
-                      {enrollments.filter(e => e.status === 'active').length > 1 && (
-                        <h2 className="text-sm font-semibold text-[var(--mq-ink)] mb-3">{getProgramName(enrollment.program)}</h2>
-                      )}
-                      <RecitationPractice
-                        studentId={student.id}
-                        programId={enrollment.program}
-                        teacherId={assignedTeachers[enrollment.program]?.id}
-                      />
-                    </div>
-                  )
-                ))}
-              </div>
-            )}
+            </ErrorBoundary>
           </div>
 
           {/* === PROGRESS TAB (Results + Rankings) === */}
