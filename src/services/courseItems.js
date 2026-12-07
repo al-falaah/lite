@@ -69,14 +69,6 @@ const endOfSunday = (date) => {
   return d;
 };
 
-const mondayOf = (date) => {
-  const d = new Date(date);
-  const back = (d.getDay() + 6) % 7;
-  d.setDate(d.getDate() - back);
-  d.setHours(0, 0, 0, 0);
-  return d;
-};
-
 /** Due date for an item, or null if it has none or the timetable is unknown. */
 export function dueDate(item, dates) {
   if (!item?.due_rule || item.due_rule === 'none' || !item.week_number) return null;
@@ -94,13 +86,6 @@ export function dueDate(item, dates) {
     default:
       return null;
   }
-}
-
-/** The Monday a week opens, from the timetable. */
-export function weekOpens(week, dates) {
-  const wk = dates[week];
-  const anchor = wk?.first || wk?.main;
-  return anchor ? mondayOf(anchor) : null;
 }
 
 export const fmtDue = (d) =>

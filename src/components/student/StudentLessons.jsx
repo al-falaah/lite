@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import DOMPurify from 'dompurify';
-import { ArrowLeft, BookOpen, Check, ChevronRight, Lock, Menu, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, ChevronRight, Menu, X } from 'lucide-react';
 import { supabase } from '../../services/supabase';
 import { PROGRAMS } from '../../config/programs';
 import { getYouTubeEmbedUrl } from '../../utils/youtube';
 import { processContentForRTL, textDir } from '../../utils/rtl';
 import { passageLabel } from '../../services/recitationPassages';
 import {
-  ITEM_TYPES, classDatesByWeek, dueDate, dueSoon, weekOpens, fmtDue, isDone, markDone,
+  ITEM_TYPES, classDatesByWeek, dueDate, dueSoon, fmtDue, isDone, markDone,
 } from '../../services/courseItems';
 import useCourseItems from '../../hooks/useCourseItems';
 import { Spinner, EmptyState } from '../common/DataStates';
@@ -51,9 +51,8 @@ function itemMeta(item) {
 
 const ACTION = { text: 'Read', video: 'Watch', pdf: 'Open', quiz: 'Start', recitation: 'Record' };
 
-function StatusDot({ done, locked }) {
+function StatusDot({ done }) {
   if (done) return <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-green-600 text-white"><Check className="h-3 w-3" strokeWidth={3} /></span>;
-  if (locked) return <Lock className="h-4 w-4 shrink-0 text-gray-300" />;
   return <span className="h-5 w-5 shrink-0 rounded-full border-2 border-gray-300" />;
 }
 
@@ -136,7 +135,6 @@ export default function StudentLessons({
   }, [student, studentId, program, progress]);
 
   const dates = useMemo(() => classDatesByWeek(schedules, program), [schedules, program]);
-  const haveTimetable = Object.keys(dates).length > 0;
   const currentWeek = currentWeekByProgram?.[program] || null;
   const totalWeeks = Math.max(PROGRAMS[program]?.duration?.weeks || 0, ...courses.map((c) => c.week_count || 0), ...items.map((i) => i.week_number || 0));
 
@@ -146,11 +144,6 @@ export default function StudentLessons({
     return [...m.entries()].sort((a, b) => (a[0] || 9999) - (b[0] || 9999)).map(([week, list]) => ({ week, list }));
   }, [items]);
 
-  const isLocked = (week) => {
-    if (!student || !week || !haveTimetable) return false;
-    const opens = weekOpens(week, dates);
-    return opens ? opens > now : !!currentWeek && week > currentWeek;
-  };
 
   const done = (item) => isDone(item, progress);
   const doneCount = items.filter(done).length;
@@ -163,7 +156,7 @@ export default function StudentLessons({
     if (loading || !weeks.length || openedFor.current === program) return;
     openedFor.current = program;
     const target = (currentWeek && weeks.find((w) => w.week === currentWeek))
-      || weeks.find((w) => w.week && !isLocked(w.week) && w.list.some((i) => !done(i)))
+      || weeks.find((w) => w.week && w.list.some((i) => !done(i)))
       || weeks[0];
     setOpenWeeks({ [target.week]: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -191,8 +184,8 @@ export default function StudentLessons({
     handledResume.current = resumeSignal;
     let id = null;
     try { id = localStorage.getItem(`lessonResume:${program}`); } catch { /* ignore */ }
-    const last = items.find((i) => i.id === id && !isLocked(i.week_number));
-    const next = items.find((i) => !done(i) && !isLocked(i.week_number));
+    const last = items.find((i) => i.id === id);
+    const next = items.find((i) => !done(i));
     const target = (last && !done(last) ? last : next) || last || items[0];
     if (target) openItem(target.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -227,7 +220,6 @@ export default function StudentLessons({
           weeks={weeks}
           weekTitles={weekTitles}
           courseTitle={courseTitle}
-          isLocked={isLocked}
           progress={progress}
           dates={dates}
           now={now}
@@ -307,28 +299,24 @@ export default function StudentLessons({
           ) : (
             <div className="mt-5 space-y-3">
               {weeks.map(({ week, list }) => {
-                const locked = isLocked(week);
-                const isOpen = !locked && !!openWeeks[week];
+                const isOpen = !!openWeeks[week];
                 const wDone = list.filter(done).length;
                 const complete = student && wDone === list.length;
-                const opens = locked ? weekOpens(week, dates) : null;
                 const label = week ? `Week ${week}` : 'Other lessons';
                 const title = week ? weekTitles[week] : '';
                 return (
                   <section key={week} className="rounded-lg border border-gray-200 bg-white">
                     <button
                       type="button"
-                      disabled={locked}
                       aria-expanded={isOpen}
                       onClick={() => setOpenWeeks((o) => ({ ...o, [week]: !isOpen }))}
-                      className={`flex w-full items-center gap-3 px-4 py-3 text-left ${isOpen ? 'border-b border-gray-100' : ''} ${locked ? 'cursor-default text-gray-400' : 'hover:bg-gray-50'}`}
+                      className={`flex w-full items-center gap-3 px-4 py-3 text-left ${isOpen ? 'border-b border-gray-100' : ''} hover:bg-gray-50`}
                     >
-                      <ChevronRight className={`h-4 w-4 shrink-0 transition-transform ${locked ? 'text-gray-300' : 'text-gray-400'} ${isOpen ? 'rotate-90' : ''}`} />
-                      <span className={`min-w-0 truncate font-medium ${locked ? '' : 'text-gray-900'}`} dir="auto">{label}{title ? ` · ${title}` : ''}</span>
-                      {student && week === currentWeek && !locked && <span className="shrink-0 rounded-full bg-wine-50 px-2 py-0.5 text-xs font-medium text-wine-700">This week</span>}
+                      <ChevronRight className={`h-4 w-4 shrink-0 transition-transform text-gray-400 ${isOpen ? 'rotate-90' : ''}`} />
+                      <span className={`min-w-0 truncate font-medium text-gray-900`} dir="auto">{label}{title ? ` · ${title}` : ''}</span>
+                      {student && week === currentWeek && <span className="shrink-0 rounded-full bg-wine-50 px-2 py-0.5 text-xs font-medium text-wine-700">This week</span>}
                       <span className="ml-auto shrink-0 text-xs">
-                        {locked ? (opens ? `Opens ${fmtDue(opens)}` : 'Not open yet')
-                          : complete ? <span className="inline-flex items-center gap-1 font-medium text-green-700"><Check className="h-3.5 w-3.5" /> Complete</span>
+                        {complete ? <span className="inline-flex items-center gap-1 font-medium text-green-700"><Check className="h-3.5 w-3.5" /> Complete</span>
                             : student ? <span className="text-gray-500">{wDone} of {list.length} done</span>
                               : <span className="text-gray-500">{list.length} item{list.length > 1 ? 's' : ''}</span>}
                       </span>
@@ -373,12 +361,12 @@ export default function StudentLessons({
 
 // ── Reader ─────────────────────────────────────────────────────────────────
 
-function Reader({ item, items, weeks, weekTitles, courseTitle, isLocked, progress, dates, now, student, studentId, program, teacherId, onOpen, onClose, onDone, onChanged }) {
+function Reader({ item, items, weeks, weekTitles, courseTitle, progress, dates, now, student, studentId, program, teacherId, onOpen, onClose, onDone, onChanged }) {
   const [outline, setOutline] = useState(false);
   const [lightbox, setLightbox] = useState(null);
   const scroller = useRef(null);
 
-  const open = items.filter((i) => !isLocked(i.week_number));
+  const open = items;
   const idx = open.findIndex((i) => i.id === item.id);
   const prev = idx > 0 ? open[idx - 1] : null;
   const next = idx >= 0 && idx < open.length - 1 ? open[idx + 1] : null;
@@ -425,7 +413,7 @@ function Reader({ item, items, weeks, weekTitles, courseTitle, isLocked, progres
         </>
       )}
       <p className="px-2 pb-2 pt-5 text-xs font-medium text-gray-500">Other weeks</p>
-      {weeks.filter((w) => w.week !== (item.week_number || 0) && !isLocked(w.week)).map((w) => (
+      {weeks.filter((w) => w.week !== (item.week_number || 0)).map((w) => (
         <button key={w.week} onClick={() => onOpen(w.list[0].id)} className="block w-full truncate rounded-md px-2 py-1.5 text-left text-gray-500 hover:bg-white/70 hover:text-gray-900" dir="auto">
           {w.week ? `Week ${w.week}` : 'Other lessons'}{weekTitles[w.week] ? ` · ${weekTitles[w.week]}` : ''}
         </button>
