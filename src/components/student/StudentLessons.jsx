@@ -7,7 +7,7 @@ import { getYouTubeEmbedUrl } from '../../utils/youtube';
 import { processContentForRTL, textDir } from '../../utils/rtl';
 import { passageLabel } from '../../services/recitationPassages';
 import {
-  ITEM_TYPES, classDatesByWeek, dueDate, dueSoon, fmtDue, isDone, markDone,
+  ITEM_TYPES, QUIZ_ATTEMPTS, QUIZ_PASS_PCT, classDatesByWeek, dueDate, dueSoon, fmtDue, isDone, markDone,
 } from '../../services/courseItems';
 import useCourseItems from '../../hooks/useCourseItems';
 import { Spinner, EmptyState } from '../common/DataStates';
@@ -114,7 +114,7 @@ export default function StudentLessons({
 
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t); }, []);
 
-  // Pick up quiz attempts made in the drill tab when the student comes back.
+  // Pick up quiz attempts made in the quiz tab when the student comes back.
   useEffect(() => {
     const onFocus = () => reload();
     window.addEventListener('focus', onFocus);
@@ -337,7 +337,7 @@ export default function StudentLessons({
                                   <span className={`${d ? 'text-gray-700' : 'font-medium text-gray-900'}`} dir="auto">{i.title}</span>
                                   <span className="text-gray-400"> · {itemMeta(i)}{multiCourse ? ` · ${courseTitle(i.course_id)}` : ''}</span>
                                 </span>
-                                {att && <span className="shrink-0 text-xs text-gray-500">Score {att.score}/{att.total}</span>}
+                                {att && <QuizBadge att={att} />}
                                 {rec?.status === 'submitted' && <span className="shrink-0 text-xs text-gray-500">With your teacher</span>}
                                 {rec?.status === 'reviewed' && <span className="shrink-0 text-xs text-green-700">Graded</span>}
                                 <DueBadge date={date} now={now} />
@@ -529,30 +529,51 @@ function Prose({ html, onImage }) {
   );
 }
 
+const pctOf = (att) => (att?.total ? Math.round((att.score / att.total) * 100) : 0);
+
+function QuizBadge({ att }) {
+  if (att.passed) return <span className="shrink-0 text-xs text-green-700">Passed · {pctOf(att)}%</span>;
+  const left = Math.max(0, QUIZ_ATTEMPTS - (att.used || 0));
+  return <span className="shrink-0 text-xs text-gray-500">Best {pctOf(att)}% · {left ? `${left} ${left === 1 ? 'attempt' : 'attempts'} left` : 'no attempts left'}</span>;
+}
+
 function QuizBody({ item, progress, student }) {
   const quizId = progress?.quizByItem?.[item.id];
   const att = quizId ? progress.attempts[quizId] : null;
-  const [info, setInfo] = useState(null);
+  const [count, setCount] = useState(null);
   useEffect(() => {
     if (!quizId) return;
-    Promise.all([
-      supabase.from('lesson_quizzes').select('passing_score').eq('id', quizId).maybeSingle(),
-      supabase.from('quiz_questions').select('id', { count: 'exact', head: true }).eq('quiz_id', quizId),
-    ]).then(([q, c]) => setInfo({ pass: q.data?.passing_score, count: c.count || 0 }));
+    supabase.from('quiz_questions').select('id', { count: 'exact', head: true }).eq('quiz_id', quizId)
+      .then((c) => setCount(c.count || 0));
   }, [quizId]);
 
   if (!quizId) return <p className="text-gray-600">This quiz is not ready yet.</p>;
+  const used = att?.used || 0;
+  const left = Math.max(0, QUIZ_ATTEMPTS - used);
+  const canStart = !student || (!att?.passed && left > 0);
   return (
     <div className="rounded-lg border border-gray-200 bg-gray-50 p-6">
       <p className="text-gray-700">
-        {info ? `${info.count} question${info.count === 1 ? '' : 's'}` : '…'}
-        {info?.pass ? ` · pass mark ${info.pass}` : ''}
+        {count == null ? '…' : `${count} question${count === 1 ? '' : 's'}`} · pass mark {QUIZ_PASS_PCT}% · {QUIZ_ATTEMPTS} attempts
       </p>
-      {att && <p className="mt-1 text-sm text-gray-600">Your last score: <span className="font-medium text-gray-900">{att.score} / {att.total}</span>. Your last attempt counts.</p>}
-      <button onClick={() => window.open(`/student/drill/${quizId}`, '_blank')} className="mt-5 rounded-md bg-wine-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-wine-800">
-        {att ? 'Try again' : student ? 'Start quiz' : 'Open quiz'}
-      </button>
-      <p className="mt-3 text-xs text-gray-500">The quiz opens in a new tab. Come back here when you finish.</p>
+      {student && att && (
+        <p className="mt-1 text-sm text-gray-600">
+          {att.passed
+            ? <>Passed with <span className="font-medium text-gray-900">{pctOf(att)}%</span>.</>
+            : <>Best score <span className="font-medium text-gray-900">{pctOf(att)}%</span>. {left ? `${left} ${left === 1 ? 'attempt' : 'attempts'} left.` : 'No attempts left. Speak to your teacher.'}</>}
+        </p>
+      )}
+      {canStart && (
+        <button onClick={() => window.open(`/student/quiz/${quizId}`, '_blank')} className="mt-5 rounded-md bg-wine-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-wine-800">
+          {!student ? 'Preview quiz' : used ? `Start attempt ${used + 1} of ${QUIZ_ATTEMPTS}` : 'Start quiz'}
+        </button>
+      )}
+      {(att?.passed || (student && !left)) && (
+        <button onClick={() => window.open(`/student/quiz/${quizId}`, '_blank')} className="mt-5 rounded-md border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+          Review answers
+        </button>
+      )}
+      {canStart && <p className="mt-3 text-xs text-gray-500">The quiz opens in a new tab. Come back here when you finish.</p>}
     </div>
   );
 }

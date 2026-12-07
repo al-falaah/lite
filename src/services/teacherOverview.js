@@ -94,12 +94,12 @@ export async function loadTeacherOverview(assignments, now = new Date()) {
     (quizzes.data || []).forEach((q) => { if (q.is_published) quizByItem[q.chapter_id] = q.id; });
     const quizIds = Object.values(quizByItem);
     const attempts = quizIds.length && authIds.length
-      ? (await supabase.from('quiz_drill_attempts').select('student_id, quiz_id').in('student_id', authIds).in('quiz_id', quizIds)).data || []
+      ? (await supabase.from('quiz_drill_attempts').select('student_id, quiz_id, passed, attempts_count').in('student_id', authIds).in('quiz_id', quizIds)).data || []
       : [];
     const sidByAuth = Object.fromEntries(rows.filter((a) => a.student.auth_user_id).map((a) => [a.student.auth_user_id, a.student.id]));
     Object.values(progress).forEach((p) => { p.quizByItem = quizByItem; });
     (read.data || []).forEach((r) => progress[sidByAuth[r.student_id]]?.read.add(r.chapter_id));
-    attempts.forEach((r) => { const p = progress[sidByAuth[r.student_id]]; if (p) p.attempts[r.quiz_id] = true; });
+    attempts.forEach((r) => { const p = progress[sidByAuth[r.student_id]]; if (p) p.attempts[r.quiz_id] = { passed: !!r.passed, used: r.attempts_count }; });
     (recs.data || []).forEach((r) => { const p = progress[r.student_id]; if (p) p.recByItem[r.lesson_item_id] = r; });
   }
 
