@@ -8,7 +8,7 @@ import {
   Clock, Video, CheckCircle, BookOpen,
   User, LogOut, ExternalLink, CreditCard,
   DollarSign, AlertCircle, GraduationCap, X, UserCheck, Mail, Send, Settings, Gamepad2,
-  Home, CalendarDays, BookMarked, TrendingUp, ArrowRight, ChevronDown, Mic, Gift
+  Home, CalendarDays, BookMarked, ClipboardCheck, ArrowRight, ChevronDown, Mic, Gift
 } from 'lucide-react';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
@@ -16,8 +16,7 @@ import { EmptyState, Spinner } from '../components/common/DataStates';
 import StudentClassEtiquette from '../components/student/StudentClassEtiquette';
 import ErrorBoundary from '../components/common/ErrorBoundary';
 import StudentLessons from '../components/student/StudentLessons';
-import TestProgressCard from '../components/student/TestProgressCard';
-import StudentCertificateCard from '../components/student/StudentCertificateCard';
+import StudentAssessment from '../components/student/StudentAssessment';
 import useCourseItems from '../hooks/useCourseItems';
 import { classDatesByWeek, dueSoon } from '../services/courseItems';
 import StudentReferrals from '../components/student/StudentReferrals';
@@ -147,9 +146,9 @@ const StudentPortal = () => {
       const isRevisit = navType === 'reload' || navType === 'back_forward';
       if (!isRevisit) return 'home';
       let saved = sessionStorage.getItem('studentTab');
-      // Migrate the retired 'practice'/'results' tabs to the merged 'progress' tab.
-      if (saved === 'practice' || saved === 'results') saved = 'progress';
-      if (saved && ['home', 'classes', 'lessons', 'progress', 'referrals'].includes(saved)) return saved;
+      // Retired tab names (practice, results, progress) now open Assessment.
+      if (saved === 'practice' || saved === 'results' || saved === 'progress') saved = 'assessment';
+      if (saved && ['home', 'classes', 'lessons', 'assessment', 'referrals'].includes(saved)) return saved;
     } catch { /* ignore */ }
     return 'home';
   });
@@ -297,7 +296,7 @@ const StudentPortal = () => {
       setSchedules(schedulesData);
 
       // Certificates (for the Home snapshot + strip). Keyed by auth user id,
-      // same as StudentCertificateCard's own per-program query.
+      // same as the Assessment tab's per-program query.
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
@@ -664,7 +663,7 @@ const StudentPortal = () => {
     { id: 'home', label: 'Home', icon: Home },
     { id: 'classes', label: 'Classes', icon: CalendarDays },
     { id: 'lessons', label: 'Lessons', icon: BookMarked },
-    { id: 'progress', label: 'Progress', icon: TrendingUp },
+    { id: 'assessment', label: 'Assessment', icon: ClipboardCheck },
     // Referral program: hidden until the student turns 18.
     ...(isAdult(student?.date_of_birth) ? [{ id: 'referrals', label: 'Refer', icon: Gift }] : []),
   ];
@@ -864,7 +863,7 @@ const StudentPortal = () => {
               <Sheet className="mb-6">
                 <div className="flex items-baseline justify-between mb-4">
                   <SpecLabel>Certificates earned</SpecLabel>
-                  <button onClick={() => setActiveTab('progress')} className="text-xs text-[var(--mq-accent)] hover:text-[var(--mq-accent-deep)] mashq-focus">
+                  <button onClick={() => setActiveTab('assessment')} className="text-xs text-[var(--mq-accent)] hover:text-[var(--mq-accent-deep)] mashq-focus">
                     View all →
                   </button>
                 </div>
@@ -1189,29 +1188,33 @@ const StudentPortal = () => {
             </ErrorBoundary>
           </div>
 
-          {/* === PROGRESS TAB === */}
-          <div className={activeTab !== 'progress' ? 'hidden' : ''}>
-            <div className="mb-5">
-              <h1 className="text-xl sm:text-2xl font-semibold text-[var(--mq-ink)] tracking-[-0.01em]">Progress</h1>
-              <p className="text-sm text-[var(--mq-ink-faint)] mt-1">Test progress and certificates for each program you're enrolled in.</p>
-            </div>
-
-              <div className="space-y-5">
-                {enrollments.filter(e => e.status === 'active').length === 0 ? (
-                  <p className="text-sm text-[var(--mq-ink-faint)]">No active enrolments.</p>
-                ) : enrollments.filter(e => e.status === 'active' && (enrollments.filter(a => a.status === 'active').length === 1 || e.program === activeProgram)).map(enrollment => {
-                  const activeWeek = getActiveWeekForEnrollment(enrollment);
-                  return (
-                    <div key={enrollment.id} className="space-y-4">
-                      {enrollments.filter(e => e.status === 'active').length > 1 && (
-                        <h2 className="text-sm font-semibold text-[var(--mq-ink)]">{getProgramName(enrollment.program)}</h2>
-                      )}
-                      <TestProgressCard programId={enrollment.program} currentWeek={(activeWeek.year - 1) * activeWeek.weeksPerYear + activeWeek.week} />
-                      <StudentCertificateCard programId={enrollment.program} />
-                    </div>
-                  );
-                })}
-              </div>
+          {/* === ASSESSMENT TAB === */}
+          <div className={activeTab !== 'assessment' ? 'hidden' : ''}>
+            {(() => {
+              const active = enrollments.filter(e => e.status === 'active');
+              const enrollment = active.length === 1 ? active[0] : active.find(e => e.program === activeProgram);
+              const activeWeek = enrollment ? getActiveWeekForEnrollment(enrollment) : null;
+              return (
+                <div className="mx-auto max-w-4xl">
+                  <div className="mb-6">
+                    <h1 className="text-xl sm:text-2xl font-semibold text-[var(--mq-ink)] tracking-[-0.01em]">Assessment</h1>
+                    <p className="text-sm text-[var(--mq-ink-faint)] mt-1">
+                      {enrollment && active.length > 1 ? `${getProgramName(enrollment.program)} · ` : ''}Milestone tests, final exam, lesson quizzes and certificate.
+                    </p>
+                  </div>
+                  {!enrollment ? (
+                    <p className="text-sm text-[var(--mq-ink-faint)]">No active enrolments.</p>
+                  ) : activeTab === 'assessment' && (
+                    <StudentAssessment
+                      key={enrollment.program}
+                      programId={enrollment.program}
+                      studentId={student?.id}
+                      currentWeek={(activeWeek.year - 1) * activeWeek.weeksPerYear + activeWeek.week}
+                    />
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           {/* === REFERRALS TAB === */}
