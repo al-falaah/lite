@@ -1,15 +1,24 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../../services/supabase';
-import { Plus, Edit, Trash2, Save, X, AlertTriangle, CheckCircle, HelpCircle, ToggleLeft, Type } from 'lucide-react';
+import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PROGRAMS } from '../../config/programs';
-import { Select } from '../common/Picker';
+import { Segmented } from '../common/Picker';
+import { TableCard, Pill, Modal } from '../staff/ui';
+import { BTN, BTN_2, BTN_SM, CARD, INPUT, LABEL, THEAD, ROW } from '../staff/styles';
 
 const QUESTION_TYPES = [
-  { value: 'mcq', label: 'Multiple Choice', icon: HelpCircle },
-  { value: 'true_false', label: 'True / False', icon: ToggleLeft },
-  { value: 'short_answer', label: 'Short Answer', icon: Type },
+  { value: 'mcq', label: 'Multiple choice' },
+  { value: 'true_false', label: 'True / false' },
+  { value: 'short_answer', label: 'Short answer' },
 ];
+const DIFFICULTY = { easy: ['Easy', 'gray'], medium: ['Medium', 'amber'], hard: ['Hard', 'red'] };
+
+function blankOptions(type) {
+  if (type === 'true_false') return { options: [{ letter: 'A', text: 'True' }, { letter: 'B', text: 'False' }], correct_answer: 'A' };
+  if (type === 'mcq') return { options: ['A', 'B', 'C', 'D'].map((letter) => ({ letter, text: '' })), correct_answer: 'A' };
+  return { options: [], correct_answer: '' };
+}
 
 export default function TestQuestionManager({ selectedProgram, settings }) {
   const [questions, setQuestions] = useState([]);
@@ -182,358 +191,130 @@ export default function TestQuestionManager({ selectedProgram, settings }) {
   const requiredCount = getRequiredCount();
   const hasEnoughQuestions = currentCount >= requiredCount;
 
-  if (!selectedProgram || !program) {
-    return (
-      <div className="text-center py-12 text-gray-500">
-        <HelpCircle className="h-10 w-10 mx-auto mb-3 text-gray-300" />
-        <p>Select a program to manage questions</p>
-      </div>
-    );
-  }
+  if (!selectedProgram || !program) return <p className="text-sm text-gray-500">Choose a program.</p>;
+
+  const q = editingQuestion;
+  const setQ = (u) => setEditingQuestion({ ...q, ...u });
+  const settingsFor = settings?.find((x) => x.program_id === selectedProgram);
+  const tests = [
+    ...milestones.map((m, i) => ({ type: 'milestone', index: i, label: `Milestone ${i + 1}`, sub: m.name, key: `milestone_${i}`, need: settingsFor?.milestone_question_count || 25 })),
+    { type: 'final_exam', index: 0, label: 'Final exam', sub: null, key: 'final_exam', need: settingsFor?.exam_question_count || 50 },
+  ];
+  const pick = (t) => { setSelectedType(t.type); setSelectedMilestone(t.index); setEditingQuestion(null); };
+  const current = tests.find((t) => t.key === currentKey);
 
   return (
-    <div className="space-y-5">
-      {/* Type selector */}
-      <div className="flex gap-3">
-        <button
-          onClick={() => { setSelectedType('milestone'); setSelectedMilestone(0); setEditingQuestion(null); }}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-            selectedType === 'milestone'
-              ? 'bg-slate-800 text-white'
-              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-          }`}
-        >
-          Milestone Tests
-        </button>
-        <button
-          onClick={() => { setSelectedType('final_exam'); setEditingQuestion(null); }}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
-            selectedType === 'final_exam'
-              ? 'bg-slate-800 text-white'
-              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-          }`}
-        >
-          Final Exam
-        </button>
-      </div>
-
-      {/* Milestone selector */}
-      {selectedType === 'milestone' && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-          {milestones.map((m, idx) => {
-            const count = questionCounts[`milestone_${idx}`] || 0;
-            const needed = getRequiredCount();
-            const enough = count >= needed;
+    <div className="grid gap-5 md:grid-cols-[14rem_1fr]">
+      <nav className={`${CARD} self-start overflow-hidden text-sm`}>
+        <p className="border-b border-gray-100 px-4 py-2.5 text-xs font-medium text-gray-500">Tests</p>
+        <ul>
+          {tests.map((t) => {
+            const n = questionCounts[t.key] || 0;
             return (
-              <button
-                key={idx}
-                onClick={() => { setSelectedMilestone(idx); setEditingQuestion(null); }}
-                className={`p-3 rounded-lg border text-left transition-all ${
-                  selectedMilestone === idx
-                    ? 'border-indigo-400 bg-indigo-50'
-                    : 'border-gray-200 hover:border-gray-300'
-                }`}
-              >
-                <p className="text-xs font-bold text-gray-500">Milestone {idx + 1}</p>
-                <p className="text-sm font-semibold text-gray-900 truncate">{m.name}</p>
-                <div className="flex items-center gap-1 mt-1.5">
-                  {enough ? (
-                    <CheckCircle className="h-3 w-3 text-wine-500" />
-                  ) : (
-                    <AlertTriangle className="h-3 w-3 text-amber-500" />
-                  )}
-                  <span className={`text-xs font-medium ${enough ? 'text-wine-600' : 'text-amber-600'}`}>
-                    {count}/{needed} questions
-                  </span>
-                </div>
-              </button>
+              <li key={t.key}>
+                <button onClick={() => pick(t)} className={`flex w-full items-center gap-2 px-4 py-2 text-left ${currentKey === t.key ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-600 hover:bg-gray-50'}`}>
+                  <span className="min-w-0 flex-1 truncate">{t.label}{t.sub ? <span className="font-normal text-gray-400"> · {t.sub}</span> : null}</span>
+                  <span className={`shrink-0 text-xs tabular-nums ${n < t.need ? 'text-amber-700' : 'text-gray-400'}`}>{n}/{t.need}</span>
+                </button>
+              </li>
             );
           })}
-        </div>
-      )}
+        </ul>
+      </nav>
 
-      {/* Status bar */}
-      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg ${
-        hasEnoughQuestions ? 'bg-wine-50 border border-wine-200' : 'bg-amber-50 border border-amber-200'
-      }`}>
-        <div className="flex items-center gap-2">
-          {hasEnoughQuestions ? (
-            <CheckCircle className="h-4 w-4 text-wine-600" />
-          ) : (
-            <AlertTriangle className="h-4 w-4 text-amber-600" />
-          )}
-          <span className="text-sm font-medium text-gray-900">
-            {selectedType === 'milestone'
-              ? `Milestone ${selectedMilestone + 1}: ${milestones[selectedMilestone]?.name}`
-              : 'Final Exam'}
-            {' '} — {currentCount} question{currentCount !== 1 ? 's' : ''} in bank
-            {!hasEnoughQuestions && ` (need at least ${requiredCount})`}
-          </span>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-medium">{current?.label}{current?.sub ? ` · ${current.sub}` : ''}</h2>
+            <p className={`text-sm ${hasEnoughQuestions ? 'text-gray-500' : 'text-amber-700'}`}>
+              {currentCount} question{currentCount === 1 ? '' : 's'} in the bank. Each test draws {requiredCount}.{!hasEnoughQuestions && ` Add ${requiredCount - currentCount} more.`}
+            </p>
+          </div>
+          <button className={BTN} onClick={handleAddQuestion}>Add question</button>
         </div>
-        <button
-          onClick={handleAddQuestion}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 text-white rounded-lg text-sm hover:bg-slate-900"
-        >
-          <Plus className="h-3.5 w-3.5" /> Add Question
-        </button>
+
+        <TableCard loading={loading} empty={!questions.length} emptyText="No questions yet.">
+          <table className="w-full min-w-[620px] text-sm">
+            <thead className={THEAD}>
+              <tr><th className="px-5 py-2.5">Question</th><th className="px-3">Section</th><th className="px-3">Type</th><th className="px-3">Difficulty</th><th className="px-5" /></tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {questions.map((x) => {
+                const [dl, dt] = DIFFICULTY[x.difficulty] || [x.difficulty, 'gray'];
+                return (
+                  <tr key={x.id} onClick={() => setEditingQuestion({ ...x, options: x.options || [] })} className={ROW}>
+                    <td className="px-5 py-3"><div className="line-clamp-2 font-medium" dir="auto">{x.question_text}</div></td>
+                    <td className="px-3 text-gray-600">{x.section_tag || '–'}</td>
+                    <td className="whitespace-nowrap px-3 text-gray-600">{QUESTION_TYPES.find((t) => t.value === x.question_type)?.label}</td>
+                    <td className="px-3"><Pill tone={dt}>{dl}</Pill></td>
+                    <td className="px-5 text-right" onClick={(e) => e.stopPropagation()}>
+                      <button className={`${BTN_SM} border-red-200 text-red-700 hover:bg-red-50`} onClick={() => handleDeleteQuestion(x.id)}>Delete</button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </TableCard>
       </div>
 
-      {/* Question editor */}
-      {editingQuestion && (
-        <div className="bg-gray-50 rounded-xl border border-gray-200 p-4 sm:p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h4 className="font-bold text-gray-900">
-              {editingQuestion.id ? 'Edit Question' : 'New Question'}
-            </h4>
-            <div className="flex gap-2">
-              <button onClick={handleSaveQuestion}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-800 text-white rounded-lg text-sm hover:bg-slate-900">
-                <Save className="h-3.5 w-3.5" /> Save
-              </button>
-              <button onClick={() => setEditingQuestion(null)}
-                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg text-sm hover:bg-gray-300">
-                Cancel
-              </button>
-            </div>
+      {q && (
+        <Modal wide title={q.id ? 'Edit question' : 'Add question'} sub={`${current?.label}${current?.sub ? ` · ${current.sub}` : ''}`} onClose={() => setEditingQuestion(null)}
+          footer={<><button className={BTN_2} onClick={() => setEditingQuestion(null)}>Cancel</button><button className={BTN} onClick={handleSaveQuestion}>Save</button></>}>
+          <div><span className={LABEL}>Type</span>
+            <Segmented size="sm" value={q.question_type} onChange={(v) => setQ({ question_type: v, ...blankOptions(v) })} options={QUESTION_TYPES} ariaLabel="Type" />
           </div>
+          <label className="block"><span className={LABEL}>Question</span>
+            <textarea rows={3} dir="auto" className={INPUT} value={q.question_text} onChange={(e) => setQ({ question_text: e.target.value })} />
+          </label>
 
-          {/* Question Type */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Question Type</label>
-            <div className="flex flex-wrap gap-2">
-              {QUESTION_TYPES.map(qt => (
-                <button
-                  key={qt.value}
-                  onClick={() => {
-                    const updates = { question_type: qt.value };
-                    if (qt.value === 'true_false') {
-                      updates.options = [
-                        { letter: 'A', text: 'True' },
-                        { letter: 'B', text: 'False' },
-                      ];
-                      updates.correct_answer = 'A';
-                    } else if (qt.value === 'mcq') {
-                      updates.options = [
-                        { letter: 'A', text: '' },
-                        { letter: 'B', text: '' },
-                        { letter: 'C', text: '' },
-                        { letter: 'D', text: '' },
-                      ];
-                      updates.correct_answer = 'A';
-                    } else {
-                      updates.options = [];
-                      updates.correct_answer = '';
-                    }
-                    setEditingQuestion({ ...editingQuestion, ...updates });
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                    editingQuestion.question_type === qt.value
-                      ? 'bg-indigo-100 text-indigo-700 border border-indigo-300'
-                      : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-                  }`}
-                >
-                  <qt.icon className="h-3.5 w-3.5" />
-                  {qt.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Question Text */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Question</label>
-            <textarea rows={2} value={editingQuestion.question_text}
-              onChange={(e) => setEditingQuestion({ ...editingQuestion, question_text: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" />
-          </div>
-
-          {/* MCQ Options */}
-          {editingQuestion.question_type === 'mcq' && (
+          {q.question_type === 'mcq' && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Options</label>
-              {(editingQuestion.options || []).map((opt, idx) => (
-                <div key={idx} className="flex items-center gap-2 mb-2">
-                  <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${
-                    editingQuestion.correct_answer === opt.letter
-                      ? 'bg-wine-100 text-wine-700 ring-2 ring-wine-400'
-                      : 'bg-gray-100 text-gray-600'
-                  }`}>
-                    {opt.letter}
-                  </span>
-                  <input type="text" value={opt.text}
-                    onChange={(e) => {
-                      const newOpts = [...editingQuestion.options];
-                      newOpts[idx] = { ...newOpts[idx], text: e.target.value };
-                      setEditingQuestion({ ...editingQuestion, options: newOpts });
-                    }}
-                    placeholder={`Option ${opt.letter}`}
-                    className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm" />
-                  <button
-                    onClick={() => setEditingQuestion({ ...editingQuestion, correct_answer: opt.letter })}
-                    className={`px-2 py-1.5 rounded-lg text-xs font-medium ${
-                      editingQuestion.correct_answer === opt.letter
-                        ? 'bg-wine-600 text-white'
-                        : 'bg-gray-200 text-gray-600 hover:bg-wine-50 hover:text-wine-700'
-                    }`}
-                  >
-                    {editingQuestion.correct_answer === opt.letter ? 'Correct' : 'Set correct'}
-                  </button>
-                  {editingQuestion.options.length > 2 && (
-                    <button
-                      onClick={() => {
-                        const newOpts = editingQuestion.options.filter((_, i) => i !== idx)
-                          .map((o, i) => ({ ...o, letter: String.fromCharCode(65 + i) }));
-                        const updates = { options: newOpts };
-                        if (!newOpts.find(o => o.letter === editingQuestion.correct_answer)) {
-                          updates.correct_answer = newOpts[0]?.letter || 'A';
-                        }
-                        setEditingQuestion({ ...editingQuestion, ...updates });
-                      }}
-                      className="p-1.5 text-gray-400 hover:text-red-500 rounded"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))}
-              {editingQuestion.options.length < 6 && (
-                <button
-                  onClick={() => {
-                    const nextLetter = String.fromCharCode(65 + editingQuestion.options.length);
-                    setEditingQuestion({
-                      ...editingQuestion,
-                      options: [...editingQuestion.options, { letter: nextLetter, text: '' }]
-                    });
-                  }}
-                  className="text-sm text-indigo-600 hover:text-indigo-700 font-medium mt-1"
-                >
-                  + Add option
-                </button>
+              <span className={LABEL}>Options · tick the correct one</span>
+              <div className="space-y-2">
+                {q.options.map((o, idx) => (
+                  <div key={o.letter} className="flex items-center gap-2">
+                    <input type="radio" name="correct" checked={q.correct_answer === o.letter} onChange={() => setQ({ correct_answer: o.letter })} aria-label={`${o.letter} is correct`} />
+                    <span className="w-5 text-gray-500">{o.letter}</span>
+                    <input dir="auto" className={INPUT} value={o.text} onChange={(e) => setQ({ options: q.options.map((y, k) => (k === idx ? { ...y, text: e.target.value } : y)) })} />
+                    {q.options.length > 2 && (
+                      <button aria-label="Remove option" className="rounded p-1.5 text-gray-400 hover:text-red-600" onClick={() => {
+                        const next = q.options.filter((_, k) => k !== idx).map((y, k) => ({ ...y, letter: String.fromCharCode(65 + k) }));
+                        setQ({ options: next, ...(next.find((y) => y.letter === q.correct_answer) ? {} : { correct_answer: 'A' }) });
+                      }}><X className="h-4 w-4" /></button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {q.options.length < 6 && (
+                <button className={`${BTN_SM} mt-2`} onClick={() => setQ({ options: [...q.options, { letter: String.fromCharCode(65 + q.options.length), text: '' }] })}>Add option</button>
               )}
             </div>
           )}
-
-          {/* True/False Options */}
-          {editingQuestion.question_type === 'true_false' && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Correct Answer</label>
-              <div className="flex gap-3">
-                {['A', 'B'].map(letter => (
-                  <button
-                    key={letter}
-                    onClick={() => setEditingQuestion({ ...editingQuestion, correct_answer: letter })}
-                    className={`px-6 py-2.5 rounded-lg text-sm font-medium transition-all ${
-                      editingQuestion.correct_answer === letter
-                        ? 'bg-wine-600 text-white'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
-                  >
-                    {letter === 'A' ? 'True' : 'False'}
-                  </button>
-                ))}
-              </div>
+          {q.question_type === 'true_false' && (
+            <div><span className={LABEL}>Correct answer</span>
+              <Segmented size="sm" value={q.correct_answer} onChange={(v) => setQ({ correct_answer: v })} options={[{ value: 'A', label: 'True' }, { value: 'B', label: 'False' }]} ariaLabel="Correct answer" />
             </div>
           )}
-
-          {/* Short Answer */}
-          {editingQuestion.question_type === 'short_answer' && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Correct Answer <span className="text-xs text-gray-400">(case-insensitive match)</span>
-              </label>
-              <input type="text" value={editingQuestion.correct_answer}
-                onChange={(e) => setEditingQuestion({ ...editingQuestion, correct_answer: e.target.value })}
-                placeholder="Type the expected answer"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" />
-            </div>
+          {q.question_type === 'short_answer' && (
+            <label className="block"><span className={LABEL}>Expected answer</span>
+              <input dir="auto" className={INPUT} value={q.correct_answer} onChange={(e) => setQ({ correct_answer: e.target.value })} />
+            </label>
           )}
 
-          {/* Explanation */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Explanation (optional)</label>
-            <textarea rows={2} value={editingQuestion.explanation || ''}
-              onChange={(e) => setEditingQuestion({ ...editingQuestion, explanation: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div><span className={LABEL}>Difficulty</span>
+              <Segmented size="sm" value={q.difficulty} onChange={(v) => setQ({ difficulty: v })} ariaLabel="Difficulty"
+                options={[{ value: 'easy', label: 'Easy' }, { value: 'medium', label: 'Medium' }, { value: 'hard', label: 'Hard' }]} />
+            </div>
+            <label className="block"><span className={LABEL}>Section</span>
+              <input className={INPUT} value={q.section_tag || ''} onChange={(e) => setQ({ section_tag: e.target.value })} placeholder="e.g. Letter recognition" />
+            </label>
           </div>
-
-          {/* Difficulty & Section Tag */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Difficulty</label>
-              <Select value={editingQuestion.difficulty}
-                onChange={(e) => setEditingQuestion({ ...editingQuestion, difficulty: e.target.value })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
-                <option value="easy">Easy</option>
-                <option value="medium">Medium</option>
-                <option value="hard">Hard</option>
-              </Select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Section Tag</label>
-              <input type="text" value={editingQuestion.section_tag || ''}
-                onChange={(e) => setEditingQuestion({ ...editingQuestion, section_tag: e.target.value })}
-                placeholder="e.g. Letter Recognition"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Questions list */}
-      {!editingQuestion && (
-        <div className="space-y-2">
-          {loading ? (
-            <div className="text-center py-8">
-              <div className="w-6 h-6 border-2 border-gray-300 border-t-slate-800 rounded-full animate-spin mx-auto mb-2"></div>
-              <p className="text-sm text-gray-500">Loading questions...</p>
-            </div>
-          ) : questions.length === 0 ? (
-            <div className="text-center py-12 text-gray-500">
-              <HelpCircle className="h-10 w-10 mx-auto mb-3 text-gray-300" />
-              <p className="font-medium">No questions yet</p>
-              <p className="text-sm mt-1">Add questions to build the question bank</p>
-            </div>
-          ) : (
-            questions.map((q, idx) => (
-              <div key={q.id} className="flex items-start justify-between p-3 border border-gray-200 rounded-lg hover:border-gray-300 transition-all">
-                <div className="flex items-start gap-3 flex-1 min-w-0">
-                  <span className="flex-shrink-0 w-7 h-7 bg-amber-100 text-amber-700 rounded-full flex items-center justify-center text-xs font-bold mt-0.5">
-                    {idx + 1}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-900 line-clamp-2">{q.question_text}</p>
-                    <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      <span className={`text-xs px-1.5 py-0.5 rounded ${
-                        q.question_type === 'mcq' ? 'bg-indigo-100 text-indigo-700' :
-                        q.question_type === 'true_false' ? 'bg-blue-100 text-blue-700' :
-                        'bg-purple-100 text-purple-700'
-                      }`}>
-                        {q.question_type === 'mcq' ? 'MCQ' : q.question_type === 'true_false' ? 'T/F' : 'Short'}
-                      </span>
-                      <span className={`text-xs px-1.5 py-0.5 rounded ${
-                        q.difficulty === 'easy' ? 'bg-green-100 text-green-700' :
-                        q.difficulty === 'hard' ? 'bg-red-100 text-red-700' :
-                        'bg-amber-100 text-amber-700'
-                      }`}>{q.difficulty}</span>
-                      {q.section_tag && <span className="text-xs text-gray-500">{q.section_tag}</span>}
-                      <span className="text-xs text-wine-600 font-medium">Answer: {q.correct_answer}</span>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1 ml-2">
-                  <button onClick={() => setEditingQuestion(q)}
-                    className="p-1.5 text-gray-500 hover:bg-gray-100 rounded-lg">
-                    <Edit className="h-3.5 w-3.5" />
-                  </button>
-                  <button onClick={() => handleDeleteQuestion(q.id)}
-                    className="p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600 rounded-lg">
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+          <label className="block"><span className={LABEL}>Explanation (optional)</span>
+            <textarea rows={2} dir="auto" className={INPUT} value={q.explanation || ''} onChange={(e) => setQ({ explanation: e.target.value })} />
+          </label>
+        </Modal>
       )}
     </div>
   );

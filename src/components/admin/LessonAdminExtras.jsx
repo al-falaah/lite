@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FileText, Upload, Trash2, Loader2, Layers, Star, Plus } from 'lucide-react';
+import { FileText, Upload, Trash2, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../services/supabase';
 import { stampCopyright, pdfFileName } from '../../utils/pdfStamp';
@@ -75,80 +75,60 @@ export function LessonPlansPanel({ program, programName, courses }) {
     run(async () => check(await supabase.from('lesson_plans').delete().eq('id', plan.id)), 'Could not delete the plan');
   };
 
-  if (plans === null) return null;
+  if (plans === null) return <p className="mt-4 text-sm text-gray-500">Loading…</p>;
   const hasDefault = plans.some((p) => p.is_default);
   return (
-    <details className="mt-4 rounded-lg border border-gray-200 bg-gray-50 text-sm" open={plans.length > 0}>
-      <summary className="cursor-pointer select-none px-3 py-2.5 flex items-center gap-2">
-        <Layers className="h-4 w-4 text-gray-500" />
-        <span className="font-semibold text-gray-800">Lesson plans for {programName}</span>
-        <span className="text-xs text-gray-500">
-          {plans.length ? `${plans.length} plan${plans.length === 1 ? '' : 's'}` : 'none: every student sees all courses'}
-        </span>
-      </summary>
-      <div className="px-3 pb-3 space-y-3">
-        <p className="text-xs text-gray-500">
-          A plan is a set of this program&apos;s courses. Students see only the courses in their plan.
-          New students go on the default plan{hasDefault ? '' : ' (none set, so students not given a plan see all courses)'};
-          you or their teacher can move a student to another plan.
-        </p>
+    <div className="mt-4 space-y-4 text-sm">
+      {!plans.length && <p className="text-gray-500">No plans for {programName}, so every student sees all its courses.</p>}
+      {plans.length > 0 && !hasDefault && <p className="text-amber-700">No default plan: new students see every course until given a plan.</p>}
+      <div className="grid gap-4 lg:grid-cols-2">
         {plans.map((plan) => {
           const inPlan = new Set(links.filter((l) => l.plan_id === plan.id).map((l) => l.course_id));
           return (
-            <div key={plan.id} className="rounded-lg border border-gray-200 bg-white p-3">
+            <div key={plan.id} className="rounded-lg border border-gray-200 bg-white p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   defaultValue={plan.name}
                   onBlur={(e) => rename(plan, e.target.value)}
-                  className="flex-1 min-w-[10rem] font-semibold text-gray-900 border border-transparent hover:border-gray-200 focus:border-gray-300 rounded px-1.5 py-0.5"
+                  className="min-w-[10rem] flex-1 rounded border border-transparent px-1.5 py-0.5 font-medium hover:border-gray-200 focus:border-gray-300 focus:outline-none"
                   aria-label="Plan name"
                 />
                 <button
                   type="button"
                   onClick={() => makeDefault(plan)}
                   disabled={busy}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${plan.is_default ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}`}
+                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${plan.is_default ? 'bg-green-50 text-green-800' : 'border border-gray-200 text-gray-500 hover:bg-gray-50'}`}
                   title={plan.is_default ? 'Click to remove the default' : 'New students go on this plan'}
                 >
-                  <Star className={`h-3 w-3 ${plan.is_default ? 'fill-current' : ''}`} />
                   {plan.is_default ? 'Default' : 'Make default'}
                 </button>
-                <span className="text-xs text-gray-400 tabular-nums">{inPlan.size} of {courses.length} courses</span>
-                <button type="button" onClick={() => removePlan(plan)} disabled={busy} className="p-1 text-gray-400 hover:text-red-600" aria-label={`Delete ${plan.name}`}>
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                <button type="button" onClick={() => removePlan(plan)} disabled={busy} className="text-xs text-gray-400 hover:text-red-700">Delete</button>
               </div>
-              <div className="mt-2 grid sm:grid-cols-2 gap-x-4 gap-y-1">
+              <p className="mt-1 px-1.5 text-xs text-gray-500">{inPlan.size} of {courses.length} courses</p>
+              <div className="mt-3 space-y-1.5">
+                {courses.length === 0 && <p className="text-gray-500">This program has no courses yet.</p>}
                 {courses.map((c) => (
-                  <label key={c.id} className="flex items-center gap-2 text-gray-700">
-                    <input
-                      type="checkbox"
-                      checked={inPlan.has(c.id)}
-                      disabled={busy}
-                      onChange={(e) => toggleCourse(plan, c.id, e.target.checked)}
-                      className="rounded border-gray-300 text-indigo-600"
-                    />
-                    <span className="truncate">{c.title}</span>
+                  <label key={c.id} className={`flex items-center gap-2.5 rounded-md border px-3 py-2 ${inPlan.has(c.id) ? 'border-gray-300 bg-white' : 'border-dashed border-gray-200 text-gray-500'}`}>
+                    <input type="checkbox" checked={inPlan.has(c.id)} disabled={busy} onChange={(e) => toggleCourse(plan, c.id, e.target.checked)} />
+                    <span className="truncate" dir="auto">{c.title}</span>
                   </label>
                 ))}
               </div>
             </div>
           );
         })}
-        <div className="flex gap-2">
-          <input
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') addPlan(); }}
-            placeholder="New plan name, e.g. TMP Group A"
-            className="flex-1 px-2.5 py-1.5 border border-gray-300 rounded text-sm"
-          />
-          <button type="button" onClick={addPlan} disabled={busy || !newName.trim()} className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-slate-800 text-white text-xs font-semibold disabled:opacity-50">
-            <Plus className="h-3.5 w-3.5" /> Add plan
-          </button>
-        </div>
       </div>
-    </details>
+      <div className="flex max-w-md gap-2">
+        <input
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') addPlan(); }}
+          placeholder={`New plan name, e.g. ${programName} Group A`}
+          className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-wine-600 focus:outline-none"
+        />
+        <button type="button" onClick={addPlan} disabled={busy || !newName.trim()} className="rounded-md bg-wine-700 px-4 py-2 text-sm font-medium text-white hover:bg-wine-800 disabled:opacity-50">Add plan</button>
+      </div>
+    </div>
   );
 }
 

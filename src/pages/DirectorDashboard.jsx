@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 import StaffShell from '../components/layout/StaffShell';
+import { PageHead } from '../components/staff/ui';
+import { BTN, INPUT, LABEL } from '../components/staff/styles';
 import { Segmented } from '../components/common/Picker';
 import { supabase } from '../services/supabase';
 import { PROGRAMS } from '../config/programs';
@@ -272,32 +274,27 @@ function SettingsTab() {
     }
   };
 
-  const input = 'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-wine-600 focus:outline-none focus:ring-2 focus:ring-wine-600/20';
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-      <section className={`${CARD} mt-6 p-5`}>
+      <PageHead title="Settings" />
+      <div className="mt-6"><PricingSettings /></div>
+      <section className={`${CARD} mt-5 p-5`}>
         <h2 className="font-medium">Invite staff</h2>
         <p className="mt-0.5 text-sm text-gray-500">They get an email to set a password. Change roles later under Staff and roles.</p>
-        <form onSubmit={invite} className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="text-sm"><span className="mb-1.5 block font-medium">Full name</span>
-            <input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className={input} />
+        <form onSubmit={invite} className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
+          <label className="block"><span className={LABEL}>Full name</span>
+            <input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className={INPUT} />
           </label>
-          <label className="text-sm"><span className="mb-1.5 block font-medium">Email</span>
-            <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={input} />
+          <label className="block"><span className={LABEL}>Email</span>
+            <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={INPUT} />
           </label>
-          <div className="text-sm">
-            <span className="mb-1.5 block font-medium">Role</span>
-            <Segmented value={form.role} onChange={(role) => setForm({ ...form, role })} options={ROLES} ariaLabel="Role" />
+          <div>
+            <span className={LABEL}>Role</span>
+            <Segmented size="sm" value={form.role} onChange={(role) => setForm({ ...form, role })} options={ROLES} ariaLabel="Role" />
           </div>
-          <div className="flex items-end justify-end">
-            <button type="submit" disabled={busy} className="rounded-md bg-wine-700 px-4 py-2 text-sm font-medium text-white hover:bg-wine-800 disabled:opacity-50">
-              {busy ? 'Sending…' : 'Send invitation'}
-            </button>
-          </div>
+          <button type="submit" disabled={busy} className={BTN}>{busy ? 'Sending…' : 'Send invitation'}</button>
         </form>
       </section>
-      <div className="mt-5"><PricingSettings /></div>
     </>
   );
 }

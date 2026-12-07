@@ -77,7 +77,7 @@ export default function CourseBuilder({ course: initial, onBack }) {
   const [course, setCourse] = useState(initial);
   const [items, setItems] = useState(null);
   const [weekTitles, setWeekTitles] = useState({});
-  const [open, setOpen] = useState({});
+  const [sel, setSel] = useState(null); // week shown on the right
   const [editing, setEditing] = useState(null);
   const [drag, setDrag] = useState(null); // { id, week }
   const [showSettings, setShowSettings] = useState(false);
@@ -109,9 +109,9 @@ export default function CourseBuilder({ course: initial, onBack }) {
 
   // Open the first week that has drafts or no content, once, on load.
   useEffect(() => {
-    if (!items || Object.keys(open).length) return;
+    if (!items || sel != null) return;
     const first = weekNums.find((w) => (byWeek[w] || []).some((i) => !i.is_published)) || weekNums.find((w) => !(byWeek[w] || []).length) || 1;
-    setOpen({ [first]: true });
+    setSel(byWeek[0]?.length ? 0 : first);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
 
@@ -164,7 +164,7 @@ export default function CourseBuilder({ course: initial, onBack }) {
     const { data, error } = await supabase.from('lesson_courses').update({ week_count: n }).eq('id', course.id).select().single();
     if (error) { toast.error('Could not add a week'); return; }
     setCourse(data);
-    setOpen((o) => ({ ...o, [n]: true }));
+    setSel(n);
   };
 
   const dropOn = async (week, targetId) => {
@@ -183,15 +183,11 @@ export default function CourseBuilder({ course: initial, onBack }) {
 
   const renderWeek = (w, label) => {
     const list = byWeek[w] || [];
-    const isOpen = !!open[w];
+    const isOpen = true;
     const wDrafts = list.filter((i) => !i.is_published).length;
     return (
       <div key={w} className="rounded-lg border border-gray-200 bg-white">
-        <div role="button" tabIndex={0} aria-expanded={isOpen}
-          onClick={() => setOpen((o) => ({ ...o, [w]: !isOpen }))}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((o) => ({ ...o, [w]: !isOpen })); } }}
-          className={`flex cursor-pointer items-center gap-3 px-4 py-3 ${isOpen ? 'border-b border-gray-100' : ''}`}>
-          <ChevronRight className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
+        <div className="flex items-center gap-3 border-b border-gray-100 px-4 py-3">
           <span className="shrink-0 font-medium">{label}</span>
           {w > 0 && <WeekTitle value={weekTitles[w] || ''} onSave={(t) => saveWeekTitle(w, t)} />}
           <span className="ml-auto shrink-0 text-xs text-gray-500">
@@ -256,10 +252,27 @@ export default function CourseBuilder({ course: initial, onBack }) {
       {items === null ? (
         <p className="mt-8 text-sm text-gray-500">Loading…</p>
       ) : (
-        <div className="mt-6 space-y-3">
-          {byWeek[0]?.length > 0 && renderWeek(0, 'No week')}
-          {weekNums.map((w) => renderWeek(w, `Week ${w}`))}
-          <button onClick={addWeek} className="w-full rounded-lg border border-dashed border-gray-300 py-2.5 text-sm text-gray-600 hover:border-gray-400 hover:text-gray-900">+ Add week</button>
+        <div className="mt-6 grid gap-5 md:grid-cols-[13rem_1fr]">
+          <nav className="self-start overflow-hidden rounded-lg border border-gray-200 bg-white text-sm md:sticky md:top-6">
+            <p className="border-b border-gray-100 px-4 py-2.5 text-xs font-medium text-gray-500">Weeks</p>
+            <ul className="max-h-[65vh] overflow-y-auto">
+              {[...(byWeek[0]?.length ? [0] : []), ...weekNums].map((w) => {
+                const list = byWeek[w] || [];
+                const d = list.filter((i) => !i.is_published).length;
+                return (
+                  <li key={w}>
+                    <button onClick={() => setSel(w)} className={`flex w-full items-center gap-2 px-4 py-2 text-left ${sel === w ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-600 hover:bg-gray-50'}`}>
+                      <span className="min-w-0 flex-1 truncate">{w === 0 ? 'No week' : `Week ${w}`}{weekTitles[w] ? <span className="font-normal text-gray-400"> · {weekTitles[w]}</span> : null}</span>
+                      {d > 0 && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" title={`${d} draft${d > 1 ? 's' : ''}`} />}
+                      <span className="shrink-0 text-xs tabular-nums text-gray-400">{list.length}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <button onClick={addWeek} className="w-full border-t border-gray-100 px-4 py-2.5 text-left text-gray-600 hover:bg-gray-50 hover:text-gray-900">+ Add week</button>
+          </nav>
+          <div className="min-w-0">{sel != null && renderWeek(sel, sel === 0 ? 'No week' : `Week ${sel}`)}</div>
         </div>
       )}
 
@@ -273,7 +286,7 @@ export default function CourseBuilder({ course: initial, onBack }) {
           onSaved={(row, opts) => {
             setItems((xs) => xs.map((x) => (x.id === row.id ? row : x)));
             if (opts?.keepOpen) setEditing(row); else setEditing(null);
-            if (row.week_number) setOpen((o) => ({ ...o, [row.week_number]: true }));
+            if (row.week_number) setSel(row.week_number);
           }}
           onDeleted={(id) => { setItems((xs) => xs.filter((x) => x.id !== id)); setEditing(null); toast.success('Deleted'); }}
         />

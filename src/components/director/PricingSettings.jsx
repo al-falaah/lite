@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { DollarSign, Save, RefreshCw, TrendingDown } from 'lucide-react';
 import { supabase } from '../../services/supabase';
 import { toast } from 'sonner';
+import { CARD, THEAD, BTN_SM } from '../staff/styles';
 
 const PROGRAM_LABELS = {
   qari: { name: "QARI – Qur'an & Arabic Reading Literacy", short: 'QARI' },
@@ -75,7 +75,7 @@ export default function PricingSettings() {
         .eq('program_id', row.program_id);
 
       if (error) throw error;
-      toast.success(`${PROGRAM_LABELS[row.program_id]?.short || row.program_id} pricing updated`);
+      toast.success(`${PROGRAM_LABELS[row.program_id]?.short || row.program_id} fees saved`);
     } catch (err) {
       console.error(err);
       toast.error('Failed to save: ' + (err.message || 'Unknown error'));
@@ -103,154 +103,57 @@ export default function PricingSettings() {
     return Math.round((1 - totalPaid / full) * 100);
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <RefreshCw className="h-5 w-5 animate-spin text-gray-400" />
-      </div>
-    );
-  }
+  const num = 'w-24 rounded-md border border-gray-300 px-2 py-1.5 text-right text-sm tabular-nums focus:border-wine-600 focus:outline-none';
+  const field = (row, key) => (
+    <input type="number" step="0.01" min="0" value={row[key] ?? ''} onChange={(e) => updateField(row.program_id, key, e.target.value)} className={num} />
+  );
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-sm font-semibold text-gray-900">Program Pricing</h3>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Set fees and hourly rates. Changes reflect on the website and Stripe instantly.
-          </p>
-        </div>
+    <section className={`${CARD} overflow-x-auto`}>
+      <div className="border-b border-gray-100 px-5 py-3.5">
+        <h2 className="font-medium">Fees</h2>
+        <p className="mt-0.5 text-sm text-gray-500">Changes show on the website and in Stripe straight away. Market rate is hourly rate × hours a week × weeks.</p>
       </div>
-
-      {rows.map((row) => {
-        const fullPrice = calcFullPrice(row);
-        const discount = calcDiscount(row);
-        const label = PROGRAM_LABELS[row.program_id] || { name: row.program_id, short: row.program_id };
-
-        return (
-          <div
-            key={row.program_id}
-            className="bg-white rounded-lg border border-gray-200 p-5"
-          >
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h4 className="text-sm font-semibold text-gray-900">{label.name}</h4>
-                <p className="text-xs text-gray-400 mt-0.5">
-                  Market rate: <span className="font-medium text-gray-600">${fullPrice.toLocaleString()} NZD</span>
-                  {discount > 0 && (
-                    <span className="ml-2 inline-flex items-center gap-1 text-wine-600">
-                      <TrendingDown className="h-3 w-3" />
-                      {discount}% subsidized
-                    </span>
-                  )}
-                </p>
-              </div>
-              <button
-                onClick={() => handleSave(row)}
-                disabled={saving === row.program_id}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-900 text-white text-xs font-medium rounded-lg hover:bg-gray-800 disabled:bg-gray-400 transition-colors"
-              >
-                {saving === row.program_id ? (
-                  <RefreshCw className="h-3 w-3 animate-spin" />
-                ) : (
-                  <Save className="h-3 w-3" />
-                )}
-                Save
-              </button>
-            </div>
-
-            {/* Rate & Schedule */}
-            <div className="grid grid-cols-3 gap-3 mb-3">
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  Hourly Rate ($)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={row.hourly_rate}
-                  onChange={(e) => updateField(row.program_id, 'hourly_rate', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  Hours / Week
-                </label>
-                <input
-                  type="number"
-                  step="0.5"
-                  min="0"
-                  value={row.hours_per_week}
-                  onChange={(e) => updateField(row.program_id, 'hours_per_week', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">
-                  Total Weeks
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  value={row.total_weeks}
-                  onChange={(e) => updateField(row.program_id, 'total_weeks', e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-                />
-              </div>
-            </div>
-
-            {/* Current Fees */}
-            {row.pricing_type === 'one-time' ? (
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    Current Fee ($) — One-time
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={row.current_price}
-                    onChange={(e) => updateField(row.program_id, 'current_price', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    Monthly Fee ($)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={row.current_price_monthly}
-                    onChange={(e) => updateField(row.program_id, 'current_price_monthly', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">
-                    Annual Fee ($)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={row.current_price_annual}
-                    onChange={(e) => updateField(row.program_id, 'current_price_annual', e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-gray-900 focus:border-transparent"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-        );
-      })}
-    </div>
+      {loading ? <p className="px-5 py-6 text-sm text-gray-500">Loading…</p> : (
+        <table className="w-full min-w-[900px] text-sm">
+          <thead className={THEAD}>
+            <tr>
+              <th className="px-5 py-2.5">Program</th>
+              <th className="px-2 text-right">Hourly rate</th>
+              <th className="px-2 text-right">Hours a week</th>
+              <th className="px-2 text-right">Weeks</th>
+              <th className="px-2 text-right">Fee</th>
+              <th className="px-2 text-right">Yearly fee</th>
+              <th className="px-3 text-right">Market rate</th>
+              <th className="px-5" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {rows.map((row) => {
+              const label = PROGRAM_LABELS[row.program_id] || { name: row.program_id, short: row.program_id };
+              const discount = calcDiscount(row);
+              const once = row.pricing_type === 'one-time';
+              return (
+                <tr key={row.program_id}>
+                  <td className="px-5 py-3 font-medium">{label.name}<div className="text-xs font-normal text-gray-500">{once ? 'One payment' : 'Monthly or yearly'}</div></td>
+                  <td className="px-2 text-right">{field(row, 'hourly_rate')}</td>
+                  <td className="px-2 text-right">{field(row, 'hours_per_week')}</td>
+                  <td className="px-2 text-right">{field(row, 'total_weeks')}</td>
+                  <td className="px-2 text-right">{once ? field(row, 'current_price') : <span className="inline-flex items-center gap-1">{field(row, 'current_price_monthly')}<span className="text-xs text-gray-500">/mo</span></span>}</td>
+                  <td className="px-2 text-right">{once ? <span className="text-gray-400">–</span> : field(row, 'current_price_annual')}</td>
+                  <td className="px-3 text-right tabular-nums">
+                    ${calcFullPrice(row).toLocaleString()}
+                    {discount > 0 && <div className="text-xs text-wine-700">{discount}% subsidised</div>}
+                  </td>
+                  <td className="px-5 text-right">
+                    <button onClick={() => handleSave(row)} disabled={saving === row.program_id} className={BTN_SM}>{saving === row.program_id ? 'Saving…' : 'Save'}</button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </section>
   );
 }

@@ -65,21 +65,17 @@ function Tests() {
 
 function Plans() {
   const [courses, setCourses] = useState([]);
+  const [program, setProgram] = useState(PROGRAM_OPTIONS[0]?.value);
   useEffect(() => {
     supabase.from('lesson_courses').select('id, title, program_id, display_order').order('display_order').then(({ data }) => setCourses(data || []));
   }, []);
+  const p = PROGRAMS[program];
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight">Lesson plans</h1>
       <p className="mt-1 text-sm text-gray-500">A plan is a group of a program's courses. Each student follows one plan; with no plans, students see every course of their program.</p>
-      <div className="mt-6 space-y-6">
-        {Object.values(PROGRAMS).map((p) => (
-          <section key={p.id} className="rounded-lg border border-gray-200 bg-white p-5">
-            <h2 className="font-medium">{p.shortName} · {p.name}</h2>
-            <LessonPlansPanel program={p.id} programName={p.shortName} courses={courses.filter((c) => c.program_id === p.id)} />
-          </section>
-        ))}
-      </div>
+      <div className="mt-6"><Segmented size="sm" value={program} onChange={setProgram} options={PROGRAM_OPTIONS} ariaLabel="Program" /></div>
+      {p && <LessonPlansPanel key={p.id} program={p.id} programName={p.shortName} courses={courses.filter((c) => c.program_id === p.id)} />}
     </>
   );
 }

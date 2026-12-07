@@ -1,21 +1,17 @@
 import { useState, useEffect } from 'react';
-import {
-  Plus,
-  Pencil,
-  Trash2,
-  X as XIcon,
-  GripVertical
-} from 'lucide-react';
+import { GripVertical } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { supabase } from '../../services/supabase';
 import { toast } from 'sonner';
+import { PageHead, Modal } from '../staff/ui';
+import { BTN, BTN_2, CARD, INPUT, LABEL } from '../staff/styles';
 
 const STATUSES = ['idea', 'planning', 'in_progress', 'done'];
 
 const STATUS_CONFIG = {
   idea: { label: 'Idea' },
   planning: { label: 'Planning' },
-  in_progress: { label: 'In Progress' },
+  in_progress: { label: 'In progress' },
   done: { label: 'Done' }
 };
 
@@ -83,7 +79,7 @@ const DirectorPlanner = () => {
           position: ideaCount
         });
       if (error) throw error;
-      toast.success('Plan created');
+      toast.success('Task added');
       setModalOpen(false);
       resetForm();
       fetchPlans();
@@ -107,7 +103,7 @@ const DirectorPlanner = () => {
         })
         .eq('id', editingPlan.id);
       if (error) throw error;
-      toast.success('Plan updated');
+      toast.success('Task saved');
       setModalOpen(false);
       resetForm();
       fetchPlans();
@@ -120,7 +116,7 @@ const DirectorPlanner = () => {
   };
 
   const deletePlan = async (planId) => {
-    if (!window.confirm('Delete this plan?')) return;
+    if (!window.confirm('Delete this task?')) return;
     setDeletingId(planId);
     try {
       const { error } = await supabase
@@ -138,7 +134,7 @@ const DirectorPlanner = () => {
   };
 
   const handleSubmit = (e) => {
-    e.preventDefault();
+    e?.preventDefault();
     if (editingPlan) {
       updatePlan();
     } else {
@@ -206,186 +202,86 @@ const DirectorPlanner = () => {
     }
   };
 
-  const PlanCard = ({ plan, index }) => (
-    <Draggable draggableId={plan.id} index={index}>
-      {(provided, snapshot) => (
-        <div
-          ref={provided.innerRef}
-          {...provided.draggableProps}
-          className={`bg-white rounded-lg border p-3 group transition-shadow ${
-            snapshot.isDragging
-              ? 'border-gray-300 shadow-lg'
-              : 'border-gray-200 hover:border-gray-300'
-          }`}
-        >
-          <div className="flex items-start gap-2">
-            <div
-              {...provided.dragHandleProps}
-              className="pt-0.5 text-gray-300 hover:text-gray-400 cursor-grab active:cursor-grabbing flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
-            >
-              <GripVertical className="h-3.5 w-3.5" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <h4 className="text-sm text-gray-900 leading-snug line-clamp-2">{plan.title}</h4>
-              {plan.notes && (
-                <p className="text-xs text-gray-400 mt-1 line-clamp-2">{plan.notes}</p>
-              )}
-            </div>
-          </div>
-          <div className="flex items-center justify-end gap-0.5 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
-            <button
-              onClick={() => openEditModal(plan)}
-              className="p-1 rounded hover:bg-gray-100"
-              title="Edit"
-            >
-              <Pencil className="h-3 w-3 text-gray-400" />
-            </button>
-            <button
-              onClick={() => deletePlan(plan.id)}
-              disabled={deletingId === plan.id}
-              className="p-1 rounded hover:bg-gray-100"
-              title="Delete"
-            >
-              <Trash2 className="h-3 w-3 text-gray-400" />
-            </button>
-          </div>
-        </div>
-      )}
-    </Draggable>
-  );
-
-  const KanbanColumn = ({ status }) => {
-    const config = STATUS_CONFIG[status];
-    const columnPlans = plans
-      .filter(p => p.status === status)
-      .sort((a, b) => a.position - b.position);
-
-    return (
-      <div className="flex flex-col min-w-0">
-        <div className="flex items-center justify-between px-1 mb-3">
-          <h3 className="text-xs font-medium text-gray-500 uppercase tracking-wide">{config.label}</h3>
-          <span className="text-xs text-gray-400 tabular-nums">{columnPlans.length}</span>
-        </div>
-        <Droppable droppableId={status}>
-          {(provided, snapshot) => (
-            <div
-              ref={provided.innerRef}
-              {...provided.droppableProps}
-              className={`space-y-2 flex-1 min-h-[120px] rounded-lg p-1 transition-colors ${
-                snapshot.isDraggingOver ? 'bg-gray-50' : ''
-              }`}
-              style={{ maxHeight: '60vh', overflowY: 'auto' }}
-            >
-              {columnPlans.map((plan, index) => (
-                <PlanCard key={plan.id} plan={plan} index={index} />
-              ))}
-              {provided.placeholder}
-              {columnPlans.length === 0 && !snapshot.isDraggingOver && (
-                <p className="text-xs text-gray-300 text-center py-8">Empty</p>
-              )}
-            </div>
-          )}
-        </Droppable>
-      </div>
-    );
-  };
+  const close = () => { setModalOpen(false); resetForm(); };
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-4">
-        <p className="text-sm text-gray-500">{plans.length} plans</p>
-        <button
-          onClick={openCreateModal}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm text-gray-600 hover:text-gray-900 border border-gray-200 rounded-lg hover:border-gray-300 transition-colors"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          New
-        </button>
-      </div>
+    <>
+      <PageHead title="Planner" sub="Your own list of school projects. Drag a card to move it.">
+        <button onClick={openCreateModal} className={BTN}>Add task</button>
+      </PageHead>
 
       {loading ? (
-        <div className="flex items-center justify-center py-16">
-          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-gray-400"></div>
-        </div>
+        <p className="mt-6 text-sm text-gray-500">Loading…</p>
       ) : (
         <DragDropContext onDragEnd={onDragEnd}>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {STATUSES.map(status => (
-              <KanbanColumn key={status} status={status} />
-            ))}
+          <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4">
+            {STATUSES.map((status) => {
+              const list = plans.filter((p) => p.status === status).sort((a, b) => a.position - b.position);
+              return (
+                <div key={status} className="flex min-w-0 flex-col">
+                  <p className="mb-2 px-1 text-xs font-medium text-gray-500">{STATUS_CONFIG[status].label} · {list.length}</p>
+                  <Droppable droppableId={status}>
+                    {(provided, snapshot) => (
+                      <div
+                        ref={provided.innerRef}
+                        {...provided.droppableProps}
+                        className={`min-h-[140px] flex-1 space-y-2 overflow-y-auto rounded-lg p-1 ${snapshot.isDraggingOver ? 'bg-gray-100' : 'bg-gray-50'}`}
+                        style={{ maxHeight: '65vh' }}
+                      >
+                        {list.map((plan, index) => (
+                          <Draggable key={plan.id} draggableId={plan.id} index={index}>
+                            {(drag, snap) => (
+                              <div
+                                ref={drag.innerRef}
+                                {...drag.draggableProps}
+                                className={`${CARD} group p-3 ${snap.isDragging ? 'shadow-lg' : ''} ${status === 'done' ? 'text-gray-500' : ''}`}
+                              >
+                                <div className="flex items-start gap-2">
+                                  <div {...drag.dragHandleProps} className="flex-none cursor-grab pt-0.5 text-gray-300 hover:text-gray-500" aria-label="Drag">
+                                    <GripVertical className="h-3.5 w-3.5" />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-sm font-medium leading-snug">{plan.title}</p>
+                                    {plan.notes && <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs text-gray-500">{plan.notes}</p>}
+                                  </div>
+                                </div>
+                                <div className="mt-2 flex justify-end gap-3 text-xs text-gray-400 opacity-0 group-hover:opacity-100 focus-within:opacity-100">
+                                  <button onClick={() => openEditModal(plan)} className="hover:text-gray-900">Edit</button>
+                                  <button onClick={() => deletePlan(plan.id)} disabled={deletingId === plan.id} className="hover:text-red-700">Delete</button>
+                                </div>
+                              </div>
+                            )}
+                          </Draggable>
+                        ))}
+                        {provided.placeholder}
+                        {list.length === 0 && !snapshot.isDraggingOver && <p className="py-8 text-center text-xs text-gray-400">Empty</p>}
+                      </div>
+                    )}
+                  </Droppable>
+                </div>
+              );
+            })}
           </div>
         </DragDropContext>
       )}
 
       {modalOpen && (
-        <div
-          className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4"
-          onClick={() => { setModalOpen(false); resetForm(); }}
-        >
-          <div
-            className="bg-white rounded-lg w-full max-w-md shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-5 pt-5">
-              <h3 className="text-sm font-medium text-gray-900">
-                {editingPlan ? 'Edit Plan' : 'New Plan'}
-              </h3>
-              <button
-                onClick={() => { setModalOpen(false); resetForm(); }}
-                className="text-gray-400 hover:text-gray-600"
-              >
-                <XIcon className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="p-5 space-y-3">
-              <div>
-                <label htmlFor="plan-title" className="block text-sm text-gray-600 mb-1">Title</label>
-                <input
-                  id="plan-title"
-                  type="text"
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  placeholder="What needs to be done?"
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-gray-400"
-                  autoFocus
-                  required
-                />
-              </div>
-
-              <div>
-                <label htmlFor="plan-notes" className="block text-sm text-gray-600 mb-1">Notes</label>
-                <textarea
-                  id="plan-notes"
-                  value={formData.notes}
-                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                  placeholder="Details..."
-                  rows={3}
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:border-gray-400 resize-none"
-                />
-              </div>
-
-              <div className="flex gap-2 pt-1">
-                <button
-                  type="submit"
-                  disabled={!formData.title.trim() || saving}
-                  className="px-4 py-2 text-sm bg-gray-900 text-white rounded-lg hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {saving ? 'Saving...' : (editingPlan ? 'Update' : 'Create')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setModalOpen(false); resetForm(); }}
-                  className="px-4 py-2 text-sm text-gray-600 hover:text-gray-900"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <Modal title={editingPlan ? 'Edit task' : 'Add task'} onClose={close}
+          footer={(
+            <>
+              <button type="button" onClick={close} className={BTN_2}>Cancel</button>
+              <button type="button" onClick={handleSubmit} disabled={!formData.title.trim() || saving} className={BTN}>{saving ? 'Saving…' : 'Save'}</button>
+            </>
+          )}>
+          <label className="block"><span className={LABEL}>Title</span>
+            <input value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} className={INPUT} autoFocus />
+          </label>
+          <label className="block"><span className={LABEL}>Notes</span>
+            <textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} rows={4} className={INPUT} />
+          </label>
+        </Modal>
       )}
-    </div>
+    </>
   );
 };
 

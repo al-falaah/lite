@@ -54,6 +54,15 @@ const FIELDS = {
   quote: { label: 'Quote', kind: 'area', rows: 3, hint: 'Put [brackets] around the words to colour.' },
   attribution: { label: 'Said by', kind: 'text' },
   footer: { label: 'Under the logo', kind: 'text' },
+  word: { label: 'Word in Arabic', kind: 'text', ar: true },
+  wordMeaning: { label: 'Translation', kind: 'text' },
+  wordNote: { label: 'Grammar note', kind: 'text', hint: 'Optional, e.g. noun · plural كُتُب' },
+  ex1Ar: { label: 'Example 1 in Arabic', kind: 'area', rows: 2, ar: true },
+  ex1En: { label: 'Example 1 meaning', kind: 'text' },
+  ex2Ar: { label: 'Example 2 in Arabic', kind: 'area', rows: 2, ar: true },
+  ex2En: { label: 'Example 2 meaning', kind: 'text' },
+  ex3Ar: { label: 'Example 3 in Arabic', kind: 'area', rows: 2, ar: true },
+  ex3En: { label: 'Example 3 meaning', kind: 'text' },
 };
 
 const TEMPLATES = [
@@ -81,6 +90,16 @@ const TEMPLATES = [
     id: 'quote', name: 'Quote',
     fields: ['kicker', 'arabic', 'quote', 'attribution', 'reference'],
     sample: { kicker: 'From the scholars', arabic: '', quote: 'Write the quote here. [Colour] the key words.', attribution: 'Name of the scholar', reference: 'Book, volume and page' },
+  },
+  {
+    id: 'vocab', name: 'Vocabulary',
+    fields: ['kicker', 'word', 'wordMeaning', 'wordNote', 'ex1Ar', 'ex1En', 'ex2Ar', 'ex2En', 'ex3Ar', 'ex3En', 'footer'],
+    sample: {
+      kicker: 'Word of the week', word: 'كِتَابٌ', wordMeaning: 'book', wordNote: 'noun · plural: كُتُبٌ',
+      ex1Ar: 'هٰذَا كِتَابٌ', ex1En: 'This is a book.',
+      ex2Ar: 'قَرَأْتُ الْكِتَابَ', ex2En: 'I read the book.',
+      ex3Ar: '', ex3En: '', footer: '',
+    },
   },
   {
     id: 'milestone', name: 'Milestone',
@@ -173,6 +192,34 @@ function Poster({ tpl, f, theme, size, arFont, arches }) {
           {f.termAr && <span dir="rtl" lang="ar" style={{ fontFamily: arFont.css, fontSize: 104 * s, color: t.ink }}>{ar(f.termAr)}</span>}
         </div>
         <p style={{ margin: `${36 * s}px 0 0`, fontWeight: 600, fontSize: fit(f.definition, 52 * s, 80, 0.6, 0.006), lineHeight: 1.3, letterSpacing: '-0.015em', color: t.ink, maxWidth: textW }}>{f.definition}</p>
+      </>
+    );
+  } else if (tpl.id === 'vocab') {
+    const examples = [[f.ex1Ar, f.ex1En], [f.ex2Ar, f.ex2En], [f.ex3Ar, f.ex3En]].filter(([x, y]) => x || y);
+    const k = examples.length > 2 ? 0.82 : 1; // three examples: smaller type
+    // The grammar note may mix English and Arabic: give the Arabic runs the Arabic font.
+    const mixed = (text) => String(text || '').split(/([؀-ۿ][؀-ۿ\s]*[؀-ۿ])/g).map((part, i) => (
+      /[؀-ۿ]/.test(part)
+        ? <span key={i} dir="rtl" lang="ar" style={{ fontFamily: arFont.css, fontSize: '1.2em' }}>{ar(part)}</span>
+        : <span key={i}>{part}</span>));
+    top = (
+      <>
+        {kicker}
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: `0 ${36 * s}px`, marginTop: 40 * s, maxWidth: w - 2 * pad }}>
+          <h2 style={{ margin: 0, fontWeight: 800, fontSize: fit(f.wordMeaning, 96 * s * k, 10, 0.5, 0.03), letterSpacing: '-0.035em', color: t.ink }}>{f.wordMeaning}</h2>
+          {f.word && <span dir="rtl" lang="ar" style={{ fontFamily: arFont.css, fontSize: fit(f.word, 132 * s * k, 8, 0.5, 0.04), lineHeight: 1.4, color: t.accent }}>{ar(f.word)}</span>}
+        </div>
+        {f.wordNote && <p style={{ margin: `${8 * s}px 0 0`, fontSize: 30 * s, color: t.soft }}>{mixed(f.wordNote)}</p>}
+        {examples.length > 0 && (
+          <div style={{ marginTop: 44 * s * k, maxWidth: bottomW }}>
+            {examples.map(([exAr, exEn], i) => (
+              <div key={i} style={{ borderTop: `${Math.max(1, 2 * s)}px solid ${t.rule}`, padding: `${22 * s * k}px 0` }}>
+                {exAr && <p dir="rtl" lang="ar" style={{ margin: 0, fontFamily: arFont.css, fontSize: fit(exAr, 62 * s * k, 24, 0.55, 0.012), lineHeight: 1.6, color: t.ink, textAlign: 'right' }}>{ar(exAr)}</p>}
+                {exEn && <p style={{ margin: `${4 * s}px 0 0`, fontSize: fit(exEn, 34 * s * k, 40, 0.7, 0.006), lineHeight: 1.35, color: t.soft }}>{exEn}</p>}
+              </div>
+            ))}
+          </div>
+        )}
       </>
     );
   } else if (tpl.id === 'quote') {
