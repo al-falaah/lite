@@ -1,6 +1,6 @@
-// One-off for referral program v2: switch off every active Stripe promotion
-// code on the REFERRAL_25_OFF coupon that does not belong to an active
-// referral_members row. The old codes were made for every student with a
+// One-off for referral program v2: switch off every active promotion code on
+// the old REFERRAL_25_OFF coupon (100-use limit), and any code on the new
+// REFERRAL_25_FIRST coupon that does not belong to an active referral_members row. The old codes were made for every student with a
 // 10-use cap; from v2 a code is created (uncapped, first-time customers only)
 // when the student joins from the portal.
 //
@@ -11,7 +11,8 @@
 import Stripe from 'stripe';
 import { adminClient } from './_lib/supabase.js';
 
-const COUPON = 'REFERRAL_25_OFF';
+const OLD_COUPON = 'REFERRAL_25_OFF';
+const COUPON = 'REFERRAL_25_FIRST';
 const apply = process.argv.includes('--apply');
 
 if (!process.env.STRIPE_SECRET_KEY) {
@@ -31,10 +32,10 @@ async function run() {
 
   let checked = 0;
   let off = 0;
-  for await (const pc of stripe.promotionCodes.list({ coupon: COUPON, active: true, limit: 100 })) {
+  for (const coupon of [OLD_COUPON, COUPON]) for await (const pc of stripe.promotionCodes.list({ coupon, active: true, limit: 100 })) {
     checked++;
     const uncapped = pc.max_redemptions == null && pc.restrictions?.first_time_transaction === true;
-    if (keep.has(pc.code.toUpperCase()) && uncapped) continue;
+    if (coupon === COUPON && keep.has(pc.code.toUpperCase()) && uncapped) continue;
     off++;
     console.log(`${apply ? 'Deactivating' : 'Would deactivate'} ${pc.code} (${pc.id}, used ${pc.times_redeemed}/${pc.max_redemptions ?? '∞'})`);
     if (apply) await stripe.promotionCodes.update(pc.id, { active: false });

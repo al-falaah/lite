@@ -4,7 +4,9 @@
 // src/content/referralTerms.js.
 
 export const TERMS_VERSION = '2026-12-07'
-export const REFERRAL_COUPON = 'REFERRAL_25_OFF'
+// 25% off, duration once, no redemption limit. Replaces REFERRAL_25_OFF,
+// which had a 100-use limit that Stripe does not allow changing.
+export const REFERRAL_COUPON = 'REFERRAL_25_FIRST'
 
 // Text used in the removal email. Keys match the director's reason picker.
 export const REMOVAL_REASONS: Record<string, string> = {
