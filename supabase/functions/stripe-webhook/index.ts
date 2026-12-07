@@ -468,9 +468,10 @@ serve(async (req) => {
     if (event.type === 'charge.refunded' || event.type === 'charge.dispute.created') {
       try {
         const obj = event.data.object
-        const charge = event.type === 'charge.refunded'
-          ? obj
-          : await stripe.charges.retrieve(typeof obj.charge === 'string' ? obj.charge : obj.charge?.id)
+        // Re-fetch with the SDK's API version: the endpoint's newer event
+        // payloads no longer include charge.invoice.
+        const chargeId = event.type === 'charge.refunded' ? obj.id : (typeof obj.charge === 'string' ? obj.charge : obj.charge?.id)
+        const charge = chargeId ? await stripe.charges.retrieve(chargeId) : null
         const fullyRefunded = event.type !== 'charge.refunded' || charge.refunded === true
         if (charge && fullyRefunded) {
           let query = null
