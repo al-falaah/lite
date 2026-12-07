@@ -1,9 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Play, Pause, Trash2 } from 'lucide-react';
 
-export default function VoiceNote({ audioUrl, color = 'emerald', onDelete, compact = false }) {
+// knownDuration: seconds, for a fresh recording whose file has no duration yet.
+// onPlay: called the first time playback starts.
+export default function VoiceNote({ audioUrl, color = 'emerald', onDelete, compact = false, knownDuration, onPlay }) {
   const [playing, setPlaying] = useState(false);
-  const [duration, setDuration] = useState(0);
+  const [duration, setDuration] = useState(knownDuration || 0);
+  const playedRef = useRef(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [dragging, setDragging] = useState(false);
   const audioRef = useRef(null);
@@ -14,10 +17,26 @@ export default function VoiceNote({ audioUrl, color = 'emerald', onDelete, compa
     const audio = new Audio();
     audio.preload = 'metadata';
 
+    // Chrome's MediaRecorder WebM files report duration Infinity until the
+    // whole file is read; seeking far past the end makes it compute it.
+    let probing = false;
     const onMeta = () => {
+      if (audio.duration === Infinity && !probing) {
+        probing = true;
+        audio.currentTime = 1e101;
+        return;
+      }
       if (audio.duration && isFinite(audio.duration)) setDuration(audio.duration);
     };
-    const onTime = () => { if (!dragging) setCurrentTime(audio.currentTime); };
+    const onTime = () => {
+      if (probing) {
+        probing = false;
+        if (isFinite(audio.duration)) setDuration(audio.duration);
+        audio.currentTime = 0;
+        return;
+      }
+      if (!dragging) setCurrentTime(audio.currentTime);
+    };
     const onEnd = () => { setPlaying(false); setCurrentTime(0); };
 
     audio.addEventListener('loadedmetadata', onMeta);
@@ -38,10 +57,17 @@ export default function VoiceNote({ audioUrl, color = 'emerald', onDelete, compa
   }, [audioUrl]);
 
   const togglePlay = () => {
-    if (!audioRef.current) return;
-    if (playing) audioRef.current.pause();
-    else audioRef.current.play();
-    setPlaying(!playing);
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (playing) {
+      audio.pause();
+      setPlaying(false);
+      return;
+    }
+    audio.play().then(() => {
+      setPlaying(true);
+      if (!playedRef.current) { playedRef.current = true; onPlay?.(); }
+    }).catch((e) => console.error('Playback failed:', e));
   };
 
   // Seek by click or drag

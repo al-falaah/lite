@@ -1,12 +1,15 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../../services/supabase';
 import { toast } from 'sonner';
-import { Mic, Send, Square, RotateCcw, Clock, Check } from 'lucide-react';
+import { Mic, Send, Square, RotateCcw, Clock, Check, Pause, Play } from 'lucide-react';
 import * as M from '../../design/mashq';
 import { SpecLabel } from './mashq/Sheet';
 import VoiceNote from '../common/VoiceNote';
+import PassageView from '../recitation/PassageView';
+import PassagePicker from '../recitation/PassagePicker';
+import useRecorder, { fmtTime, audioExt } from '../../hooks/useRecorder';
+import { fetchHistory, passageColumns, nextLevel, MAX_LEVEL } from '../../services/recitationPassages';
 
-// Number of bars in the live input-level meter (the drilled-strokes motif).
 const METER_BARS = 28;
 
 const GRADE_LABELS = {
@@ -16,88 +19,80 @@ const GRADE_LABELS = {
   needs_improvement: 'Needs improvement',
 };
 
-const MAX_SECONDS = 900;
-
 /**
- * Reading practice — student side.
+ * Reading practice, student side.
  *
- * One active recitation per (student, program). The student picks a passage,
- * records a reading, and submits. Teacher reviews on their end. Once reviewed,
- * the student sees their grade + written feedback + optional voice note.
- *
- * Design (Mashq world): a paper "recitation sheet", one station per state —
- * ready → reading & recording (the passage in Amirī Qurʾān, front and centre,
- * with a live input-level meter + mono timer docked below) → review-before-send
- * → awaiting teacher → reviewed (grade, written feedback, voice notes). Status
- * is a mono specimen readout; the one teal accent sits on each station's
- * primary action. The record indicator is a calm inked pulse, never flashing red.
+ * One active recitation per (student, program). The passage is a Qur'an
+ * reference (sūrah + āyāt) chosen by the teacher or by the student from a
+ * suggestion that grows longer as the student's grades improve. The student
+ * records (no time limit, pause/resume), listens back, and sends it. After the
+ * teacher grades it, the recording is deleted to save space; the grade,
+ * written feedback and teacher's voice note remain.
  */
 export default function RecitationPractice({ studentId, programId, teacherId }) {
   const [rec, setRec] = useState(null);
+  const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [passage, setPassage] = useState('');
   const [showStart, setShowStart] = useState(false);
-  const [recording, setRecording] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
-  const [blob, setBlob] = useState(null);
-  const [blobUrl, setBlobUrl] = useState(null);
+  const [starting, setStarting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [studentUrl, setStudentUrl] = useState(null);
   const [teacherUrl, setTeacherUrl] = useState(null);
-  const [_feedbackSeen, setFeedbackSeen] = useState(false);
   const [teacherRecording, setTeacherRecording] = useState(false);
-
-  const [level, setLevel] = useState(0); // 0..1 live input level for the meter
-
-  const mrRef = useRef(null);
-  const chunks = useRef([]);
-  const timer = useRef(null);
   const broadcastRef = useRef(null);
-  const audioCtxRef = useRef(null);
-  const analyserRef = useRef(null);
-  const rafRef = useRef(null);
 
-  // Broadcast the recording flag. Uses httpSend (REST) when available — send()
-  // silently falls back to REST with a deprecation warning when the socket
-  // isn't joined (e.g. during unmount cleanup); httpSend is the explicit form.
-  const sendRecordingFlag = (active) => {
+  // Tell the teacher's screen when the student is recording.
+  const sendRecordingFlag = useCallback((active) => {
     const ch = broadcastRef.current;
     if (!ch) return;
     const payload = { role: 'student', active };
     try {
-      // httpSend(event, payload) — positional signature, unlike send()'s
-      // message object. Falls back to send() on older realtime-js versions.
-      if (typeof ch.httpSend === 'function') {
-        Promise.resolve(ch.httpSend('recording', payload)).catch(() => {});
-      } else {
-        ch.send({ type: 'broadcast', event: 'recording', payload });
-      }
-    } catch { /* non-fatal signal */ }
-  };
+      if (typeof ch.httpSend === 'function') Promise.resolve(ch.httpSend('recording', payload)).catch(() => {});
+      else ch.send({ type: 'broadcast', event: 'recording', payload });
+    } catch { /* non-fatal */ }
+  }, []);
 
-  useEffect(() => {
-    if (studentId && programId) load();
-    return () => stopRec();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const recorder = useRecorder({ onStateChange: (s) => sendRecordingFlag(s === 'recording' || s === 'paused') });
+
+  const load = useCallback(async () => {
+    try {
+      const rows = await fetchHistory(studentId, programId);
+      const latest = rows[0] ? (await supabase.from('recitations').select('*').eq('id', rows[0].id).single()).data : null;
+      setHistory(rows);
+      setRec(latest);
+      setStudentUrl(null);
+      setTeacherUrl(null);
+      if (latest?.status === 'reviewed' && !latest.feedback_seen_at) {
+        supabase.from('recitations').update({ feedback_seen_at: new Date().toISOString() }).eq('id', latest.id).then(() => {});
+      }
+      if (latest?.student_audio_url) {
+        const { data: s } = await supabase.storage.from('recitations').createSignedUrl(latest.student_audio_url, 3600);
+        if (s?.signedUrl) setStudentUrl(s.signedUrl);
+      }
+      if (latest?.teacher_audio_url) {
+        const { data: s } = await supabase.storage.from('recitations').createSignedUrl(latest.teacher_audio_url, 3600);
+        if (s?.signedUrl) setTeacherUrl(s.signedUrl);
+      }
+    } catch (e) {
+      console.error('load recitation:', e);
+    } finally {
+      setLoading(false);
+    }
   }, [studentId, programId]);
 
+  useEffect(() => { if (studentId && programId) load(); }, [studentId, programId, load]);
+
   useEffect(() => {
-    if (!studentId || !programId) return;
+    if (!studentId || !programId) return undefined;
     const channel = supabase
       .channel(`rec-student-${studentId}-${programId}`)
-      .on('postgres_changes', {
-        event: '*',
-        schema: 'public',
-        table: 'recitations',
-        filter: `student_id=eq.${studentId}`,
-      }, () => { load(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'recitations', filter: `student_id=eq.${studentId}` }, () => { load(); })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [studentId, programId]);
+  }, [studentId, programId, load]);
 
   useEffect(() => {
-    if (!studentId || !programId) return;
+    if (!studentId || !programId) return undefined;
     const ch = supabase.channel(`rec-live-${studentId}-${programId}`);
     ch.on('broadcast', { event: 'recording' }, ({ payload }) => {
       if (payload?.role === 'teacher') setTeacherRecording(payload.active);
@@ -106,160 +101,56 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
     return () => { supabase.removeChannel(ch); broadcastRef.current = null; };
   }, [studentId, programId]);
 
-  const load = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('recitations')
-        .select('*')
-        .eq('student_id', studentId)
-        .eq('program_id', programId)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (error) throw error;
-      setRec(data);
-      setStudentUrl(null);
-      setTeacherUrl(null);
-      setFeedbackSeen(!!data?.feedback_seen_at);
-      if (data?.status === 'reviewed' && !data?.feedback_seen_at) {
-        supabase.from('recitations').update({ feedback_seen_at: new Date().toISOString() }).eq('id', data.id).then(() => {
-          setFeedbackSeen(true);
-        });
-      }
-      if (data?.student_audio_url) {
-        const { data: s } = await supabase.storage.from('recitations').createSignedUrl(data.student_audio_url, 600);
-        if (s?.signedUrl) setStudentUrl(s.signedUrl);
-      }
-      if (data?.teacher_audio_url) {
-        const { data: s } = await supabase.storage.from('recitations').createSignedUrl(data.teacher_audio_url, 600);
-        if (s?.signedUrl) setTeacherUrl(s.signedUrl);
-      }
-    } catch (e) {
-      console.error('load recitation:', e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const cleanupOld = async () => {
+  // Remove the audio of the current row. An unrecorded row is deleted outright;
+  // a graded one is kept (without audio) as history.
+  const clearCurrent = async () => {
     if (!rec) return;
     const files = [rec.student_audio_url, rec.teacher_audio_url].filter(Boolean);
     if (files.length) await supabase.storage.from('recitations').remove(files);
-    await supabase.from('recitations').delete().eq('id', rec.id);
+    if (rec.status === 'assigned') {
+      await supabase.from('recitations').delete().eq('id', rec.id);
+    } else if (files.length) {
+      await supabase.from('recitations').update({ student_audio_url: null, teacher_audio_url: null }).eq('id', rec.id);
+    }
   };
 
-  const handleStart = async () => {
-    if (!passage.trim()) return;
+  const handleStart = async (p) => {
+    setStarting(true);
     try {
-      if (rec) await cleanupOld();
-      const row = { student_id: studentId, program_id: programId, passage: passage.trim(), status: 'assigned' };
+      await clearCurrent();
+      const row = { student_id: studentId, program_id: programId, status: 'assigned', ...passageColumns(p) };
       if (teacherId) row.teacher_id = teacherId;
       const { error } = await supabase.from('recitations').insert(row);
       if (error) throw error;
-      setPassage('');
       setShowStart(false);
-      toast.success('Ready — record your reading');
+      toast.success('Passage set. Record when ready.');
       load();
     } catch (e) {
       console.error(e);
-      toast.error('Failed to create');
+      toast.error('Could not set the passage');
+    } finally {
+      setStarting(false);
     }
-  };
-
-  const startRec = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, sampleRate: 48000, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
-      const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-        ? 'audio/webm;codecs=opus'
-        : MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4';
-      const mr = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 48000 });
-      chunks.current = [];
-      mr.ondataavailable = (e) => { if (e.data.size > 0) chunks.current.push(e.data); };
-      mr.onstop = () => {
-        stream.getTracks().forEach(t => t.stop());
-        const b = new Blob(chunks.current, { type: mime });
-        setBlob(b);
-        setBlobUrl(URL.createObjectURL(b));
-      };
-      mrRef.current = mr;
-
-      // Live input-level meter via Web Audio (drives the drilled-strokes bars).
-      try {
-        const Ctx = window.AudioContext || window.webkitAudioContext;
-        const ctx = new Ctx();
-        const src = ctx.createMediaStreamSource(stream);
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 256;
-        src.connect(analyser);
-        audioCtxRef.current = ctx;
-        analyserRef.current = analyser;
-        const buf = new Uint8Array(analyser.frequencyBinCount);
-        const tick = () => {
-          analyser.getByteTimeDomainData(buf);
-          let sum = 0;
-          for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
-          const rms = Math.sqrt(sum / buf.length);
-          setLevel(Math.min(1, rms * 3.2)); // scale so normal speech reads well
-          rafRef.current = requestAnimationFrame(tick);
-        };
-        tick();
-      } catch { /* meter is decorative; recording still works without it */ }
-
-      mr.start(1000);
-      setRecording(true);
-      setElapsed(0);
-      setBlob(null);
-      setBlobUrl(null);
-      sendRecordingFlag(true);
-      timer.current = setInterval(() => {
-        setElapsed(p => { if (p >= MAX_SECONDS - 1) { stopRec(); return MAX_SECONDS; } return p + 1; });
-      }, 1000);
-    } catch (e) {
-      console.error(e);
-      toast.error('Microphone access denied');
-    }
-  };
-
-  const stopRec = () => {
-    if (timer.current) { clearInterval(timer.current); timer.current = null; }
-    if (mrRef.current?.state === 'recording') mrRef.current.stop();
-    if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
-    if (audioCtxRef.current) { audioCtxRef.current.close().catch(() => {}); audioCtxRef.current = null; }
-    analyserRef.current = null;
-    setLevel(0);
-    setRecording(false);
-    sendRecordingFlag(false);
-  };
-
-  const discard = () => {
-    if (blobUrl) URL.revokeObjectURL(blobUrl);
-    setBlob(null);
-    setBlobUrl(null);
-    setElapsed(0);
-    chunks.current = [];
-    sendRecordingFlag(false);
   };
 
   const submit = async () => {
-    if (!blob || !rec) return;
+    if (!recorder.blob || !rec) return;
     setUploading(true);
     try {
-      const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
-      const path = studentId + '/' + rec.id + '/student.' + ext;
-      const { error: ue } = await supabase.storage.from('recitations').upload(path, blob, { contentType: blob.type, upsert: true });
+      const type = recorder.blob.type.split(';')[0] || 'audio/webm';
+      const path = `${studentId}/${rec.id}/student.${audioExt(type)}`;
+      const { error: ue } = await supabase.storage.from('recitations').upload(path, recorder.blob, { contentType: type, upsert: true });
       if (ue) throw ue;
       const { error: de } = await supabase.from('recitations').update({
         student_audio_url: path, status: 'submitted', submitted_at: new Date().toISOString(),
       }).eq('id', rec.id);
       if (de) throw de;
-      discard();
-      toast.success('Voice note sent');
+      recorder.reset();
+      toast.success('Sent to your teacher');
       load();
     } catch (e) {
       console.error(e);
-      toast.error('Failed to send');
+      toast.error('Could not send. Your recording is still here; try again.');
     } finally {
       setUploading(false);
     }
@@ -269,41 +160,22 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
     if (!rec?.student_audio_url) return;
     try {
       await supabase.storage.from('recitations').remove([rec.student_audio_url]);
-      await supabase.from('recitations').update({
-        student_audio_url: null, status: 'assigned', submitted_at: null,
-      }).eq('id', rec.id);
-      toast.success('Voice note deleted');
+      await supabase.from('recitations').update({ student_audio_url: null, status: 'assigned', submitted_at: null }).eq('id', rec.id);
+      toast.success('Recording deleted. You can record again.');
       load();
     } catch (e) {
       console.error(e);
-      toast.error('Failed to delete');
+      toast.error('Could not delete');
     }
   };
 
-  const deleteAll = async () => {
-    if (!rec) return;
+  const discardPassage = async () => {
     try {
-      await cleanupOld();
-      setRec(null);
-      setStudentUrl(null);
-      setTeacherUrl(null);
-      toast.success('Removed');
+      await clearCurrent();
+      toast.success('Passage removed');
+      load();
     } catch (e) { console.error(e); }
   };
-
-  const fmt = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-
-  // Is the passage Arabic? (render it in the KFGQPC mushaf font, RTL, when so)
-  const isArabic = (t) => /[؀-ۿ]/.test(t || '');
-  const PassageText = ({ text, size = 'text-2xl sm:text-[1.9rem]' }) => (
-    isArabic(text) ? (
-      <p dir="rtl" className={`font-quran ${size} leading-[2] text-[var(--mq-ink)]`}>
-        {text}
-      </p>
-    ) : (
-      <p className="text-base font-semibold text-[var(--mq-ink)]">{text}</p>
-    )
-  );
 
   if (loading) {
     return (
@@ -315,138 +187,127 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
   }
 
   const status = rec?.status;
+  const { state, elapsed, level, blob, blobUrl } = recorder;
+  const busy = state === 'recording' || state === 'paused';
 
-  // Header status readout (mono specimen label + measured state)
-  let statusText = 'Ready when you are';
+  let statusText = 'No passage yet';
   let statusTone = 'text-[var(--mq-ink-faint)]';
-  if (showStart) { statusText = 'New practice'; }
-  else if (status === 'assigned') { statusText = recording ? 'Recording' : (blob ? 'Review your reading' : 'Ready to record'); statusTone = 'text-[var(--mq-accent)]'; }
+  if (showStart) statusText = 'Choose a passage';
+  else if (status === 'assigned') { statusText = state === 'recording' ? 'Recording' : state === 'paused' ? 'Paused' : blob ? 'Listen, then send' : 'Ready to record'; statusTone = 'text-[var(--mq-accent)]'; }
   else if (status === 'submitted') { statusText = 'With your teacher'; statusTone = 'text-[var(--mq-warn)]'; }
   else if (status === 'reviewed') { statusText = 'Reviewed'; statusTone = 'text-[var(--mq-accent)]'; }
 
+  const levelLine = rec?.level ? `Level ${rec.level} of ${MAX_LEVEL}` : null;
+
   return (
     <section className={`${M.SHEET} overflow-hidden`}>
-
-      {/* Header — mono status readout on the sheet's ruled top */}
       <div className="px-5 sm:px-6 py-3.5 border-b border-[var(--mq-rule-soft)] flex items-center justify-between gap-3">
         <div className="flex items-baseline gap-2.5 min-w-0">
-                    <span className="font-['JetBrains_Mono',monospace] text-[11px] uppercase tracking-[0.16em] text-[var(--mq-ink-faint)]">Reading practice</span>
+          <span className="text-sm font-semibold text-[var(--mq-ink)]">Recitation</span>
           <span className="text-[var(--mq-rule-strong)]">·</span>
-          <span className={`font-['JetBrains_Mono',monospace] text-[11px] uppercase tracking-[0.12em] ${statusTone}`}>{statusText}</span>
+          <span className={`text-sm ${statusTone}`}>{statusText}</span>
         </div>
-        {status === 'reviewed' && !showStart && (
+        {(status === 'reviewed' || !rec) && !showStart && (
           <button onClick={() => setShowStart(true)} className={M.BTN_SECONDARY + ' !py-1.5 !px-3'}>
-            New practice
+            {rec ? 'Next passage' : 'Choose a passage'}
           </button>
         )}
       </div>
 
-      {/* Screen-reader live announcement of the recording/state moment */}
-      <p className="sr-only" aria-live="polite">
-        {recording ? `Recording, ${fmt(elapsed)}` : blob ? 'Recording ready to review' : statusText}
-      </p>
+      <p className="sr-only" aria-live="polite">{state === 'recording' ? `Recording, ${fmtTime(elapsed)}` : statusText}</p>
 
-      {/* === Ready / Start station === */}
-      {(!rec || showStart) && !recording && !blob && (
-        <div className="px-5 sm:px-6 py-8">
-          {!showStart ? (
-            <div className="text-center">
-              <div className="mx-auto mb-4 h-14 w-14 rounded-[6px] bg-[var(--mq-paper-sunk)] border border-[var(--mq-rule)] flex items-center justify-center">
-                <Mic className="h-6 w-6 text-[var(--mq-ink-ghost)]" strokeWidth={1.75} />
-              </div>
-              <h3 className="font-sans font-semibold text-[var(--mq-ink)]">No active practice</h3>
-              <p className="mt-1.5 text-sm text-[var(--mq-ink-soft)] max-w-sm mx-auto">
-                Choose a passage to read aloud; record it, and it goes to your teacher for review.
-              </p>
-              <button onClick={() => setShowStart(true)} className={`${M.BTN_PRIMARY} mt-5`}>
-                <Mic className="h-4 w-4" /> Start a reading
-              </button>
-            </div>
-          ) : (
-            <div className="max-w-lg mx-auto space-y-3">
-              <label className="block">
-                <SpecLabel>What are you reading?</SpecLabel>
-                <input
-                  type="text"
-                  value={passage}
-                  onChange={(e) => setPassage(e.target.value)}
-                  placeholder="e.g. Surah Al-Fātiḥah, or paste the āyah"
-                  onKeyDown={(e) => e.key === 'Enter' && handleStart()}
-                  className="mt-1.5 w-full text-sm text-[var(--mq-ink)] placeholder-[var(--mq-ink-ghost)] border border-[var(--mq-rule-strong)] rounded-[3px] px-3 py-2.5 bg-[var(--mq-paper-raised)] focus:border-[var(--mq-accent)] focus:outline-none mashq-focus"
-                />
-              </label>
-              <div className="flex justify-end gap-2">
-                <button onClick={() => { setShowStart(false); setPassage(''); }} className={M.BTN_SECONDARY}>Cancel</button>
-                <button onClick={handleStart} disabled={!passage.trim()} className={M.BTN_PRIMARY}>Set passage</button>
-              </div>
-            </div>
-          )}
+      {/* Choose a passage */}
+      {showStart && (
+        <div className="px-5 sm:px-6 py-6">
+          <PassagePicker
+            theme="mashq"
+            history={history}
+            busy={starting}
+            submitLabel="Use this passage"
+            onPick={handleStart}
+            onCancel={() => setShowStart(false)}
+          />
         </div>
       )}
 
-      {/* === Reading & recording station === */}
+      {/* Empty */}
+      {!rec && !showStart && (
+        <div className="px-5 sm:px-6 py-8 text-center">
+          <Mic className="mx-auto h-6 w-6 text-[var(--mq-ink-ghost)]" strokeWidth={1.75} />
+          <p className="mt-3 text-sm text-[var(--mq-ink-soft)] max-w-sm mx-auto">
+            Your teacher sets a passage, or you can choose one. Passages start short and get longer as you improve.
+          </p>
+          <button onClick={() => setShowStart(true)} className={`${M.BTN_PRIMARY} mt-5`}>Choose a passage</button>
+        </div>
+      )}
+
+      {/* Read and record */}
       {status === 'assigned' && !showStart && (
         <div className="px-5 sm:px-6 py-6">
-          {/* The passage — the hero the student reads from */}
-          <div className="mb-6">
-            <div className="flex items-start justify-between gap-3 mb-2">
-              <SpecLabel>Recite</SpecLabel>
-              {!recording && !blob && (
-                <button onClick={deleteAll} className="font-['JetBrains_Mono',monospace] text-[10px] uppercase tracking-[0.1em] text-[var(--mq-ink-ghost)] hover:text-[var(--mq-bad)] transition-colors mashq-focus">
-                  Discard
-                </button>
-              )}
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-[var(--mq-ink)]">{rec.passage}</p>
+              {levelLine && <p className="text-xs text-[var(--mq-ink-faint)]">{levelLine}{rec.word_count ? ` · ${rec.word_count} words` : ''}</p>}
             </div>
-            <div className="rounded-[4px] bg-[var(--mq-paper-sunk)] border border-[var(--mq-rule)] px-5 py-6 text-center">
-              <PassageText text={rec.passage} />
-              {rec.notes && <p className="mt-3 text-sm text-[var(--mq-ink-soft)]">{rec.notes}</p>}
-            </div>
+            {state === 'idle' && !blob && (
+              <button onClick={discardPassage} className="text-xs text-[var(--mq-ink-ghost)] hover:text-[var(--mq-bad)]">Remove</button>
+            )}
+          </div>
+          <div className="mb-6 rounded-[4px] bg-[var(--mq-paper-sunk)] border border-[var(--mq-rule)] px-4 sm:px-6 py-6 max-h-[60vh] overflow-y-auto text-[var(--mq-ink)]">
+            <PassageView rec={rec} />
+            {rec.notes && <p className="mt-4 text-center text-sm text-[var(--mq-ink-soft)]">Teacher’s note: {rec.notes}</p>}
           </div>
 
-          {/* The instrument — level meter + timer, docked below the passage */}
           {!blob && (
             <div className="rounded-[4px] border border-[var(--mq-rule)] bg-[var(--mq-paper-raised)] px-5 py-4">
-              <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className={`inline-flex h-2 w-2 rounded-full ${recording ? 'bg-[var(--mq-accent)] mashq-rec-pulse' : 'bg-[var(--mq-rule-strong)]'}`} />
-                  <span className="font-['JetBrains_Mono',monospace] tabular-nums text-sm text-[var(--mq-ink)]">{fmt(elapsed)}</span>
-                  <span className="font-['JetBrains_Mono',monospace] text-[11px] text-[var(--mq-ink-ghost)]">/ {fmt(MAX_SECONDS)}</span>
-                </div>
-                {/* live input-level meter — the drilled-strokes motif */}
-                <div className="mashq-strokes h-5 flex-1 justify-center max-w-[220px]" aria-hidden="true">
-                  {Array.from({ length: METER_BARS }).map((_, i) => {
-                    const threshold = (i + 1) / METER_BARS;
-                    const on = recording && level >= threshold * 0.85;
-                    const h = 6 + ((i * 31) % 14);
-                    return <span key={i} className={`mashq-stroke ${on ? 'is-done' : ''}`} style={{ height: h, width: 3 }} />;
-                  })}
-                </div>
-              </div>
-              <div className="mt-4 flex justify-center">
-                {!recording ? (
-                  <button onClick={startRec} className={M.BTN_PRIMARY}>
-                    <Mic className="h-4 w-4" /> Start recording
-                  </button>
-                ) : (
-                  <button onClick={stopRec} className={M.BTN_SECONDARY}>
-                    <Square className="h-3.5 w-3.5 fill-current" /> Stop
-                  </button>
-                )}
-              </div>
+              {!recorder.supported ? (
+                <p className="text-sm text-[var(--mq-ink-soft)]">This browser cannot record audio. Use Chrome, Safari or Edge.</p>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className={`inline-flex h-2 w-2 rounded-full ${state === 'recording' ? 'bg-[var(--mq-accent)] mashq-rec-pulse' : 'bg-[var(--mq-rule-strong)]'}`} />
+                      <span className="tabular-nums text-sm text-[var(--mq-ink)]">{fmtTime(elapsed)}</span>
+                      {state === 'paused' && <span className="text-xs text-[var(--mq-ink-faint)]">Paused</span>}
+                    </div>
+                    <div className="mashq-strokes h-5 flex-1 justify-center max-w-[220px]" aria-hidden="true">
+                      {Array.from({ length: METER_BARS }).map((_, i) => {
+                        const on = state === 'recording' && level >= ((i + 1) / METER_BARS) * 0.85;
+                        return <span key={i} className={`mashq-stroke ${on ? 'is-done' : ''}`} style={{ height: 6 + ((i * 31) % 14), width: 3 }} />;
+                      })}
+                    </div>
+                  </div>
+                  {recorder.error && <p className="mt-3 text-sm text-[var(--mq-bad)]">{recorder.error}</p>}
+                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    {state === 'idle' && (
+                      <button onClick={recorder.start} className={M.BTN_PRIMARY}><Mic className="h-4 w-4" /> Start recording</button>
+                    )}
+                    {state === 'recording' && (
+                      <button onClick={recorder.pause} className={M.BTN_SECONDARY}><Pause className="h-3.5 w-3.5" /> Pause</button>
+                    )}
+                    {state === 'paused' && (
+                      <button onClick={recorder.resume} className={M.BTN_SECONDARY}><Play className="h-3.5 w-3.5" /> Resume</button>
+                    )}
+                    {busy && (
+                      <button onClick={recorder.stop} className={M.BTN_PRIMARY}><Square className="h-3.5 w-3.5 fill-current" /> Finish</button>
+                    )}
+                  </div>
+                  {state === 'idle' && (
+                    <p className="mt-3 text-center text-xs text-[var(--mq-ink-faint)]">No time limit. Find a quiet place and hold the phone about 20 cm away.</p>
+                  )}
+                </>
+              )}
             </div>
           )}
 
-          {/* Recorded — review before sending */}
-          {blob && blobUrl && !recording && (
+          {blob && blobUrl && (
             <div className="rounded-[4px] border border-[var(--mq-rule)] bg-[var(--mq-paper-raised)] px-5 py-4 space-y-4">
-              <SpecLabel>Your reading</SpecLabel>
-              <VoiceNote audioUrl={blobUrl} onDelete={discard} color="mashq" />
+              <SpecLabel>Your recording · {fmtTime(elapsed)}</SpecLabel>
+              <VoiceNote audioUrl={blobUrl} knownDuration={elapsed} color="mashq" />
               <div className="flex justify-end gap-2">
-                <button onClick={discard} className={M.BTN_SECONDARY}>
-                  <RotateCcw className="h-3.5 w-3.5" /> Re-record
-                </button>
+                <button onClick={recorder.reset} disabled={uploading} className={M.BTN_SECONDARY}><RotateCcw className="h-3.5 w-3.5" /> Record again</button>
                 <button onClick={submit} disabled={uploading} className={M.BTN_PRIMARY}>
-                  {uploading ? 'Sending…' : (<><Send className="h-4 w-4" /> Submit to teacher</>)}
+                  {uploading ? 'Sending…' : (<><Send className="h-4 w-4" /> Send to teacher</>)}
                 </button>
               </div>
             </div>
@@ -454,16 +315,17 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
         </div>
       )}
 
-      {/* === Awaiting teacher station === */}
+      {/* Waiting for the teacher */}
       {status === 'submitted' && !showStart && (
         <div className="px-5 sm:px-6 py-6 space-y-5">
-          <div className="rounded-[4px] bg-[var(--mq-paper-sunk)] border border-[var(--mq-rule)] px-5 py-5 text-center">
-            <PassageText text={rec.passage} size="text-xl sm:text-2xl" />
+          <div>
+            <p className="text-sm font-semibold text-[var(--mq-ink)]">{rec.passage}</p>
+            {levelLine && <p className="text-xs text-[var(--mq-ink-faint)]">{levelLine}</p>}
           </div>
           <div className="flex items-center gap-2.5 text-[var(--mq-warn)]">
             <Clock className="h-4 w-4" />
             <span className="text-sm font-medium">With your teacher for review</span>
-            <span className="font-['JetBrains_Mono',monospace] text-[11px] text-[var(--mq-ink-ghost)] ml-auto">
+            <span className="text-xs text-[var(--mq-ink-ghost)] ml-auto">
               {rec.submitted_at ? new Date(rec.submitted_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}
             </span>
           </div>
@@ -471,6 +333,7 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
             <div>
               <SpecLabel>Your recording</SpecLabel>
               <div className="mt-2"><VoiceNote audioUrl={studentUrl} onDelete={deleteMyAudio} color="mashq" /></div>
+              <p className="mt-1.5 text-xs text-[var(--mq-ink-faint)]">Delete it to record again before your teacher reviews it.</p>
             </div>
           )}
           {teacherRecording && (
@@ -482,11 +345,12 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
         </div>
       )}
 
-      {/* === Reviewed station — the payoff === */}
+      {/* Reviewed */}
       {status === 'reviewed' && !showStart && (
         <div className="px-5 sm:px-6 py-6 space-y-5">
-          <div className="rounded-[4px] bg-[var(--mq-paper-sunk)] border border-[var(--mq-rule)] px-5 py-5 text-center">
-            <PassageText text={rec.passage} size="text-xl sm:text-2xl" />
+          <div>
+            <p className="text-sm font-semibold text-[var(--mq-ink)]">{rec.passage}</p>
+            {levelLine && <p className="text-xs text-[var(--mq-ink-faint)]">{levelLine}</p>}
           </div>
 
           {rec.grade && (
@@ -495,29 +359,34 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
                 <Check className="h-4 w-4 text-[var(--mq-accent)]" />
               </span>
               <div>
-                <SpecLabel>Grade</SpecLabel>
-                <p className="font-sans font-semibold text-[var(--mq-accent)] leading-tight">{GRADE_LABELS[rec.grade] || rec.grade}</p>
+                <p className="text-xs text-[var(--mq-ink-faint)]">Grade</p>
+                <p className="font-semibold text-[var(--mq-accent)] leading-tight">{GRADE_LABELS[rec.grade] || rec.grade}</p>
               </div>
             </div>
           )}
 
           {rec.feedback && (
-            <blockquote className="border-l-2 border-[var(--mq-accent)] pl-4 text-[var(--mq-ink-soft)]">
-              {rec.feedback}
-            </blockquote>
+            <blockquote className="border-l-2 border-[var(--mq-accent)] pl-4 text-[var(--mq-ink-soft)]">{rec.feedback}</blockquote>
           )}
 
           {teacherUrl && (
             <div>
-              <SpecLabel>Teacher's voice note</SpecLabel>
+              <SpecLabel>Teacher’s voice note</SpecLabel>
               <div className="mt-2"><VoiceNote audioUrl={teacherUrl} compact color="mashq" /></div>
             </div>
           )}
-          {studentUrl && (
-            <div>
-              <SpecLabel>Your recording</SpecLabel>
-              <div className="mt-2"><VoiceNote audioUrl={studentUrl} compact color="mashq" /></div>
-            </div>
+
+          {rec.level && rec.grade && (
+            <p className="text-sm text-[var(--mq-ink-soft)]">
+              {nextLevel(rec.level, rec.grade) > rec.level
+                ? `Next passage moves up to level ${nextLevel(rec.level, rec.grade)}.`
+                : nextLevel(rec.level, rec.grade) < rec.level
+                  ? `Next passage is a little shorter (level ${nextLevel(rec.level, rec.grade)}).`
+                  : `Next passage stays at level ${rec.level}.`}
+            </p>
+          )}
+          {rec.student_audio_deleted_at && (
+            <p className="text-xs text-[var(--mq-ink-faint)]">Your recording was deleted after grading to save space.</p>
           )}
         </div>
       )}
