@@ -3,6 +3,7 @@ import { supabase } from '../../services/supabase';
 import { Plus, Edit, Trash2, Save, X, AlertTriangle, CheckCircle, HelpCircle, ToggleLeft, Type } from 'lucide-react';
 import { toast } from 'sonner';
 import { PROGRAMS } from '../../config/programs';
+import { Select } from '../common/Picker';
 
 const QUESTION_TYPES = [
   { value: 'mcq', label: 'Multiple Choice', icon: HelpCircle },
@@ -459,13 +460,13 @@ export default function TestQuestionManager({ selectedProgram, settings }) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Difficulty</label>
-              <select value={editingQuestion.difficulty}
+              <Select value={editingQuestion.difficulty}
                 onChange={(e) => setEditingQuestion({ ...editingQuestion, difficulty: e.target.value })}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm">
                 <option value="easy">Easy</option>
                 <option value="medium">Medium</option>
                 <option value="hard">Hard</option>
-              </select>
+              </Select>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Section Tag</label>

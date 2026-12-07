@@ -26,6 +26,7 @@ import Button from '../components/common/Button';
 import Card from '../components/common/Card';
 import { PROGRAMS, PROGRAM_IDS, getProgramName as getConfigProgramName } from '../config/programs';
 import { MARKETING_TEMPLATES, getTemplate, previewShell } from '../emails/marketingTemplates';
+import { Select } from '../components/common/Picker';
 
 const AdminStudentsList = () => {
   const [loading, setLoading] = useState(true);
@@ -1345,7 +1346,7 @@ const AdminStudentsList = () => {
                               <label className="block text-xs font-semibold text-gray-700 mb-1.5" htmlFor={`plan-${enrollment.id}`}>
                                 Lesson plan
                               </label>
-                              <select
+                              <Select
                                 id={`plan-${enrollment.id}`}
                                 value={enrollment.lesson_plan_id || ''}
                                 onChange={(e) => handleUpdateEnrollmentPlan(enrollment.id, e.target.value || null)}
@@ -1355,7 +1356,7 @@ const AdminStudentsList = () => {
                                 {plans.map((p) => (
                                   <option key={p.id} value={p.id}>{p.name}</option>
                                 ))}
-                              </select>
+                              </Select>
                             </div>
                           );
                         })()}
@@ -1538,7 +1539,7 @@ const AdminStudentsList = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Template
                   </label>
-                  <select
+                  <Select
                     value={emailTemplateKey}
                     onChange={(e) => {
                       const key = e.target.value;
@@ -1561,7 +1562,7 @@ const AdminStudentsList = () => {
                     {MARKETING_TEMPLATES.map((t) => (
                       <option key={t.key} value={t.key}>{t.label}</option>
                     ))}
-                  </select>
+                  </Select>
                   {emailTemplateKey && (
                     <p className="mt-2 text-xs text-gray-500">
                       {getTemplate(emailTemplateKey)?.description} — variables like <code className="bg-gray-100 px-1 rounded">{'{{full_name}}'}</code> and <code className="bg-gray-100 px-1 rounded">{'{{referral_code}}'}</code> are substituted per recipient.
@@ -1682,7 +1683,7 @@ const AdminStudentsList = () => {
                 <label className="block text-xs sm:text-sm font-medium text-gray-700 mb-2">
                   Select Teacher *
                 </label>
-                <select
+                <Select
                   value={selectedTeacherId}
                   onChange={(e) => setSelectedTeacherId(e.target.value)}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
@@ -1695,7 +1696,7 @@ const AdminStudentsList = () => {
                         {teacher.full_name} (Staff ID: {teacher.staff_id})
                       </option>
                     ))}
-                </select>
+                </Select>
               </div>
 
               <div className="flex gap-3">

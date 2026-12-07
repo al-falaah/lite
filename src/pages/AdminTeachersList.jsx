@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { UserCheck, Plus, Edit2, Trash2, Mail, Phone, Globe, UserCircle, X } from 'lucide-react';
 import { teachers, supabaseUrl, supabaseAnonKey } from '../services/supabase';
+import { Select } from '../components/common/Picker';
 
 export default function AdminTeachersList() {
   const [teachersList, setTeachersList] = useState([]);
@@ -570,14 +571,14 @@ export default function AdminTeachersList() {
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Gender *
                     </label>
-                    <select
+                    <Select
                       value={formData.gender}
                       onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
                     >
                       <option value="male">Male</option>
                       <option value="female">Female</option>
-                    </select>
+                    </Select>
                   </div>
 
                   <div>
@@ -676,14 +677,14 @@ export default function AdminTeachersList() {
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Gender *
                   </label>
-                  <select
+                  <Select
                     value={formData.gender}
                     onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
                   >
                     <option value="male">Male</option>
                     <option value="female">Female</option>
-                  </select>
+                  </Select>
                 </div>
 
                 <div>

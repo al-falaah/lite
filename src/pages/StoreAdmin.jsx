@@ -3,7 +3,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Package, ShoppingBag, Save, Trash2, Edit2, Mail, Phone, MapPin, Calendar, DollarSign, Truck, CheckCircle, XCircle, Clock, ChevronDown, ChevronUp, Send } from 'lucide-react';
 import StaffShell from '../components/layout/StaffShell';
-import { Segmented } from '../components/common/Picker';
+import { Segmented, Select } from '../components/common/Picker';
 import { toast } from 'sonner';
 import { supabase } from '../services/supabase';
 import Button from '../components/common/Button';
@@ -552,7 +552,7 @@ const StoreAdmin = () => {
                           <label className="block text-sm font-medium text-gray-700 mb-1">
                             Category
                           </label>
-                          <select
+                          <Select
                             name="category"
                             value={productFormData.category}
                             onChange={handleProductFormChange}
@@ -561,7 +561,7 @@ const StoreAdmin = () => {
                             {CATEGORIES.map(cat => (
                               <option key={cat} value={cat}>{cat}</option>
                             ))}
-                          </select>
+                          </Select>
                         </div>
 
                         <div>
@@ -680,7 +680,7 @@ const StoreAdmin = () => {
               <div className="bg-white rounded-lg shadow-sm p-3 sm:p-4 mb-4 sm:mb-6">
                 <div className="flex flex-wrap gap-2 sm:gap-4 items-center">
                   <label className="text-sm font-medium text-gray-700">Filter:</label>
-                  <select
+                  <Select
                     value={statusFilter}
                     onChange={(e) => setStatusFilter(e.target.value)}
                     className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
@@ -692,7 +692,7 @@ const StoreAdmin = () => {
                     <option value="shipped">Shipped</option>
                     <option value="delivered">Delivered</option>
                     <option value="cancelled">Cancelled</option>
-                  </select>
+                  </Select>
                   <span className="text-sm text-gray-500">
                     {orders.length} {orders.length === 1 ? 'order' : 'orders'}
                   </span>
@@ -923,7 +923,7 @@ const StoreAdmin = () => {
                                         <label className="block text-xs font-medium text-gray-700 mb-1">
                                           Order Status
                                         </label>
-                                        <select
+                                        <Select
                                           value={editingOrder.status}
                                           onChange={(e) => setEditingOrder({ ...editingOrder, status: e.target.value })}
                                           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
@@ -934,7 +934,7 @@ const StoreAdmin = () => {
                                           <option value="shipped">Shipped</option>
                                           <option value="delivered">Delivered</option>
                                           <option value="cancelled">Cancelled</option>
-                                        </select>
+                                        </Select>
                                       </div>
 
                                       <div>

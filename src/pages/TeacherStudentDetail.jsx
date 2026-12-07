@@ -9,6 +9,7 @@ import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
 import OralTestGrading from '../components/admin/OralTestGrading';
 import RecitationAssignments from '../components/admin/RecitationAssignments';
 import StaffShell from '../components/layout/StaffShell';
+import { Select } from '../components/common/Picker';
 
 /**
  * Teacher's student-detail page.
@@ -266,7 +267,7 @@ export default function TeacherStudentDetail() {
             {assignedPrograms.length > 1 && (
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-500">Program</span>
-                <select
+                <Select
                   value={program || ''}
                   onChange={(e) => setSearchParams({ program: e.target.value })}
                   className="text-sm border border-slate-300 rounded-md px-2 py-1 bg-white focus:border-wine-600 focus:ring-2 focus:ring-wine-600/15 focus:outline-none"
@@ -274,7 +275,7 @@ export default function TeacherStudentDetail() {
                   {assignedPrograms.map(p => (
                     <option key={p} value={p}>{PROGRAMS[p]?.shortName || p}</option>
                   ))}
-                </select>
+                </Select>
               </div>
             )}
             {assignedPrograms.length === 1 && (

@@ -21,6 +21,7 @@ import {
   CARD, CARD_OVERFLOW, HEADING_LG, HEADING_SM, LABEL_TINY,
   CHIP, CHIP_SELECTED, BTN_GHOST,
 } from '../../design/ui';
+import { Select } from '../common/Picker';
 
 const isArabic = (s) => /[؀-ۿ]/.test(s || '');
 
@@ -373,7 +374,7 @@ export default function TeacherLessons({ programs = [], students = [] }) {
                   </button>
                 ))}
                 {myStudents.length > 0 && (
-                  <select
+                  <Select
                     value={viewStudent ? viewStudent.id : ''}
                     onChange={e => setViewAs(e.target.value || 'all')}
                     className="text-sm border border-slate-200 rounded-md px-2 py-1.5 text-slate-700 bg-white"
@@ -383,14 +384,14 @@ export default function TeacherLessons({ programs = [], students = [] }) {
                     {myStudents.map(st => (
                       <option key={st.id} value={st.id}>{st.name} ({planOf(st)?.name || 'all courses'})</option>
                     ))}
-                  </select>
+                  </Select>
                 )}
               </div>
 
               {viewStudent && (
                 <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md bg-slate-50 border border-slate-200 px-3 py-2 text-sm">
                   <span className="text-slate-700">Lesson plan for <span className="font-medium text-slate-900">{viewStudent.name}</span>:</span>
-                  <select
+                  <Select
                     value={viewStudent.planId || ''}
                     onChange={e => changePlan(viewStudent, e.target.value)}
                     disabled={savingPlan}
@@ -398,7 +399,7 @@ export default function TeacherLessons({ programs = [], students = [] }) {
                   >
                     <option value="">Program default ({defaultPlan ? defaultPlan.name : 'all courses'})</option>
                     {plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
+                  </Select>
                   {savingPlan && <span className="text-xs text-slate-400">Saving…</span>}
                 </div>
               )}

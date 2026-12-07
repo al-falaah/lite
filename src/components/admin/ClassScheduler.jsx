@@ -25,6 +25,7 @@ import Card from '../common/Card';
 import Button from '../common/Button';
 import { toast } from 'sonner';
 import { PROGRAMS, PROGRAM_IDS, getProgramMilestones } from '../../config/programs';
+import { Select } from '../common/Picker';
 
 // Get main session duration in hours based on program (EASI=2hrs, TMP/QARI=1hr)
 const getMainSessionDuration = (programId) => {
@@ -1340,7 +1341,7 @@ const ClassScheduler = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Day of Week
                 </label>
-                <select
+                <Select
                   value={scheduleForm.day_of_week}
                   onChange={(e) => setScheduleForm({ ...scheduleForm, day_of_week: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-transparent"
@@ -1349,7 +1350,7 @@ const ClassScheduler = () => {
                   {days.map(day => (
                     <option key={day} value={day}>{day}</option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               {/* Time */}
@@ -1372,7 +1373,7 @@ const ClassScheduler = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Class Type
                 </label>
-                <select
+                <Select
                   value={scheduleForm.class_type}
                   onChange={(e) => setScheduleForm({ ...scheduleForm, class_type: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-transparent"
@@ -1380,7 +1381,7 @@ const ClassScheduler = () => {
                 >
                   <option value="main">Main Class ({getMainSessionLabel(scheduleForm.program || selectedProgram)})</option>
                   <option value="makeup">Makeup Class (30 min)</option>
-                </select>
+                </Select>
               </div>
 
               {/* Buttons */}
@@ -1436,7 +1437,7 @@ const ClassScheduler = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Track <span className="text-red-600">*</span>
                 </label>
-                <select
+                <Select
                   value={generateForm.program}
                   onChange={(e) => setGenerateForm({ ...generateForm, program: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg"
@@ -1464,7 +1465,7 @@ const ClassScheduler = () => {
                       );
                     });
                   })()}
-                </select>
+                </Select>
                 <p className="text-xs text-gray-500 mt-1">
                   {generateForm.program ? (() => {
                     const config = PROGRAMS[generateForm.program];
@@ -1542,7 +1543,7 @@ const ClassScheduler = () => {
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Main Class Day ({getMainSessionLabel(generateForm.program)}) <span className="text-red-600">*</span>
                   </label>
-                  <select
+                  <Select
                     value={generateForm.main_day_of_week}
                     onChange={(e) => setGenerateForm({ ...generateForm, main_day_of_week: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg"
@@ -1552,14 +1553,14 @@ const ClassScheduler = () => {
                     {DAYS_OF_WEEK.map(day => (
                       <option key={day} value={day}>{day}</option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Short Class Day (30 min) <span className="text-red-600">*</span>
                   </label>
-                  <select
+                  <Select
                     value={generateForm.short_day_of_week}
                     onChange={(e) => setGenerateForm({ ...generateForm, short_day_of_week: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg"
@@ -1569,7 +1570,7 @@ const ClassScheduler = () => {
                     {DAYS_OF_WEEK.map(day => (
                       <option key={day} value={day}>{day}</option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
 

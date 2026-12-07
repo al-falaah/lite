@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, CalendarDays, Mic, Video } from 'lucide-react';
 import { PROGRAMS } from '../../config/programs';
-import { fmtDue } from '../../services/courseItems';
+import { datedSchedules, fmtDue } from '../../services/courseItems';
 
 const CARD = 'rounded-lg border border-[var(--mq-rule)] bg-white';
 const CAPTION = 'text-sm font-medium text-[var(--mq-ink-faint)]';
@@ -69,9 +69,9 @@ export default function StudentHome({
     return () => clearInterval(t);
   }, []);
 
-  const upcoming = (schedules || [])
-    .filter((c) => c.program === enrollment?.program && c.status === 'scheduled' && c.scheduled_date)
-    .map((c) => ({ ...c, start: new Date(c.scheduled_date), minutes: classMinutes(c) }))
+  const upcoming = datedSchedules((schedules || []).filter((c) => c.program === enrollment?.program), new Date(now))
+    .filter((c) => c.status === 'scheduled' && c.start)
+    .map((c) => ({ ...c, minutes: classMinutes(c) }))
     .filter((c) => c.start.getTime() + c.minutes * 60000 > now)
     .sort((a, b) => a.start - b.start);
   const next = upcoming[0];

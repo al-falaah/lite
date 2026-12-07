@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { supabase } from '../../services/supabase';
 import { callReferralFn, referralStatus, referralTotals, money } from '../../services/referrals';
 import { REMOVAL_REASON_OPTIONS } from '../../content/referralTerms';
+import { Select } from '../common/Picker';
 
 const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 const reasonLabel = (k) => REMOVAL_REASON_OPTIONS.find((o) => o.key === k)?.label || k;
@@ -139,10 +140,10 @@ function ActionModal({ action, onClose, onDone }) {
         {action.type === 'remove' && (
           <div className="mt-4 space-y-3">
             <label className="block text-sm font-medium text-gray-700">Reason (included in the email)</label>
-            <select required className={INPUT} value={reasonKey} onChange={(e) => setReasonKey(e.target.value)}>
+            <Select required className={INPUT} value={reasonKey} onChange={(e) => setReasonKey(e.target.value)}>
               <option value="">Choose…</option>
               {REMOVAL_REASON_OPTIONS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-            </select>
+            </Select>
           </div>
         )}
 

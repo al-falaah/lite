@@ -6,6 +6,7 @@ import StaffShell from '../components/layout/StaffShell';
 import { toast } from 'sonner';
 import { supabase } from '../services/supabase';
 import Button from '../components/common/Button';
+import { Select } from '../components/common/Picker';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -307,7 +308,7 @@ const AdminRoles = () => {
                   <UserCog className="h-5 w-5 text-wine-600" />
                   Users ({filteredUsers.length} of {users.length})
                 </h2>
-                <select
+                <Select
                   value={roleFilter}
                   onChange={(e) => setRoleFilter(e.target.value)}
                   className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
@@ -319,7 +320,7 @@ const AdminRoles = () => {
                   <option value="academic_dean">Academic Deans Only</option>
                   <option value="teacher">Teachers Only</option>
                   <option value="student">Students Only</option>
-                </select>
+                </Select>
               </div>
             </div>
 
@@ -362,7 +363,7 @@ const AdminRoles = () => {
                             <label className="block text-sm font-medium text-gray-700 mb-1">
                               Role
                             </label>
-                            <select
+                            <Select
                               value={user.role || 'registrar'}
                               onChange={(e) => handleUpdateRole(user.id, e.target.value)}
                               disabled={isUpdating || isSuspended}
@@ -373,7 +374,7 @@ const AdminRoles = () => {
                                   {role.label}
                                 </option>
                               ))}
-                            </select>
+                            </Select>
                           </div>
 
                           {/* Actions — don't show for directors */}

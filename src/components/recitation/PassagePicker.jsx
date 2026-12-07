@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { SURAH_NAMES, AYAH_COUNTS } from '../../utils/quran';
 import { LEVELS, MAX_LEVEL, fetchRange, passageLabel, suggestPassage } from '../../services/recitationPassages';
 import PassageView from './PassageView';
+import { Select } from '../common/Picker';
 
 // Two looks: the staff portal (slate) and the student portal (Mashq vars).
 const THEMES = {
@@ -108,11 +109,11 @@ export default function PassagePicker({ history = [], onPick, onCancel, theme = 
           <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_90px_90px]">
             <div>
               <label className={t.label} htmlFor="pp-sura">Sūrah</label>
-              <select id="pp-sura" className={t.input} value={sura} onChange={(e) => { const s = Number(e.target.value); setSura(s); setFrom(1); setTo(Math.min(AYAH_COUNTS[s], 5)); }}>
+              <Select id="pp-sura" className={t.input} value={sura} onChange={(e) => { const s = Number(e.target.value); setSura(s); setFrom(1); setTo(Math.min(AYAH_COUNTS[s], 5)); }}>
                 {Array.from({ length: 114 }, (_, i) => i + 1).map((n) => (
                   <option key={n} value={n}>{n}. {SURAH_NAMES[n]} ({AYAH_COUNTS[n]})</option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div>
               <label className={t.label} htmlFor="pp-from">From āyah</label>

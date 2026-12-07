@@ -17,7 +17,6 @@ const PERIODS = [
   { value: 365, label: 'Year' },
 ];
 const CARD = 'rounded-lg border border-gray-200 bg-white';
-const ymd = (d) => d.toISOString().slice(0, 10);
 
 export default function DirectorDashboard() {
   const [params] = useSearchParams();
@@ -67,13 +66,12 @@ async function fetchOverview() {
   };
 }
 
+// Class rows carry no calendar date, so count classes marked done in the period.
 async function fetchClasses(days) {
-  const to = new Date(Date.now() - 86400000);
-  const from = new Date(Date.now() - days * 86400000);
-  const base = () => supabase.from('class_schedules').select('id', { count: 'exact', head: true })
-    .gte('scheduled_date', ymd(from)).lte('scheduled_date', ymd(to));
-  const [all, done] = await Promise.all([base(), base().eq('status', 'completed')]);
-  return { total: all.count || 0, done: done.count || 0 };
+  const from = new Date(Date.now() - days * 86400000).toISOString();
+  const { count } = await supabase.from('class_schedules').select('id', { count: 'exact', head: true })
+    .eq('status', 'completed').gte('completed_at', from);
+  return { done: count || 0 };
 }
 
 function Overview() {
@@ -92,7 +90,7 @@ function Overview() {
   useEffect(() => {
     let live = true;
     setClasses(null);
-    fetchClasses(days).then((c) => { if (live) setClasses(c); }).catch(() => { if (live) setClasses({ total: 0, done: 0 }); });
+    fetchClasses(days).then((c) => { if (live) setClasses(c); }).catch(() => { if (live) setClasses({ done: 0 }); });
     return () => { live = false; };
   }, [days]);
 
@@ -160,11 +158,7 @@ function Overview() {
             <Kpi label="Active students" value={m.activeStudents} sub={`+${m.newActive} in ${periodLabel}`} tone={m.newActive ? 'text-green-700' : 'text-gray-500'} />
             <Kpi label="New applications" value={m.newApps} sub={`${m.pendingApps} waiting for review`} />
             <Kpi label="Awaiting payment" value={m.awaitingPayment} sub="approved, not yet paid" />
-            <Kpi
-              label="Classes held"
-              value={classes ? (classes.total ? `${Math.round((classes.done / classes.total) * 100)}%` : '–') : '…'}
-              sub={classes ? `${classes.done} of ${classes.total} marked done` : ''}
-            />
+            <Kpi label="Classes taught" value={classes ? classes.done : '…'} sub={`marked done in ${periodLabel}`} />
           </div>
 
           <div className="mt-5 grid gap-5 lg:grid-cols-3">
