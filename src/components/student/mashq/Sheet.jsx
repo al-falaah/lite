@@ -21,7 +21,7 @@ export function SpecRow({ label, children, className = '' }) {
   return (
     <div className={`flex items-baseline justify-between gap-4 py-2 border-b border-[var(--mq-rule-soft)] last:border-b-0 ${className}`}>
       <SpecLabel>{label}</SpecLabel>
-      <span className="font-['JetBrains_Mono',monospace] tabular-nums text-sm text-[var(--mq-ink)]">{children}</span>
+      <span className="tabular-nums text-sm text-[var(--mq-ink)]">{children}</span>
     </div>
   );
 }

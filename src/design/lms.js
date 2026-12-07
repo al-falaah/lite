@@ -51,7 +51,7 @@ export const HEADING_LG_DARK =
 export const HEADING_SM_DARK = 'text-sm font-semibold text-[var(--mq-ink)]';
 
 export const LABEL_TINY_DARK =
-  "text-[11px] font-medium text-[var(--mq-ink-faint)] uppercase tracking-[0.16em] font-['JetBrains_Mono',monospace]";
+  "text-xs font-medium text-[var(--mq-ink-faint)]";
 
 export const LABEL_DARK = 'text-xs font-medium text-[var(--mq-ink-soft)] block mb-1.5';
 
@@ -70,7 +70,7 @@ export const CONTEXT_STRIP =
   'bg-[var(--mq-paper-tint)]/60 border-b border-[var(--mq-rule)] px-4 sm:px-6 py-3';
 
 export const CONTEXT_STRIP_LABEL =
-  "text-[11px] font-medium text-[var(--mq-ink-faint)] uppercase tracking-[0.16em] font-['JetBrains_Mono',monospace]";
+  "text-xs font-medium text-[var(--mq-ink-faint)]";
 
 export const CONTEXT_STRIP_TEXT =
   'text-sm font-semibold text-[var(--mq-ink)]';
@@ -90,7 +90,7 @@ export const STATUS_BAD_DARK = 'text-[var(--mq-bad)] font-medium';
 
 // Table/list styling for schedule and tabular data
 export const TABLE_HEADER_CELL =
-  "text-[11px] font-semibold text-[var(--mq-ink-faint)] uppercase tracking-[0.12em] font-['JetBrains_Mono',monospace] bg-[var(--mq-paper-sunk)] px-4 py-2 text-left";
+  "text-xs font-semibold text-[var(--mq-ink-faint)] bg-[var(--mq-paper-sunk)] px-4 py-2 text-left";
 
 export const TABLE_BODY_CELL =
   'px-4 py-3 text-sm text-[var(--mq-ink)] border-b border-[var(--mq-rule-soft)]';
@@ -102,7 +102,7 @@ export const BADGE_NEUTRAL =
   'inline-flex items-center px-2.5 py-1 rounded-[3px] text-xs font-medium bg-[var(--mq-paper-tint)] text-[var(--mq-ink-soft)]';
 
 export const BADGE_EMERALD =
-  'inline-flex items-center px-2.5 py-1 rounded-[3px] text-xs font-medium bg-[var(--mq-accent)]/10 text-[var(--mq-accent)]';
+  'inline-flex items-center px-2.5 py-1 rounded-[3px] text-xs font-medium bg-wine-50 text-[var(--mq-accent)]';
 
 export const BADGE_AMBER =
   'inline-flex items-center px-2.5 py-1 rounded-[3px] text-xs font-medium bg-[var(--mq-warn)]/12 text-[var(--mq-warn)]';

@@ -137,7 +137,7 @@ export default function TestProgressCard({ programId, currentWeek }) {
           {isOpen ? 'Hide' : 'View'} breakdown ({rubric.length} question{rubric.length === 1 ? '' : 's'})
         </button>
         {isOpen && (
-          <ul className="mt-1.5 space-y-1.5 border-l-2 border-[var(--mq-accent)]/25 pl-2.5">
+          <ul className="mt-1.5 space-y-1.5 border-l-2 border-wine-200 pl-2.5">
             {rubric.map((r, i) => (
               <li key={i} className="text-xs">
                 <div className="flex items-start justify-between gap-2">
@@ -257,7 +257,7 @@ export default function TestProgressCard({ programId, currentWeek }) {
 
         return (
           <div className={`p-4 sm:p-4 rounded-lg border-2 ${
-            bestExam ? 'border-[var(--mq-accent)]/25 bg-[var(--mq-accent)]/[0.06]' :
+            bestExam ? 'border-wine-200 bg-wine-50/60' :
             isFinalExamUnlocked() ? 'border-[var(--mq-warn)]/30 bg-[var(--mq-warn)]/[0.08]' :
             'border-[var(--mq-rule)] bg-[var(--mq-paper-sunk)]'
           }`}>

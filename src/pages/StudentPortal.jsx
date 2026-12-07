@@ -23,7 +23,7 @@ import RecitationPractice from '../components/student/RecitationPractice';
 import StudentReferrals from '../components/student/StudentReferrals';
 import { isAdult } from '../services/referrals';
 import * as M from '../design/mashq';
-import HomeHero from '../components/student/mashq/HomeHero';
+import StudentHome from '../components/student/StudentHome';
 import { Sheet, SpecLabel } from '../components/student/mashq/Sheet';
 import {
   CONTEXT_STRIP,
@@ -619,6 +619,16 @@ const StudentPortal = () => {
     return map;
   }, [classProgressByProgram, testMasteryByProgram]);
 
+  // Desktop (sidebar) vs phone (top bar + bottom tabs). The account menu is
+  // rendered in only one place so its click-outside ref stays correct.
+  const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const on = () => setIsDesktop(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+
   if (shouldRedirect) {
     return <Navigate to="/login" replace />;
   }
@@ -629,7 +639,7 @@ const StudentPortal = () => {
         <div className="text-center">
           <img src="/favicon-wine.svg" alt="The FastTrack Madrasah" className="h-11 w-11 mx-auto mb-4" />
           <Spinner className="mx-auto" />
-          <p className="mt-3 font-['JetBrains_Mono',monospace] text-xs uppercase tracking-[0.15em] text-[var(--mq-ink-faint)]">Loading…</p>
+          <p className="mt-3 text-xs text-[var(--mq-ink-faint)]">Loading…</p>
         </div>
       </div>
     );
@@ -650,119 +660,112 @@ const StudentPortal = () => {
 
   return (
     <div className={`${M.MASHQ_ROOT} min-h-screen`}>
-      {/* MASHQ — student portal direction contract (do not delete; audited at finish)
-        THESIS: Learning is the practice of a script. The portal is a specimen sheet where
-          progress renders as an Arabic letterform mastered stroke by stroke — refusing the
-          LMS card-dashboard and the gold-on-green tile cliché.
-        OWN-WORLD: Ink (var(--mq-ink)) on warm paper (var(--mq-paper)), one deep teal-green accent (var(--mq-accent)).
-          Amiri Arabic letterforms as hero material; grotesque Latin UI; JetBrains Mono for
-          specimen readouts only. Ruled hairlines, paper sheets (not app cards), scale-contrast
-          hierarchy, registration ticks.
-        STORY: The student lands, sees exactly where they are and the one next action (Continue),
-          and their mastery reads as a living glyph inking in.
-        FIRST VIEWPORT: Monumental mastery glyph on a paper sheet beside greeting + program +
-          Continue (primary, accent). Tiny mono labels annotate.
-        FORM: Arabic type-specimen / mashq drill sheet; grounded candidate #5; seed 3ef53fd5.
-        FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md */}
+      {/* Student portal. Layout: sidebar on desktop, top bar + bottom tabs on phones. */}
       <Helmet><title>Student Portal | The FastTrack Madrasah</title></Helmet>
       <PullIndicator pullDistance={pullDistance} isPulling={isPulling} />
 
-      {/* Top nav — one bar: brand · specimen section index · account */}
-      <nav className={`sticky top-0 z-40 bg-[var(--mq-paper)]/85 backdrop-blur-sm border-b border-[var(--mq-rule)] ${immersive ? 'hidden' : ''}`}>
-        <div className={`${M.CONTAINER} h-14 sm:h-16 flex items-center justify-between gap-4`}>
-          <Link to="/" className="flex items-center gap-2.5 min-w-0 hover:opacity-80 transition-opacity mashq-focus flex-shrink-0">
-            <img src="/favicon-wine.svg" alt="The FastTrack Madrasah" className="h-7 w-7 sm:h-8 sm:w-8 flex-shrink-0" />
-            <div className="flex flex-col leading-none">
-              <span className="text-xs sm:text-sm font-semibold text-[var(--mq-ink)]">The FastTrack</span>
-              <span className="text-[10px] sm:text-xs font-['JetBrains_Mono',monospace] uppercase text-[var(--mq-ink-faint)]" style={{ letterSpacing: '0.28em' }}>Madrasah</span>
-            </div>
-          </Link>
-
-          {/* Desktop: the ruled section index — mono specimen labels with an
-              inked pen-stroke under the active one. Vertically centred in the bar. */}
-          <div className="hidden sm:flex items-center h-full flex-1 justify-center gap-1" role="tablist" aria-label="Sections">
-            {TABS.map((tab) => {
-              const on = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  role="tab"
-                  aria-selected={on}
-                  aria-current={on ? 'page' : undefined}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`relative group flex flex-col items-center justify-center gap-1.5 px-4 lg:px-5 py-2 mashq-focus transition-colors ${on ? 'text-[var(--mq-ink)]' : 'text-[var(--mq-ink-faint)] hover:text-[var(--mq-ink)]'}`}
-                >
-                  <span className="flex items-center gap-2">
-                    <tab.icon className="h-4 w-4" strokeWidth={on ? 2.1 : 1.7} />
-                    <span className={`font-['JetBrains_Mono',monospace] text-[11px] uppercase tracking-[0.14em] ${on ? 'font-semibold' : ''}`}>
-                      {tab.label}
-                    </span>
-                  </span>
-                  {/* inked pen-stroke under the active section */}
-                  <span className={`pointer-events-none h-[2px] w-6 rounded-full bg-[var(--mq-accent)] origin-center transition-transform duration-300 ${on ? 'scale-x-100' : 'scale-x-0'}`} style={{ transitionTimingFunction: 'cubic-bezier(0.16,1,0.3,1)' }} />
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Account menu — one control for Settings / Help / Logout */}
-          {(() => {
-            const initials = (student?.full_name || 'S').split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase();
-            return (
-              <div className="relative" ref={accountMenuRef}>
-                <button
-                  onClick={() => setAccountMenuOpen(o => !o)}
-                  className="inline-flex items-center gap-2 rounded-[3px] border border-[var(--mq-rule-strong)] pl-1 pr-2 py-1 hover:bg-[var(--mq-paper-tint)] transition-colors mashq-focus"
-                  aria-haspopup="menu"
-                  aria-expanded={accountMenuOpen}
-                  aria-label="Account menu"
-                >
-                  <span className="h-7 w-7 rounded-[2px] bg-[var(--mq-accent)] text-[var(--mq-on-accent)] text-xs font-semibold flex items-center justify-center">{initials}</span>
-                  <ChevronDown className={`h-3.5 w-3.5 text-[var(--mq-ink-faint)] transition-transform ${accountMenuOpen ? 'rotate-180' : ''}`} />
-                </button>
-                {accountMenuOpen && (
-                  <div role="menu" className="absolute right-0 mt-2 w-52 rounded-[4px] border border-[var(--mq-rule)] bg-[var(--mq-paper-raised)] mashq-sheet py-1.5 z-50">
-                    <div className="px-3 py-2 border-b border-[var(--mq-rule-soft)]">
-                      <p className="text-sm font-semibold text-[var(--mq-ink)] truncate">{student?.full_name || 'Student'}</p>
-                      {student?.student_id && <p className="font-['JetBrains_Mono',monospace] text-[11px] text-[var(--mq-ink-faint)] mt-0.5">ID {student.student_id}</p>}
-                    </div>
-                    <button role="menuitem" onClick={() => { setAccountMenuOpen(false); handleOpenSettings(); }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-[var(--mq-ink)] hover:bg-[var(--mq-paper-tint)] transition-colors mashq-focus">
-                      <Settings className="h-4 w-4 text-[var(--mq-ink-soft)]" /> Settings
-                    </button>
-                    <a role="menuitem" href="https://wa.me/message" target="_blank" rel="noopener noreferrer" onClick={() => setAccountMenuOpen(false)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-[var(--mq-ink)] hover:bg-[var(--mq-paper-tint)] transition-colors mashq-focus">
-                      <Mail className="h-4 w-4 text-[var(--mq-ink-soft)]" /> Help &amp; support
-                    </a>
-                    <div className="border-t border-[var(--mq-rule-soft)] mt-1 pt-1">
-                      <button role="menuitem" onClick={() => { setAccountMenuOpen(false); handleLogout(); }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-[var(--mq-bad)] hover:bg-[var(--mq-bad)]/[0.06] transition-colors mashq-focus">
-                        <LogOut className="h-4 w-4" /> Log out
-                      </button>
-                    </div>
+      {(() => {
+        const initials = (student?.full_name || 'S').split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase();
+        const accountMenu = (up) => (
+          <div className="relative" ref={accountMenuRef}>
+            <button
+              onClick={() => setAccountMenuOpen(o => !o)}
+              className={up
+                ? 'w-full flex items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-[var(--mq-paper-tint)] transition-colors mashq-focus'
+                : 'flex items-center rounded-full mashq-focus'}
+              aria-haspopup="menu"
+              aria-expanded={accountMenuOpen}
+              aria-label="Account menu"
+            >
+              <span className="h-8 w-8 flex-none rounded-full bg-wine-50 text-[var(--mq-accent)] text-xs font-semibold flex items-center justify-center">{initials}</span>
+              {up && (
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="block truncate text-sm font-medium text-[var(--mq-ink)]">{student?.full_name || 'Student'}</span>
+                  {student?.student_id && <span className="block text-xs text-[var(--mq-ink-faint)]">ID {student.student_id}</span>}
+                </span>
+              )}
+              {up && <ChevronDown className={`h-4 w-4 text-[var(--mq-ink-faint)] transition-transform ${accountMenuOpen ? '' : 'rotate-180'}`} />}
+            </button>
+            {accountMenuOpen && (
+              <div role="menu" className={`absolute ${up ? 'bottom-full left-0 mb-2 w-full' : 'right-0 mt-2 w-56'} rounded-lg border border-[var(--mq-rule)] bg-white shadow-lg py-1 z-50`}>
+                {!up && (
+                  <div className="px-3 py-2 border-b border-[var(--mq-rule-soft)]">
+                    <p className="text-sm font-medium text-[var(--mq-ink)] truncate">{student?.full_name || 'Student'}</p>
+                    {student?.student_id && <p className="text-xs text-[var(--mq-ink-faint)]">ID {student.student_id}</p>}
                   </div>
                 )}
+                <button role="menuitem" onClick={() => { setAccountMenuOpen(false); handleOpenSettings(); }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-[var(--mq-ink)] hover:bg-[var(--mq-paper-tint)] mashq-focus">
+                  <Settings className="h-4 w-4 text-[var(--mq-ink-faint)]" /> Settings
+                </button>
+                <a role="menuitem" href="https://wa.me/message" target="_blank" rel="noopener noreferrer" onClick={() => setAccountMenuOpen(false)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-[var(--mq-ink)] hover:bg-[var(--mq-paper-tint)] mashq-focus">
+                  <Mail className="h-4 w-4 text-[var(--mq-ink-faint)]" /> Help
+                </a>
+                <div className="border-t border-[var(--mq-rule-soft)] mt-1 pt-1">
+                  <button role="menuitem" onClick={() => { setAccountMenuOpen(false); handleLogout(); }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-[var(--mq-bad)] hover:bg-red-50 mashq-focus">
+                    <LogOut className="h-4 w-4" /> Log out
+                  </button>
+                </div>
               </div>
-            );
-          })()}
-        </div>
-      </nav>
+            )}
+          </div>
+        );
+        const currentTab = TABS.find(t => t.id === activeTab) || TABS[0];
+        if (immersive) return null;
+        return isDesktop ? (
+          /* Desktop sidebar */
+          <aside className="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[var(--mq-rule)] bg-white">
+            <Link to="/" className="flex items-center gap-2.5 px-5 py-5 mashq-focus">
+              <img src="/favicon-wine.svg" alt="" className="h-8 w-8" />
+              <span className="leading-tight">
+                <span className="block text-sm font-semibold text-[var(--mq-ink)]">The FastTrack Madrasah</span>
+                <span className="block text-xs text-[var(--mq-ink-faint)]">Student portal</span>
+              </span>
+            </Link>
+            <nav className="flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="Sections">
+              {TABS.map((tab) => {
+                const on = activeTab === tab.id;
+                return (
+                  <button key={tab.id} onClick={() => setActiveTab(tab.id)} aria-current={on ? 'page' : undefined}
+                    className={`w-full ${on ? M.NAV_ITEM_ACTIVE : M.NAV_ITEM}`}>
+                    <tab.icon className={`h-5 w-5 ${on ? 'text-[var(--mq-accent)]' : 'text-[var(--mq-ink-ghost)]'}`} strokeWidth={1.8} />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </nav>
+            <div className="border-t border-[var(--mq-rule)] p-3">{accountMenu(true)}</div>
+          </aside>
+        ) : (
+          /* Phone top bar */
+          <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-[var(--mq-rule)] bg-white px-4">
+            <Link to="/" className="flex items-center gap-2.5 mashq-focus">
+              <img src="/favicon-wine.svg" alt="The FastTrack Madrasah" className="h-7 w-7" />
+              <span className="text-sm font-semibold text-[var(--mq-ink)]">{currentTab.label}</span>
+            </Link>
+            {accountMenu(false)}
+          </header>
+        );
+      })()}
 
+      <div className={!immersive && isDesktop ? 'pl-64' : ''}>
       {/* Program switcher — only when enrolled in more than one program */}
       {!immersive && enrollments.length > 1 && (
-        <div className="bg-[var(--mq-paper-tint)]/60 border-b border-[var(--mq-rule)]">
+        <div className="border-b border-[var(--mq-rule)] bg-white">
           <div className={`${M.CONTAINER} py-2.5 flex items-center gap-3 overflow-x-auto`}>
-            <SpecLabel className="flex-shrink-0">Programs</SpecLabel>
-            <div className="flex gap-2">
+            <span className="flex-shrink-0 text-sm text-[var(--mq-ink-faint)]">Program</span>
+            <div className="flex gap-1.5">
               {enrollments.map(enrollment => (
                 <button
                   key={enrollment.id}
                   onClick={() => setActiveProgram(enrollment.program)}
                   className={
-                    `px-3 py-1 rounded-[3px] text-xs font-medium transition-colors mashq-focus ` +
+                    'px-3 py-1.5 rounded-md text-sm font-medium transition-colors mashq-focus ' +
                     (activeProgram === enrollment.program
-                      ? 'bg-[var(--mq-accent)] text-[var(--mq-on-accent)]'
-                      : 'border border-[var(--mq-rule-strong)] text-[var(--mq-ink-soft)] hover:bg-[var(--mq-paper-tint)] hover:text-[var(--mq-ink)]')
+                      ? 'bg-[var(--mq-paper-tint)] text-[var(--mq-ink)]'
+                      : 'text-[var(--mq-ink-soft)] hover:bg-[var(--mq-paper-tint)] hover:text-[var(--mq-ink)]')
                   }
                 >
                   {getConfigProgramName(enrollment.program)}
@@ -774,13 +777,13 @@ const StudentPortal = () => {
       )}
 
       {/* Main Content */}
-      <div className={`${M.CONTAINER} py-6 sm:py-9 pb-28 sm:pb-12`}>
+      <div className={`${M.CONTAINER} py-6 sm:py-8 pb-28 md:pb-12`}>
         {loadError ? (
           /* A sheet that failed to load — kept in-world (pink hairline, a real
              retry), and distinct from the genuine "No active programs" empty
              state so a flaky connection never looks like an empty account. */
-          <Sheet className="text-center py-14 border-[var(--mq-pink)]/40">
-            <div className="mx-auto mb-4 h-14 w-14 rounded-[6px] bg-[var(--mq-pink)]/[0.08] border border-[var(--mq-pink)]/40 flex items-center justify-center">
+          <Sheet className="text-center py-14 border-red-200">
+            <div className="mx-auto mb-4 h-14 w-14 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center">
               <span className="font-['Amiri',serif] text-2xl text-[var(--mq-pink)] leading-none pb-0.5">؟</span>
             </div>
             <h2 className="font-sans font-semibold text-[var(--mq-ink)] text-lg">This sheet didn’t load</h2>
@@ -799,56 +802,10 @@ const StudentPortal = () => {
           {/* === HOME TAB === */}
           <div className={activeTab !== 'home' ? 'hidden' : ''}>
 
-            {/* Hero — the specimen hub: mastery glyph + where-am-i + Continue */}
-            {(() => {
-              const enrolmentStatus = student?.status || 'active';
-              const active = enrollments.filter(e => e.status === 'active');
-              const resumeEnrollment = active.find(e => e.program === activeProgram) || active[0];
-              const contextInfo = resumeEnrollment ? getProgramContextInfo(resumeEnrollment, schedules) : null;
-              const mastery = resumeEnrollment ? masteryByProgram[resumeEnrollment.program] : null;
-              const fill = mastery ? mastery.pct / 100 : (contextInfo && contextInfo.totalWeeks ? (contextInfo.currentWeek - 1) / contextInfo.totalWeeks : 0);
-              return (
-                <HomeHero
-                  firstName={student?.full_name?.split(' ')[0]}
-                  studentId={student?.student_id}
-                  status={enrolmentStatus}
-                  programName={contextInfo?.programName}
-                  currentWeek={contextInfo?.currentWeek}
-                  totalWeeks={contextInfo?.totalWeeks}
-                  milestoneName={contextInfo?.milestoneName}
-                  programId={resumeEnrollment?.program}
-                  fill={fill}
-                  onContinue={resumeEnrollment && contextInfo ? () => { setActiveTab('lessons'); setLessonsSubTab('lessons'); setResumeSignal(n => n + 1); } : null}
-                />
-              );
-            })()}
-
-            {/* Reading-practice prompt — feedback ready, or a reading to record */}
-            {recitationPrompt && (
-              <button
-                onClick={() => { setActiveTab('lessons'); setLessonsSubTab('reading'); }}
-                className={`${M.SHEET} ${M.SHEET_PAD} mb-6 w-full text-left flex items-center gap-4 hover:bg-[var(--mq-paper-hover)] transition-colors mashq-focus`}
-              >
-                <span className="flex-shrink-0 h-11 w-11 rounded-[6px] bg-[var(--mq-accent)]/10 flex items-center justify-center">
-                  <Mic className="h-5 w-5 text-[var(--mq-accent)]" strokeWidth={1.9} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <SpecLabel>Reading practice</SpecLabel>
-                  <span className="block mt-0.5 font-sans font-semibold text-[var(--mq-ink)]">
-                    {recitationPrompt.kind === 'reviewed' ? 'Your teacher has left feedback' : 'A reading is ready to record'}
-                  </span>
-                  <span className="block text-sm text-[var(--mq-ink-soft)] mt-0.5">
-                    {recitationPrompt.kind === 'reviewed' ? 'See your grade and listen to their voice note.' : 'Record your recitation and send it to your teacher.'}
-                  </span>
-                </span>
-                <ArrowRight className="h-4 w-4 text-[var(--mq-ink-faint)] flex-shrink-0" />
-              </button>
-            )}
-
             {enrollments.length === 0 ? (
               /* Enrol prompt when no programs yet — a blank sheet awaiting the first stroke */
               <Sheet className="mb-6 text-center py-12">
-                <div className="mx-auto mb-4 h-16 w-16 rounded-[6px] bg-[var(--mq-paper-sunk)] border border-[var(--mq-rule)] flex items-center justify-center">
+                <div className="mx-auto mb-4 h-16 w-16 rounded-lg bg-[var(--mq-paper-sunk)] border border-[var(--mq-rule)] flex items-center justify-center">
                   <span className="font-['Amiri',serif] text-3xl text-[var(--mq-rule-strong)] leading-none pb-1">ا</span>
                 </div>
                 <h2 className="font-sans font-semibold text-[var(--mq-ink)] text-lg">No active programs yet</h2>
@@ -862,67 +819,48 @@ const StudentPortal = () => {
                   Browse programs
                 </Link>
               </Sheet>
-            ) : (
-              /* Your programs — classes attended, drilled stroke by stroke.
-                 Attendance is its own honest cut here; the hero glyph above
-                 carries blended mastery, so the two no longer say the same %. */
-              <Sheet className="mb-6">
-                <div className="flex items-baseline justify-between mb-5">
-                  <SpecLabel>Attendance · by program</SpecLabel>
-                  <SpecLabel>classes attended</SpecLabel>
+            ) : (() => {
+              const active = enrollments.filter(e => e.status === 'active');
+              const enrollment = active.find(e => e.program === activeProgram) || active[0];
+              const contextInfo = enrollment ? getProgramContextInfo(enrollment, schedules) : null;
+              return (
+                <div className="mb-6">
+                  <StudentHome
+                    firstName={student?.full_name?.split(' ')[0]}
+                    enrollment={enrollment}
+                    contextInfo={contextInfo}
+                    schedules={schedules}
+                    mastery={enrollment ? masteryByProgram[enrollment.program] : null}
+                    attendance={enrollment ? classProgressByProgram[enrollment.program] : null}
+                    recitationPrompt={recitationPrompt}
+                    onContinue={enrollment && contextInfo ? () => { setActiveTab('lessons'); setLessonsSubTab('lessons'); setResumeSignal(n => n + 1); } : null}
+                    onOpenClasses={() => setActiveTab('classes')}
+                    onOpenRecitation={() => { setActiveTab('lessons'); setLessonsSubTab('reading'); }}
+                  />
                 </div>
-                <div className="space-y-6">
-                  {enrollments.filter(e => e.status === 'active').map(e => {
-                    const p = classProgressByProgram[e.program];
-                    if (!p) return null;
-                    const filled = p.total ? Math.round((p.pct / 100) * 28) : 0;
-                    return (
-                      <div key={e.id}>
-                        <div className="flex items-baseline justify-between mb-2">
-                          <span className="text-sm font-semibold text-[var(--mq-ink)]">
-                            {getConfigProgramName(e.program)}
-                          </span>
-                          <span className="font-['JetBrains_Mono',monospace] text-xs tabular-nums text-[var(--mq-ink-faint)]">
-                            {p.completed}/{p.total} · {p.pct}%
-                          </span>
-                        </div>
-                        {/* drilled strokes — the mashq repetition, filling with mastery */}
-                        <div className="mashq-strokes h-5" aria-hidden="true">
-                          {Array.from({ length: 28 }).map((_, i) => (
-                            <span
-                              key={i}
-                              className={`mashq-stroke ${i < filled ? 'is-done' : ''}`}
-                              style={{ height: 20 * (0.5 + ((i * 29) % 50) / 100), width: 4 }}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </Sheet>
-            )}
+              );
+            })()}
 
             {/* Certificates — shown only once earned; sealed leaves of the sheet */}
             {certificates.length > 0 && (
               <Sheet className="mb-6">
                 <div className="flex items-baseline justify-between mb-4">
                   <SpecLabel>Certificates earned</SpecLabel>
-                  <button onClick={() => { setActiveTab('progress'); setProgressView('results'); }} className="font-['JetBrains_Mono',monospace] text-[11px] uppercase tracking-[0.1em] text-[var(--mq-accent)] hover:text-[var(--mq-accent-deep)] mashq-focus">
+                  <button onClick={() => { setActiveTab('progress'); setProgressView('results'); }} className="text-xs text-[var(--mq-accent)] hover:text-[var(--mq-accent-deep)] mashq-focus">
                     View all →
                   </button>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {certificates.map(c => (
-                    <div key={c.id} className="flex items-center gap-3 rounded-[4px] border border-[var(--mq-accent)]/25 bg-[var(--mq-accent)]/[0.04] px-4 py-3">
-                      <span className="flex-shrink-0 h-9 w-9 rounded-full bg-[var(--mq-accent)]/10 flex items-center justify-center">
+                    <div key={c.id} className="flex items-center gap-3 rounded-lg border border-wine-200 bg-wine-50/60 px-4 py-3">
+                      <span className="flex-shrink-0 h-9 w-9 rounded-full bg-wine-50 flex items-center justify-center">
                         <GraduationCap className="h-4.5 w-4.5 text-[var(--mq-accent)]" />
                       </span>
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-[var(--mq-ink)] truncate">
                           {getConfigProgramName(c.program_id) || c.program_id}
                         </p>
-                        <p className="font-['JetBrains_Mono',monospace] text-[11px] text-[var(--mq-ink-faint)]">
+                        <p className="text-xs text-[var(--mq-ink-faint)]">
                           {c.weighted_total != null ? `${Number(c.weighted_total).toFixed(1)}% · ` : ''}{c.verification_code}
                         </p>
                       </div>
@@ -946,11 +884,11 @@ const StudentPortal = () => {
                 </div>
               </div>
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                <div className="rounded-[4px] border border-[var(--mq-rule)] bg-[var(--mq-paper-sunk)] px-3.5 py-3">
+                <div className="rounded-lg border border-[var(--mq-rule)] bg-[var(--mq-paper-sunk)] px-3.5 py-3">
                   <dt className={M.SPEC_LABEL}>iPhone</dt>
                   <dd className="text-[var(--mq-ink)] mt-1.5">Safari → <span className="text-[var(--mq-ink-soft)]">Share</span> → <strong className="font-semibold">Add to Home Screen</strong></dd>
                 </div>
-                <div className="rounded-[4px] border border-[var(--mq-rule)] bg-[var(--mq-paper-sunk)] px-3.5 py-3">
+                <div className="rounded-lg border border-[var(--mq-rule)] bg-[var(--mq-paper-sunk)] px-3.5 py-3">
                   <dt className={M.SPEC_LABEL}>Android</dt>
                   <dd className="text-[var(--mq-ink)] mt-1.5">Chrome → <span className="text-[var(--mq-ink-soft)]">⋮ menu</span> → <strong className="font-semibold">Install app</strong></dd>
                 </div>
@@ -1232,7 +1170,7 @@ const StudentPortal = () => {
                     role="tab"
                     aria-selected={on}
                     onClick={() => setLessonsSubTab(sub.id)}
-                    className={`pb-2.5 pt-1 border-b-2 font-['JetBrains_Mono',monospace] text-[11px] uppercase tracking-[0.14em] transition-colors mashq-focus ${
+                    className={`pb-2.5 pt-1 border-b-2 text-xs transition-colors mashq-focus ${
                       on ? 'border-[var(--mq-accent)] text-[var(--mq-ink)] font-semibold' : 'border-transparent text-[var(--mq-ink-faint)] hover:text-[var(--mq-ink)]'
                     }`}
                   >
@@ -1294,7 +1232,7 @@ const StudentPortal = () => {
             </div>
 
             {/* Sub-view toggle — a ruled specimen segment, not a pill */}
-            <div className="mb-6 inline-flex items-stretch rounded-[3px] border border-[var(--mq-rule-strong)] overflow-hidden" role="tablist" aria-label="Progress view">
+            <div className="mb-6 inline-flex items-stretch rounded-md border border-[var(--mq-rule-strong)] overflow-hidden" role="tablist" aria-label="Progress view">
               {[['results', 'Results'], ['rankings', 'Rankings']].map(([id, label], i) => (
                 <button
                   key={id}
@@ -1302,7 +1240,7 @@ const StudentPortal = () => {
                   aria-selected={progressView === id}
                   onClick={() => setProgressView(id)}
                   className={
-                    `px-4 py-1.5 font-['JetBrains_Mono',monospace] text-[11px] uppercase tracking-[0.12em] transition-colors mashq-focus ` +
+                    `px-4 py-1.5 text-xs transition-colors mashq-focus ` +
                     (i === 1 ? 'border-l border-[var(--mq-rule-strong)] ' : '') +
                     (progressView === id
                       ? 'bg-[var(--mq-accent)] text-[var(--mq-on-accent)]'
@@ -1348,9 +1286,11 @@ const StudentPortal = () => {
         )}
       </div>
 
-      {/* Mobile bottom tab bar — the specimen index, ruled along the foot */}
+      </div>
+
+      {/* Phone bottom tabs */}
       <div
-        className={`fixed bottom-0 left-0 right-0 bg-[var(--mq-paper)]/95 backdrop-blur-sm border-t border-[var(--mq-rule)] z-40 ${immersive ? 'hidden' : 'sm:hidden'}`}
+        className={`fixed bottom-0 left-0 right-0 bg-white border-t border-[var(--mq-rule)] z-40 ${immersive || isDesktop ? 'hidden' : ''}`}
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         <div className="flex justify-around items-stretch px-1">
@@ -1363,9 +1303,7 @@ const StudentPortal = () => {
                 aria-current={on ? 'page' : undefined}
                 className={`relative ${on ? M.BOTTOM_ITEM_ACTIVE : M.BOTTOM_ITEM_INACTIVE}`}
               >
-                {/* inked pen-stroke marking the active section, echoing the desktop index */}
-                <span className={`pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 h-[2px] w-7 rounded-full bg-[var(--mq-accent)] transition-opacity ${on ? 'opacity-100' : 'opacity-0'}`} />
-                <tab.icon className="h-[22px] w-[22px]" strokeWidth={on ? 2.1 : 1.65} />
+                <tab.icon className="h-[22px] w-[22px]" strokeWidth={on ? 2 : 1.6} />
                 <span>{tab.label}</span>
               </button>
             );
@@ -1486,7 +1424,7 @@ const StudentPortal = () => {
                 />
               </div>
 
-              <div className="rounded-[4px] border border-[var(--mq-rule)] bg-[var(--mq-paper-sunk)] px-4 py-3 text-sm">
+              <div className="rounded-lg border border-[var(--mq-rule)] bg-[var(--mq-paper-sunk)] px-4 py-3 text-sm">
                 <p className={`${M.LABEL} mb-1`}>Note</p>
                 <p className="text-[var(--mq-ink-soft)]">
                   Your email and student ID can't be changed here. Contact admin to update them.
@@ -1494,7 +1432,7 @@ const StudentPortal = () => {
               </div>
 
               {student?.stripe_customer_id && (
-                <div className="rounded-[4px] border border-[var(--mq-rule)] bg-[var(--mq-paper-sunk)] px-4 py-3">
+                <div className="rounded-lg border border-[var(--mq-rule)] bg-[var(--mq-paper-sunk)] px-4 py-3">
                   <p className={`${M.LABEL} mb-2`}>Billing</p>
                   <p className="text-sm text-[var(--mq-ink-soft)] mb-3">
                     Manage your subscription, invoices, and payment methods.

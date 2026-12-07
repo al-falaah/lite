@@ -109,7 +109,7 @@ export default function VoiceNote({ audioUrl, color = 'emerald', onDelete, compa
 
   const isMashq = color === 'mashq';
   return (
-    <div className={`flex items-center ${sz} ${isMashq ? 'rounded-[4px] border border-[var(--mq-rule)]' : 'rounded-lg'} ${palette.bg}`}>
+    <div className={`flex items-center ${sz} ${isMashq ? 'rounded-lg border border-[var(--mq-rule)]' : 'rounded-lg'} ${palette.bg}`}>
       {/* Play / Pause */}
       <button
         onClick={togglePlay}
@@ -139,8 +139,8 @@ export default function VoiceNote({ audioUrl, color = 'emerald', onDelete, compa
           />
         </div>
         <div className="flex justify-between mt-0.5">
-          <span className={`text-[10px] tabular-nums ${palette.time} ${isMashq ? "font-['JetBrains_Mono',monospace]" : ''}`}>{fmt(currentTime)}</span>
-          <span className={`text-[10px] tabular-nums ${palette.time} ${isMashq ? "font-['JetBrains_Mono',monospace]" : ''}`}>{fmt(duration)}</span>
+          <span className={`text-xs tabular-nums ${palette.time} ${isMashq ? "" : ''}`}>{fmt(currentTime)}</span>
+          <span className={`text-xs tabular-nums ${palette.time} ${isMashq ? "" : ''}`}>{fmt(duration)}</span>
         </div>
       </div>
 

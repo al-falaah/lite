@@ -72,7 +72,7 @@ const proseTheme = {
   // to stay legible on whatever background the theme actually renders.
   light: 'prose-headings:text-[#161616] prose-p:text-[#26262a] prose-a:text-[var(--mq-accent-deeper)] prose-strong:text-[#0f0f0f] prose-li:text-[#26262a] prose-li:marker:text-[#8a8a90] prose-hr:border-[#e4e0d8] prose-code:bg-[#f0eee9] prose-code:text-[#26262a] prose-pre:bg-[#f7f5f1] prose-pre:border prose-pre:border-[#e4e0d8] prose-blockquote:border-[var(--mq-accent-deep)] prose-blockquote:text-[#3a3a40] prose-th:bg-[#f0eee9] [&_th]:!text-[#161616] prose-th:border prose-th:border-[#dcd8d0] prose-td:border prose-td:border-[#e4e0d8] [&_.verse]:bg-[var(--mq-accent-deep)]/[0.06] [&_.verse]:text-[#161616]',
   sepia: 'prose-headings:text-[#2f2415] prose-p:text-[#3a3025] prose-a:text-[#8a5a1a] prose-strong:text-[#241b0f] prose-li:text-[#3a3025] prose-li:marker:text-[#7a6850] prose-hr:border-[#d8ccb4] prose-code:bg-[#ece2ce] prose-code:text-[#3a3025] prose-pre:bg-[#ece2ce] prose-pre:border prose-pre:border-[#d8ccb4] prose-blockquote:border-[#a8895a] prose-blockquote:text-[#5c4c38] prose-th:bg-[#ece2ce] [&_th]:!text-[#2f2415] prose-th:border prose-th:border-[#d8ccb4] prose-td:border prose-td:border-[#d8ccb4] [&_.verse]:bg-[#ece2ce] [&_.verse]:text-[#2f2415]',
-  dark: 'prose-invert prose-headings:text-[var(--mq-ink)] prose-p:text-[var(--mq-ink-soft)] prose-a:text-[var(--mq-accent)] prose-strong:text-[var(--mq-ink)] prose-li:text-[var(--mq-ink-soft)] prose-code:bg-[var(--mq-paper-sunk)] prose-pre:bg-[var(--mq-paper-sunk)] prose-pre:border prose-pre:border-[var(--mq-rule)] prose-blockquote:border-[var(--mq-accent)] prose-blockquote:text-[var(--mq-ink-soft)] prose-th:bg-[var(--mq-paper-sunk)] [&_th]:!text-[var(--mq-ink)] prose-th:border prose-th:border-[var(--mq-rule)] prose-td:border prose-td:border-[var(--mq-rule)] [&_.verse]:bg-[var(--mq-accent)]/[0.08] [&_.verse]:text-[var(--mq-ink)]',
+  dark: 'prose-invert prose-headings:text-[var(--mq-ink)] prose-p:text-[var(--mq-ink-soft)] prose-a:text-[var(--mq-accent)] prose-strong:text-[var(--mq-ink)] prose-li:text-[var(--mq-ink-soft)] prose-code:bg-[var(--mq-paper-sunk)] prose-pre:bg-[var(--mq-paper-sunk)] prose-pre:border prose-pre:border-[var(--mq-rule)] prose-blockquote:border-[var(--mq-accent)] prose-blockquote:text-[var(--mq-ink-soft)] prose-th:bg-[var(--mq-paper-sunk)] [&_th]:!text-[var(--mq-ink)] prose-th:border prose-th:border-[var(--mq-rule)] prose-td:border prose-td:border-[var(--mq-rule)] [&_.verse]:bg-wine-50/60 [&_.verse]:text-[var(--mq-ink)]',
 };
 
 export default function StudentLessons({
@@ -590,18 +590,18 @@ export default function StudentLessons({
                 {PROGRAMS[selectedProgram]?.shortName || selectedProgram} Lessons
               </h2>
               {milestones.length > 0 && (
-                <div className="inline-flex items-stretch rounded-[3px] border border-[var(--mq-rule-strong)] overflow-hidden" role="tablist" aria-label="Group lessons">
+                <div className="inline-flex items-stretch rounded-md border border-[var(--mq-rule-strong)] overflow-hidden" role="tablist" aria-label="Group lessons">
                   <button
                     role="tab" aria-selected={viewMode === 'milestones'}
                     onClick={() => setViewMode('milestones')}
-                    className={`px-3 py-1.5 font-['JetBrains_Mono',monospace] text-[11px] uppercase tracking-[0.1em] transition-colors mashq-focus ${viewMode === 'milestones' ? 'bg-[var(--mq-accent)] text-[var(--mq-on-accent)]' : 'text-[var(--mq-ink-faint)] hover:bg-[var(--mq-paper-tint)] hover:text-[var(--mq-ink)]'}`}
+                    className={`px-3 py-1.5 text-xs transition-colors mashq-focus ${viewMode === 'milestones' ? 'bg-[var(--mq-accent)] text-[var(--mq-on-accent)]' : 'text-[var(--mq-ink-faint)] hover:bg-[var(--mq-paper-tint)] hover:text-[var(--mq-ink)]'}`}
                   >
                     By Milestone
                   </button>
                   <button
                     role="tab" aria-selected={viewMode === 'courses'}
                     onClick={() => setViewMode('courses')}
-                    className={`px-3 py-1.5 border-l border-[var(--mq-rule-strong)] font-['JetBrains_Mono',monospace] text-[11px] uppercase tracking-[0.1em] transition-colors mashq-focus ${viewMode === 'courses' ? 'bg-[var(--mq-accent)] text-[var(--mq-on-accent)]' : 'text-[var(--mq-ink-faint)] hover:bg-[var(--mq-paper-tint)] hover:text-[var(--mq-ink)]'}`}
+                    className={`px-3 py-1.5 border-l border-[var(--mq-rule-strong)] text-xs transition-colors mashq-focus ${viewMode === 'courses' ? 'bg-[var(--mq-accent)] text-[var(--mq-on-accent)]' : 'text-[var(--mq-ink-faint)] hover:bg-[var(--mq-paper-tint)] hover:text-[var(--mq-ink)]'}`}
                   >
                     By Course
                   </button>
