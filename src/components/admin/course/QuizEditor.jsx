@@ -155,13 +155,7 @@ export default function QuizEditor({ item }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-md bg-gray-50 px-4 py-3 text-sm">
-        <label className="flex items-center gap-2">
-          Pass mark
-          <input type="number" min={1} max={Math.max(questions.length, 1)} value={quiz.passing_score}
-            onChange={(e) => saveSettings({ passing_score: Math.max(1, parseInt(e.target.value, 10) || 1) })}
-            className="w-16 rounded-md border border-gray-300 px-2 py-1 text-sm" />
-          <span className="text-gray-500">of {questions.length}</span>
-        </label>
+        <span className="text-gray-600">Pass mark 80% · 3 attempts</span>
         <label className="flex items-center gap-2"><input type="checkbox" checked={!!quiz.shuffle_questions} onChange={(e) => saveSettings({ shuffle_questions: e.target.checked })} /> Shuffle questions</label>
         <label className="flex items-center gap-2"><input type="checkbox" checked={!!quiz.shuffle_options} onChange={(e) => saveSettings({ shuffle_options: e.target.checked })} /> Shuffle options</label>
       </div>

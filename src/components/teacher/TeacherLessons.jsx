@@ -8,7 +8,7 @@
  * student's personal completion dots (meaningless to a teacher).
  *
  * Preview reuses the real student reader (StudentLessons opened to one chapter),
- * so there is one reader implementation. Quiz preview opens the drill route.
+ * so there is one reader implementation. Quiz preview opens the quiz page.
  */
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { BookOpen, ChevronDown, Video, FileText, HelpCircle, Eye, PlayCircle, Layers } from 'lucide-react';
@@ -264,7 +264,7 @@ export default function TeacherLessons({ programs = [], students = [] }) {
           {quizId && (
             <button
               className={BTN_GHOST}
-              onClick={() => window.open(`/student/drill/${quizId}`, '_blank', 'noopener')}
+              onClick={() => window.open(`/student/quiz/${quizId}`, '_blank', 'noopener')}
             >
               <PlayCircle className="h-3.5 w-3.5 mr-1" /> Quiz
             </button>

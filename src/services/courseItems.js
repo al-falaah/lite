@@ -15,6 +15,10 @@ export const ITEM_TYPES = {
   quiz: { label: 'Quiz', short: 'Quiz', badge: 'Q', tone: 'bg-violet-50 text-violet-700' },
   recitation: { label: 'Recitation task', short: 'Recitation', badge: 'R', tone: 'bg-emerald-50 text-emerald-700' },
 };
+// Lesson quizzes: three attempts, pass at 80%. Also enforced in record_quiz_drill_attempt.
+export const QUIZ_ATTEMPTS = 3;
+export const QUIZ_PASS_PCT = 80;
+
 export const ITEM_TYPE_ORDER = ['text', 'pdf', 'video', 'quiz', 'recitation'];
 
 export const DUE_RULES = [
@@ -171,11 +175,13 @@ export async function loadProgress(items, { authUserId, studentId } = {}) {
     const quizIds = Object.values(out.quizByItem);
     const [att, read] = await Promise.all([
       quizIds.length
-        ? supabase.from('quiz_drill_attempts').select('quiz_id, score, total_questions').eq('student_id', authUserId).in('quiz_id', quizIds)
+        ? supabase.from('quiz_drill_attempts').select('quiz_id, score, best_score, total_questions, passed, attempts_count').eq('student_id', authUserId).in('quiz_id', quizIds)
         : Promise.resolve({ data: [] }),
       supabase.from('lesson_progress').select('chapter_id').eq('student_id', authUserId).in('chapter_id', ids),
     ]);
-    (att.data || []).forEach((a) => { out.attempts[a.quiz_id] = { score: a.score, total: a.total_questions }; });
+    (att.data || []).forEach((a) => {
+      out.attempts[a.quiz_id] = { score: a.best_score ?? a.score, total: a.total_questions, passed: !!a.passed, used: a.attempts_count };
+    });
     out.read = new Set((read.data || []).map((r) => r.chapter_id));
   }
 
@@ -196,7 +202,8 @@ export function isDone(item, p) {
   if (!p) return false;
   if (item.item_type === 'quiz') {
     const q = p.quizByItem[item.id];
-    return q ? !!p.attempts[q] : p.read.has(item.id);
+    const a = q && p.attempts[q];
+    return q ? !!a && (a.passed || a.used >= QUIZ_ATTEMPTS) : p.read.has(item.id);
   }
   if (item.item_type === 'recitation') {
     const r = p.recByItem[item.id];

@@ -16,7 +16,6 @@ import { EmptyState, Spinner } from '../components/common/DataStates';
 import StudentClassEtiquette from '../components/student/StudentClassEtiquette';
 import ErrorBoundary from '../components/common/ErrorBoundary';
 import StudentLessons from '../components/student/StudentLessons';
-import StudentQuizLeaderboards from '../components/student/StudentQuizLeaderboards';
 import TestProgressCard from '../components/student/TestProgressCard';
 import StudentCertificateCard from '../components/student/StudentCertificateCard';
 import useCourseItems from '../hooks/useCourseItems';
@@ -154,8 +153,6 @@ const StudentPortal = () => {
     } catch { /* ignore */ }
     return 'home';
   });
-  // Progress tab sub-view: 'results' (test progress + certificates) | 'rankings' (drill leaderboards)
-  const [progressView, setProgressView] = useState('results');
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef(null);
   // True while a lesson chapter is open in the reader — the portal hides its
@@ -867,7 +864,7 @@ const StudentPortal = () => {
               <Sheet className="mb-6">
                 <div className="flex items-baseline justify-between mb-4">
                   <SpecLabel>Certificates earned</SpecLabel>
-                  <button onClick={() => { setActiveTab('progress'); setProgressView('results'); }} className="text-xs text-[var(--mq-accent)] hover:text-[var(--mq-accent-deep)] mashq-focus">
+                  <button onClick={() => setActiveTab('progress')} className="text-xs text-[var(--mq-accent)] hover:text-[var(--mq-accent-deep)] mashq-focus">
                     View all →
                   </button>
                 </div>
@@ -1192,39 +1189,13 @@ const StudentPortal = () => {
             </ErrorBoundary>
           </div>
 
-          {/* === PROGRESS TAB (Results + Rankings) === */}
+          {/* === PROGRESS TAB === */}
           <div className={activeTab !== 'progress' ? 'hidden' : ''}>
             <div className="mb-5">
               <h1 className="text-xl sm:text-2xl font-semibold text-[var(--mq-ink)] tracking-[-0.01em]">Progress</h1>
-              <p className="text-sm text-[var(--mq-ink-faint)] mt-1">
-                {progressView === 'results'
-                  ? "Test progress and certificates for each program you're enrolled in."
-                  : 'Top scores per chapter drill, by program. Last attempt counts.'}
-              </p>
+              <p className="text-sm text-[var(--mq-ink-faint)] mt-1">Test progress and certificates for each program you're enrolled in.</p>
             </div>
 
-            {/* Sub-view toggle — a ruled specimen segment, not a pill */}
-            <div className="mb-6 inline-flex items-stretch rounded-md border border-[var(--mq-rule-strong)] overflow-hidden" role="tablist" aria-label="Progress view">
-              {[['results', 'Results'], ['rankings', 'Rankings']].map(([id, label], i) => (
-                <button
-                  key={id}
-                  role="tab"
-                  aria-selected={progressView === id}
-                  onClick={() => setProgressView(id)}
-                  className={
-                    `px-4 py-1.5 text-xs transition-colors mashq-focus ` +
-                    (i === 1 ? 'border-l border-[var(--mq-rule-strong)] ' : '') +
-                    (progressView === id
-                      ? 'bg-[var(--mq-accent)] text-[var(--mq-on-accent)]'
-                      : 'bg-transparent text-[var(--mq-ink-faint)] hover:bg-[var(--mq-paper-tint)] hover:text-[var(--mq-ink)]')
-                  }
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {progressView === 'results' ? (
               <div className="space-y-5">
                 {enrollments.filter(e => e.status === 'active').length === 0 ? (
                   <p className="text-sm text-[var(--mq-ink-faint)]">No active enrolments.</p>
@@ -1241,9 +1212,6 @@ const StudentPortal = () => {
                   );
                 })}
               </div>
-            ) : (
-              <StudentQuizLeaderboards enrollments={enrollments} />
-            )}
           </div>
 
           {/* === REFERRALS TAB === */}

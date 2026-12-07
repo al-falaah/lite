@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { AuthProvider } from './context/AuthContext';
 import { Toaster } from 'sonner';
@@ -41,7 +41,7 @@ import RegistrarHub from './pages/RegistrarHub';
 import AcademicDeanHub from './pages/AcademicDeanHub';
 import BrandStudio from './pages/BrandStudio';
 import NotFoundPage from './pages/NotFoundPage';
-import DrillPlayer from './components/drills/DrillPlayer';
+import QuizPage from './pages/QuizPage';
 
 // Tools (public, no auth)
 import ToolsLayout from './components/tools/ToolsLayout';
@@ -71,6 +71,12 @@ import PublicLayout from './components/layout/PublicLayout';
 // Detect PWA standalone mode
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches
   || window.navigator.standalone === true;
+
+// Old links to the drill game open the quiz.
+function DrillRedirect() {
+  const { quizId } = useParams();
+  return <Navigate to={`/student/quiz/${quizId}`} replace />;
+}
 
 function App() {
   const [showSplash, setShowSplash] = useState(() => {
@@ -128,7 +134,8 @@ function AppRoutes() {
         <Route path="/payment-cancel" element={<PaymentCancelPage />} />
         <Route path="/student" element={<StudentPortal />} />
         <Route path="/student/test/:programId/:type/:milestoneIndex?" element={<MilestoneTest />} />
-        <Route path="/student/drill/:quizId" element={<DrillPlayer />} />
+        <Route path="/student/quiz/:quizId" element={<QuizPage />} />
+        <Route path="/student/drill/:quizId" element={<DrillRedirect />} />
         <Route path="/enroll-additional" element={<EnrollAdditionalProgram />} />
         <Route path="/teacher" element={<TeacherPortal />} />
         <Route path="/teacher/students/:studentId" element={<TeacherStudentDetail />} />
