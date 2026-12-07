@@ -173,10 +173,10 @@ export default function StudentQuizLeaderboards({ enrollments }) {
               return (
                 <section key={idx}>
                   <div className="flex items-baseline justify-between mb-2.5 pb-1.5 border-b border-[var(--mq-rule)]">
-                    <span className="font-['JetBrains_Mono',monospace] text-[11px] uppercase tracking-[0.16em] text-[var(--mq-ink-faint)]">
+                    <span className="text-xs text-[var(--mq-ink-faint)]">
                       {idx !== 999 ? `Milestone ${idx}` : 'Unassigned'}
                     </span>
-                    <span className="font-['JetBrains_Mono',monospace] text-[11px] tabular-nums text-[var(--mq-ink-ghost)]">
+                    <span className="text-xs tabular-nums text-[var(--mq-ink-ghost)]">
                       {rows.length} {rows.length === 1 ? 'drill' : 'drills'}
                     </span>
                   </div>
@@ -188,14 +188,14 @@ export default function StudentQuizLeaderboards({ enrollments }) {
                           <button
                             onClick={() => setExpandedQuizId(isOpen ? null : row.id)}
                             aria-expanded={isOpen}
-                            className="w-full py-3 flex items-center justify-between gap-3 text-left transition-colors hover:bg-[var(--mq-paper-sunk)]/60 rounded-[3px] px-2 -mx-2 mashq-focus"
+                            className="w-full py-3 flex items-center justify-between gap-3 text-left transition-colors hover:bg-[var(--mq-paper-sunk)]/60 rounded-md px-2 -mx-2 mashq-focus"
                           >
                             <div className="flex items-center gap-3 min-w-0">
                               <Trophy className={`h-4 w-4 flex-shrink-0 ${isOpen ? 'text-[var(--mq-accent)]' : 'text-[var(--mq-ink-ghost)]'}`} />
                               <p className="text-sm font-medium text-[var(--mq-ink)] truncate">{row.chapter?.title || row.title}</p>
                             </div>
                             <span className="flex items-center gap-2 flex-shrink-0">
-                              <span className="font-['JetBrains_Mono',monospace] text-[11px] uppercase tracking-[0.08em] text-[var(--mq-ink-faint)] hidden sm:inline">
+                              <span className="text-xs text-[var(--mq-ink-faint)] hidden sm:inline">
                                 {isOpen ? 'Hide' : 'Rankings'}
                               </span>
                               {isOpen ? <ChevronUp className="h-4 w-4 text-[var(--mq-accent)]" /> : <ChevronDown className="h-4 w-4 text-[var(--mq-ink-ghost)]" />}

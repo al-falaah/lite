@@ -38,7 +38,7 @@ export default function StudentCertificateCard({ programId }) {
 
   return (
     <div className="mt-6 pt-6 border-t border-[var(--mq-rule)]">
-      <div className="bg-[var(--mq-paper-raised)] border border-[var(--mq-accent)]/25 rounded-xl p-4 sm:p-5">
+      <div className="bg-[var(--mq-paper-raised)] border border-wine-200 rounded-xl p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <div className="flex-shrink-0 w-10 h-10 bg-[var(--mq-accent)]/12 rounded-full flex items-center justify-center">
             <Award className="h-5 w-5 text-[var(--mq-accent)]" />
@@ -64,7 +64,7 @@ export default function StudentCertificateCard({ programId }) {
                 href={`/verify?code=${certificate.verification_code}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center px-3 py-2 bg-[var(--mq-paper-raised)] text-[var(--mq-accent)] text-sm font-medium rounded-md border border-[var(--mq-accent)]/30 hover:bg-[var(--mq-accent)]/[0.06] transition-colors"
+                className="inline-flex items-center px-3 py-2 bg-[var(--mq-paper-raised)] text-[var(--mq-accent)] text-sm font-medium rounded-md border border-wine-200 hover:bg-wine-50/60 transition-colors"
               >
                 <ExternalLink className="h-3.5 w-3.5 mr-1.5" />
                 Verify

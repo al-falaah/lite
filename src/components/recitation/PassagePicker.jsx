@@ -17,14 +17,14 @@ const THEMES = {
     link: 'text-sm font-medium text-wine-700 hover:underline',
   },
   mashq: {
-    box: 'rounded-[4px] border border-[var(--mq-rule)] bg-[var(--mq-paper-sunk)] p-4',
+    box: 'rounded-lg border border-[var(--mq-rule)] bg-[var(--mq-paper-sunk)] p-4',
     label: 'block mb-1.5 text-xs font-medium text-[var(--mq-ink-faint)]',
-    input: 'w-full rounded-[3px] border border-[var(--mq-rule-strong)] bg-[var(--mq-paper-raised)] px-3 py-2 text-sm text-[var(--mq-ink)] focus:border-[var(--mq-accent)] focus:outline-none',
+    input: 'w-full rounded-md border border-[var(--mq-rule-strong)] bg-[var(--mq-paper-raised)] px-3 py-2 text-sm text-[var(--mq-ink)] focus:border-[var(--mq-accent)] focus:outline-none',
     muted: 'text-xs text-[var(--mq-ink-faint)]',
     title: 'text-sm font-semibold text-[var(--mq-ink)]',
     text: 'text-[var(--mq-ink)]',
-    primary: 'inline-flex items-center justify-center rounded-[3px] bg-[var(--mq-accent)] px-4 py-2 text-sm font-semibold text-[var(--mq-on-accent)] hover:bg-[var(--mq-accent-deep)] disabled:opacity-50',
-    secondary: 'inline-flex items-center justify-center rounded-[3px] border border-[var(--mq-rule-strong)] px-3 py-2 text-sm font-medium text-[var(--mq-ink)] hover:bg-[var(--mq-paper-tint)]',
+    primary: 'inline-flex items-center justify-center rounded-md bg-[var(--mq-accent)] px-4 py-2 text-sm font-semibold text-[var(--mq-on-accent)] hover:bg-[var(--mq-accent-deep)] disabled:opacity-50',
+    secondary: 'inline-flex items-center justify-center rounded-md border border-[var(--mq-rule-strong)] px-3 py-2 text-sm font-medium text-[var(--mq-ink)] hover:bg-[var(--mq-paper-tint)]',
     link: 'text-sm font-medium text-[var(--mq-accent)] hover:underline',
   },
 };

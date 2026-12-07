@@ -253,13 +253,13 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
               <button onClick={discardPassage} className="text-xs text-[var(--mq-ink-ghost)] hover:text-[var(--mq-bad)]">Remove</button>
             )}
           </div>
-          <div className="mb-6 rounded-[4px] bg-[var(--mq-paper-sunk)] border border-[var(--mq-rule)] px-4 sm:px-6 py-6 max-h-[60vh] overflow-y-auto text-[var(--mq-ink)]">
+          <div className="mb-6 rounded-lg bg-[var(--mq-paper-sunk)] border border-[var(--mq-rule)] px-4 sm:px-6 py-6 max-h-[60vh] overflow-y-auto text-[var(--mq-ink)]">
             <PassageView rec={rec} />
             {rec.notes && <p className="mt-4 text-center text-sm text-[var(--mq-ink-soft)]">Teacher’s note: {rec.notes}</p>}
           </div>
 
           {!blob && (
-            <div className="rounded-[4px] border border-[var(--mq-rule)] bg-[var(--mq-paper-raised)] px-5 py-4">
+            <div className="rounded-lg border border-[var(--mq-rule)] bg-[var(--mq-paper-raised)] px-5 py-4">
               {!recorder.supported ? (
                 <p className="text-sm text-[var(--mq-ink-soft)]">This browser cannot record audio. Use Chrome, Safari or Edge.</p>
               ) : (
@@ -301,7 +301,7 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
           )}
 
           {blob && blobUrl && (
-            <div className="rounded-[4px] border border-[var(--mq-rule)] bg-[var(--mq-paper-raised)] px-5 py-4 space-y-4">
+            <div className="rounded-lg border border-[var(--mq-rule)] bg-[var(--mq-paper-raised)] px-5 py-4 space-y-4">
               <SpecLabel>Your recording · {fmtTime(elapsed)}</SpecLabel>
               <VoiceNote audioUrl={blobUrl} knownDuration={elapsed} color="mashq" />
               <div className="flex justify-end gap-2">
@@ -355,7 +355,7 @@ export default function RecitationPractice({ studentId, programId, teacherId }) 
 
           {rec.grade && (
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-8 w-8 rounded-full bg-[var(--mq-accent)]/10 items-center justify-center">
+              <span className="inline-flex h-8 w-8 rounded-full bg-wine-50 items-center justify-center">
                 <Check className="h-4 w-4 text-[var(--mq-accent)]" />
               </span>
               <div>
