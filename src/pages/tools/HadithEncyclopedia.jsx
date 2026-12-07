@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, ChevronDown, ChevronRight, X, Loader2, Languages, Link2, Check, BookOpen } from 'lucide-react';
+import { Select } from '../../components/common/Picker';
 import ArabicKeyboard from '../../components/tools/ArabicKeyboard';
 import ToolTitle from '../../components/tools/ToolTitle';
 
@@ -222,20 +223,18 @@ export default function HadithEncyclopedia() {
           <form onSubmit={runSearch} className="mt-6 flex flex-col sm:flex-row gap-2.5">
             <label className="sm:w-56 shrink-0">
               <span className="sr-only">Language</span>
-              <div className="relative">
-                <Languages className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <select
-                  value={lang}
-                  onChange={(e) => { setLang(e.target.value); syncUrl({ p: null }); }}
-                  className="w-full appearance-none rounded-lg border border-gray-300 bg-white pl-9 pr-9 py-2.5 text-base sm:text-sm text-gray-900 shadow-sm hover:border-gray-400 focus:border-wine-600 focus:ring-2 focus:ring-wine-600/25 outline-none"
-                  aria-label="Language"
-                >
-                  {(languages.length ? languages : [{ code: lang, native: lang }]).map((l) => (
-                    <option key={l.code} value={l.code}>{l.native}</option>
-                  ))}
-                </select>
-                <ChevronDown className="h-4 w-4 text-gray-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <Select
+                aria-label="Language"
+                size="lg"
+                value={lang}
+                onChange={(e) => { setLang(e.target.value); syncUrl({ p: null }); }}
+                className="w-full"
+                searchable
+              >
+                {(languages.length ? languages : [{ code: lang, native: lang }]).map((l) => (
+                  <option key={l.code} value={l.code}>{l.native}</option>
+                ))}
+              </Select>
             </label>
             <div className="relative flex-1">
               <Search className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -474,20 +473,17 @@ function HadithReader({ id, lang: initialLang, languages, onClose }) {
         className="w-full sm:max-w-3xl max-h-[94vh] flex flex-col bg-[#fffdf7] rounded-t-2xl sm:rounded-2xl shadow-2xl ring-1 ring-black/5 overflow-hidden"
       >
         <div className="flex items-center gap-2 px-4 sm:px-5 py-3 border-b border-[#eadfce] bg-white">
-          <div className="relative">
-            <Languages className="h-4 w-4 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select
-              value={lang}
-              onChange={(e) => setLang(e.target.value)}
-              aria-label="Read in language"
-              className="appearance-none rounded-lg border border-gray-300 bg-white pl-8 pr-7 py-1.5 text-sm text-gray-800 hover:border-gray-400 focus:border-wine-600 focus:ring-2 focus:ring-wine-600/25 outline-none max-w-[12rem]"
-            >
-              {(available.length ? available : languages.filter((l) => l.code === lang)).map((l) => (
-                <option key={l.code} value={l.code}>{l.native}</option>
-              ))}
-            </select>
-            <ChevronDown className="h-3.5 w-3.5 text-gray-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
+          <Select
+            aria-label="Read in language"
+            value={lang}
+            onChange={(e) => setLang(e.target.value)}
+            className="w-48"
+            searchable
+          >
+            {(available.length ? available : languages.filter((l) => l.code === lang)).map((l) => (
+              <option key={l.code} value={l.code}>{l.native}</option>
+            ))}
+          </Select>
           {available.length > 0 && <span className="hidden sm:inline text-xs text-gray-400">in {available.length} languages</span>}
           <div className="flex-1" />
           <button onClick={copyLink} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-gray-700 hover:bg-gray-100">

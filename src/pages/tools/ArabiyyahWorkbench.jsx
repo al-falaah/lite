@@ -2,6 +2,7 @@ import ToolSeo from '../../components/tools/ToolSeo';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronDown, ChevronRight, X, BookOpen, Layers } from 'lucide-react';
+import { Select } from '../../components/common/Picker';
 import { supabase } from '../../services/supabase';
 import { NAHW_CATEGORIES } from '../../utils/topicMap';
 import VerseReader from '../../components/common/VerseReader';
@@ -319,14 +320,16 @@ export default function ArabiyyahWorkbench() {
                   <p className="text-sm text-gray-500">{totalCount} example{totalCount === 1 ? '' : 's'} found</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <select
+                  <Select
+                    aria-label="Sūrah"
                     value={surahFilter || ''}
                     onChange={(e) => { const v = e.target.value ? parseInt(e.target.value) : null; navigate(selectedTopic.id, 0, v); }}
-                    className="text-sm border border-gray-300 rounded-lg px-2 py-1.5"
+                    className="w-56"
+                    searchable
                   >
                     <option value="">All sūrahs</option>
                     {Object.entries(SURAH_NAMES).map(([n, name]) => <option key={n} value={n}>{n}. {name}</option>)}
-                  </select>
+                  </Select>
                 </div>
               </div>
 

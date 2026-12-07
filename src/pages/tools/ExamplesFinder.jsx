@@ -2,6 +2,7 @@ import ToolSeo from '../../components/tools/ToolSeo';
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronDown, ChevronRight, X, BookOpen } from 'lucide-react';
+import { Select } from '../../components/common/Picker';
 import { supabase } from '../../services/supabase';
 import {
   TAJWEED_CATEGORIES,
@@ -680,10 +681,12 @@ function ExamplesFinder() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 sm:gap-3">
-                    <select
+                    <Select
+                      aria-label="Sūrah"
                       value={surahFilter || ''}
                       onChange={handleSurahFilter}
-                      className="flex-1 sm:flex-none px-3 py-1.5 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-wine-500 min-w-0"
+                      className="flex-1 min-w-0 sm:flex-none sm:w-56"
+                      searchable
                     >
                       <option value="">All Surahs</option>
                       {Array.from({ length: 114 }, (_, i) => i + 1).map((n) => (
@@ -691,7 +694,7 @@ function ExamplesFinder() {
                           {n}. {SURAH_NAMES[n]}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                     <button
                       onClick={() => clearSelection()}
                       className="text-sm text-gray-400 hover:text-gray-600 px-2 whitespace-nowrap"

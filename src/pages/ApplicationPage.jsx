@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ChevronLeft, CheckCircle, Clock, Globe } from 'lucide-react';
+import { Segmented } from '../components/common/Picker';
 import TimezoneSelect from 'react-timezone-select';
 import { formatInTimeZone, toDate } from 'date-fns-tz';
 import { applications, supabase } from '../services/supabase';
@@ -12,6 +13,8 @@ import Input from '../components/common/Input';
 import Textarea from '../components/common/Textarea';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
 import usePricing from '../hooks/usePricing';
+
+const LEVELS = [{ value: 'basic', label: 'Basic' }, { value: 'intermediate', label: 'Intermediate' }, { value: 'advanced', label: 'Advanced' }];
 
 const ApplicationPage = () => {
   const navigate = useNavigate();
@@ -751,17 +754,12 @@ const ApplicationPage = () => {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Tajweed Level <span className="text-red-500">*</span>
                     </label>
-                    <select
-                      name="tajweedLevel"
+                    <Segmented
+                      ariaLabel="Tajweed level"
                       value={formData.tajweedLevel}
-                      onChange={handleChange}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-wine-500"
-                    >
-                      <option value="">Select level</option>
-                      <option value="basic">Basic</option>
-                      <option value="intermediate">Intermediate</option>
-                      <option value="advanced">Advanced</option>
-                    </select>
+                      onChange={(v) => handleChange({ target: { name: 'tajweedLevel', value: v } })}
+                      options={LEVELS}
+                    />
                   </div>
                 )}
 
@@ -800,17 +798,12 @@ const ApplicationPage = () => {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Arabic Level <span className="text-red-500">*</span>
                     </label>
-                    <select
-                      name="arabicLevel"
+                    <Segmented
+                      ariaLabel="Arabic level"
                       value={formData.arabicLevel}
-                      onChange={handleChange}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-wine-500"
-                    >
-                      <option value="">Select level</option>
-                      <option value="basic">Basic</option>
-                      <option value="intermediate">Intermediate</option>
-                      <option value="advanced">Advanced</option>
-                    </select>
+                      onChange={(v) => handleChange({ target: { name: 'arabicLevel', value: v } })}
+                      options={LEVELS}
+                    />
                   </div>
                 )}
 

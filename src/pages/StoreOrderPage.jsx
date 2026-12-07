@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ShoppingCart, Trash2, Plus, Minus, AlertCircle, Package } from 'lucide-react';
+import { Select } from '../components/common/Picker';
 import { Helmet } from 'react-helmet-async';
 import { storeOrders, storeOrderItems, supabaseUrl, supabaseAnonKey } from '../services/supabase';
 import { toast } from 'sonner';
@@ -392,16 +393,18 @@ const StoreOrderPage = () => {
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Country *
                     </label>
-                    <select
+                    <Select
                       required
+                      size="lg"
+                      aria-label="Country"
                       value={formData.deliveryCountry}
                       onChange={(e) => setFormData({ ...formData, deliveryCountry: e.target.value })}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-transparent"
+                      className="w-full"
                     >
                       {COUNTRIES.map(country => (
                         <option key={country} value={country}>{country}</option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
                 </div>
               </div>

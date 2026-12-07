@@ -101,12 +101,44 @@
     <priority>0.8</priority>
   </url>
 
-  <!-- Tools — Mu'jam al-Mutalazimat -->
+  <!-- Tools — Mu'jam al-Mutalazimat (Arabic collocation dictionary) -->
   <url>
     <loc>https://www.tftmadrasah.nz/tools/collocations</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <!-- Tools — Mawsuah -->
+  <url>
+    <loc>https://www.tftmadrasah.nz/tools/hadith</loc>
+    <lastmod>2026-12-07</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.7</priority>
+  </url>
+
+  <!-- Tools — Meaning Match -->
+  <url>
+    <loc>https://www.tftmadrasah.nz/tools/meaning-match</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+
+  <!-- Tools — Translator's Lens -->
+  <url>
+    <loc>https://www.tftmadrasah.nz/tools/lens</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+
+  <!-- Tools — Listen to the Meaning -->
+  <url>
+    <loc>https://www.tftmadrasah.nz/tools/listen</loc>
+    <lastmod>2026-12-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
   </url>
 
   <!-- Blog Posts -->

@@ -63,7 +63,11 @@ ${[
   { loc: '/tools/roots', changefreq: 'monthly', priority: '0.8', label: 'Tools — Tasreef' },
   { loc: '/tools/arabiyyah', changefreq: 'monthly', priority: '0.8', label: 'Tools — Arabiyyah Workbench' },
   { loc: '/tools/pages', changefreq: 'monthly', priority: '0.8', label: 'Tools — Safha' },
-  { loc: '/tools/collocations', changefreq: 'monthly', priority: '0.8', label: 'Tools — Mutalazimat' },
+  { loc: '/tools/collocations', changefreq: 'weekly', priority: '0.9', label: 'Tools — Mutalazimat (Arabic collocation dictionary)' },
+  { loc: '/tools/hadith', changefreq: 'monthly', priority: '0.7', label: 'Tools — Mawsuah' },
+  { loc: '/tools/meaning-match', changefreq: 'monthly', priority: '0.6', label: 'Tools — Meaning Match' },
+  { loc: '/tools/lens', changefreq: 'monthly', priority: '0.6', label: "Tools — Translator's Lens" },
+  { loc: '/tools/listen', changefreq: 'monthly', priority: '0.6', label: 'Tools — Listen to the Meaning' },
 ].map(r => `  <!-- ${r.label} -->
   <url>
     <loc>https://www.tftmadrasah.nz${r.loc}</loc>
