@@ -1,12 +1,6 @@
-import { BookOpen, FileText, Image as ImageIcon } from 'lucide-react';
-import PortalHub from '../components/layout/PortalHub';
+import { Navigate } from 'react-router-dom';
 
-const AREAS = [
-  { title: 'Blog', description: 'Write and publish posts', icon: BookOpen, href: '/blog/admin' },
-  { title: 'Study materials', description: 'Lesson notes, videos and assessments', icon: FileText, href: '/research/admin' },
-  { title: 'Brand Studio', description: 'Quote cards and social images', icon: ImageIcon, href: '/academic-dean/studio' },
-];
-
+// The academic dean's pages now live in the staff sidebar.
 export default function AcademicDeanHub() {
-  return <PortalHub title="Academic Dean" areas={AREAS} />;
+  return <Navigate to="/research/admin" replace />;
 }

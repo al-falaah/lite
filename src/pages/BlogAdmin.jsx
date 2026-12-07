@@ -365,7 +365,7 @@ export default function BlogAdmin() {
   const created = useCallback((id) => setParams({ post: id }, { replace: true }), [setParams]);
 
   return (
-    <StaffShell active="blog" wide={editing}>
+    <StaffShell wide={editing}>
       <Helmet><title>Blog | The FastTrack Madrasah</title></Helmet>
       {editing
         ? <PostEditor postId={postParam || null} onBack={back} onCreated={created} />

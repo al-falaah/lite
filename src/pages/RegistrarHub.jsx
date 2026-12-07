@@ -1,11 +1,6 @@
-import { GraduationCap, ShoppingBag } from 'lucide-react';
-import PortalHub from '../components/layout/PortalHub';
+import { Navigate } from 'react-router-dom';
 
-const AREAS = [
-  { title: 'School', description: 'Applications, students, teachers, scheduling, certificates', icon: GraduationCap, href: '/admin' },
-  { title: 'Store', description: 'Products, orders and deliveries', icon: ShoppingBag, href: '/store/admin' },
-];
-
+// The registrar's pages now live in the staff sidebar.
 export default function RegistrarHub() {
-  return <PortalHub title="Registrar" areas={AREAS} />;
+  return <Navigate to="/admin?tab=applications" replace />;
 }

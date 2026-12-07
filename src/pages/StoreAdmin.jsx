@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Package, ShoppingBag, Save, Trash2, Edit2, Mail, Phone, MapPin, Calendar, DollarSign, Truck, CheckCircle, XCircle, Clock, ChevronDown, ChevronUp, Send } from 'lucide-react';
-import PortalHeader from '../components/layout/PortalHeader';
+import StaffShell from '../components/layout/StaffShell';
+import { Segmented } from '../components/common/Picker';
 import { toast } from 'sonner';
 import { supabase } from '../services/supabase';
 import Button from '../components/common/Button';
@@ -22,7 +23,6 @@ const statusConfig = {
 };
 
 const StoreAdmin = () => {
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') || 'products';
 
@@ -83,17 +83,6 @@ const StoreAdmin = () => {
       fetchOrders();
     }
   }, [activeTab, statusFilter]);
-
-  const handleLogout = async () => {
-    try {
-      await supabase.auth.signOut();
-      toast.success('Logged out successfully');
-      navigate('/login');
-    } catch (error) {
-      console.error('Error logging out:', error);
-      toast.error('Failed to log out');
-    }
-  };
 
   const switchTab = (tab) => {
     setSearchParams({ tab });
@@ -420,22 +409,19 @@ const StoreAdmin = () => {
         <title>Store Admin | The FastTrack Madrasah</title>
       </Helmet>
 
-      <div className="min-h-screen bg-gray-50">
-        <PortalHeader
-          title="Store"
-          back={{ to: '/registrar', label: 'Hub' }}
-          onSignOut={handleLogout}
-          tabs={[
-            { id: 'products', label: 'Products', icon: Package },
-            { id: 'orders', label: 'Orders', icon: ShoppingBag },
-          ]}
-          active={activeTab}
-          onTab={switchTab}
-          width="max-w-7xl"
-        />
+      <StaffShell>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight">Store</h1>
+          <Segmented
+            value={activeTab}
+            onChange={switchTab}
+            ariaLabel="Store section"
+            options={[{ value: 'products', label: 'Products' }, { value: 'orders', label: 'Orders' }]}
+          />
+        </div>
 
         {/* Content */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="mt-6">
           {activeTab === 'products' && (
             <div>
               <div className="mb-4 sm:mb-6">
@@ -1104,7 +1090,7 @@ const StoreAdmin = () => {
             </div>
           )}
         </div>
-      </div>
+      </StaffShell>
     </>
   );
 };
