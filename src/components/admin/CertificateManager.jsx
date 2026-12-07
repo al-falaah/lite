@@ -4,6 +4,7 @@ import { Award, Search, Loader2, CheckCircle, AlertCircle, Download, Eye } from 
 import { PROGRAMS } from '../../config/programs';
 import { toast } from 'sonner';
 import CertificateTemplate from '../student/CertificateTemplate';
+import { Select } from '../common/Picker';
 
 export default function CertificateManager() {
   const [certificates, setCertificates] = useState([]);
@@ -189,7 +190,7 @@ export default function CertificateManager() {
                 className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
               />
             </div>
-            <select
+            <Select
               value={filterProgram}
               onChange={e => setFilterProgram(e.target.value)}
               className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-wine-500"
@@ -198,7 +199,7 @@ export default function CertificateManager() {
               {Object.values(PROGRAMS).map(p => (
                 <option key={p.id} value={p.id}>{p.shortName}</option>
               ))}
-            </select>
+            </Select>
           </div>
 
           {loading ? (

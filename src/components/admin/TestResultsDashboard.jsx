@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../services/supabase';
 import { BarChart3, CheckCircle, XCircle, Clock, Search, Filter, ChevronDown, ChevronUp } from 'lucide-react';
 import { PROGRAMS } from '../../config/programs';
+import { Select } from '../common/Picker';
 
 export default function TestResultsDashboard() {
   const [results, setResults] = useState([]);
@@ -138,7 +139,7 @@ export default function TestResultsDashboard() {
           />
         </div>
         <div className="flex gap-2">
-          <select
+          <Select
             value={filterProgram}
             onChange={(e) => setFilterProgram(e.target.value)}
             className="flex-1 sm:flex-none px-3 py-2 border border-gray-300 rounded-lg text-sm"
@@ -147,8 +148,8 @@ export default function TestResultsDashboard() {
             {Object.values(PROGRAMS).map(p => (
               <option key={p.id} value={p.id}>{p.shortName}</option>
             ))}
-          </select>
-          <select
+          </Select>
+          <Select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
             className="flex-1 sm:flex-none px-3 py-2 border border-gray-300 rounded-lg text-sm"
@@ -157,7 +158,7 @@ export default function TestResultsDashboard() {
             <option value="passed">Passed</option>
             <option value="failed">Failed</option>
             <option value="in_progress">In Progress</option>
-          </select>
+          </Select>
         </div>
       </div>
 

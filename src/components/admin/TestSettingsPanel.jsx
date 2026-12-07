@@ -3,6 +3,7 @@ import { supabase } from '../../services/supabase';
 import { Save, Settings, Clock, Award, RotateCcw, Eye, EyeOff, MessageSquare, Mic, Monitor } from 'lucide-react';
 import { toast } from 'sonner';
 import { PROGRAMS } from '../../config/programs';
+import { Select } from '../common/Picker';
 
 export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
   const [saving, setSaving] = useState(null); // program_id being saved
@@ -280,28 +281,28 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
                   return (
                     <div key={idx} className="flex items-center justify-between bg-white border border-gray-200 rounded-lg px-3 py-2">
                       <span className="text-xs font-medium text-gray-700 truncate mr-2">M{idx + 1}</span>
-                      <select
+                      <Select
                         value={mode}
                         onChange={(e) => handleTestModeChange(setting.program_id, String(idx), e.target.value)}
                         className="text-xs border border-gray-300 rounded px-1.5 py-1 bg-white"
                       >
                         <option value="online">Online</option>
                         <option value="oral">Oral</option>
-                      </select>
+                      </Select>
                     </div>
                   );
                 })}
                 {/* Final Exam mode */}
                 <div className="flex items-center justify-between bg-white border border-gray-200 rounded-lg px-3 py-2">
                   <span className="text-xs font-medium text-gray-700 truncate mr-2">Final Exam</span>
-                  <select
+                  <Select
                     value={(setting.milestone_test_modes || {})['final_exam'] || 'online'}
                     onChange={(e) => handleTestModeChange(setting.program_id, 'final_exam', e.target.value)}
                     className="text-xs border border-gray-300 rounded px-1.5 py-1 bg-white"
                   >
                     <option value="online">Online</option>
                     <option value="oral">Oral</option>
-                  </select>
+                  </Select>
                 </div>
               </div>
             </div>

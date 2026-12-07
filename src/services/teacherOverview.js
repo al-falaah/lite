@@ -1,18 +1,16 @@
 // What a teacher needs on their home page and student list: today's classes,
 // recitations waiting, and each student's week, next class and overdue items.
 //
-// Only a window of the timetable is read (5 weeks back, 2 weeks ahead), so the
-// queries stay small however long a program runs.
+// Class rows hold a weekday and time per program week; datedSchedules turns
+// them into dates (see courseItems).
 
 import { supabase } from './supabase';
 import { PROGRAMS } from '../config/programs';
-import { classDatesByWeek, dueDate, isDone, overallWeek } from './courseItems';
+import { classDatesByWeek, datedSchedules, dueDate, isDone } from './courseItems';
 
 const DAY = 86400000;
 export const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** Local start time of a class_schedules row. */
-export const classStart = (s) => new Date(`${s.scheduled_date}T${(s.class_time || '00:00').slice(0, 5)}`);
 
 const totalWeeks = (program) => PROGRAMS[program]?.duration?.weeks || 52;
 
@@ -43,20 +41,19 @@ export async function loadTeacherOverview(assignments, now = new Date()) {
   const studentIds = [...new Set(rows.map((a) => a.student.id))];
   if (!studentIds.length) return { today: [], perAssignment: {} };
 
-  const { data: sched } = await supabase
+  // One read per student keeps each under the 1000-row limit (EASI has 208 rows).
+  const reads = await Promise.all(studentIds.map((id) => supabase
     .from('class_schedules')
-    .select('id, student_id, program, scheduled_date, class_time, class_type, week_number, academic_year, status, meeting_link')
-    .in('student_id', studentIds)
-    .gte('scheduled_date', ymd(new Date(now - 35 * DAY)))
-    .lte('scheduled_date', ymd(new Date(now.getTime() + 14 * DAY)))
-    .order('scheduled_date');
-  const schedules = sched || [];
+    .select('id, student_id, program, class_time, class_type, day_of_week, week_number, academic_year, status, completed_at, scheduled_date, meeting_link')
+    .eq('student_id', id)));
+  const schedules = datedSchedules(reads.flatMap((r) => r.data || []), now);
+  const near = schedules.filter((s) => s.start && Math.abs(s.start - now) < 35 * DAY);
 
   const todayKey = ymd(now);
   const byId = Object.fromEntries(rows.map((a) => [a.student.id, a.student]));
-  const today = schedules
-    .filter((s) => s.scheduled_date === todayKey)
-    .map((s) => ({ ...s, student: byId[s.student_id], start: classStart(s) }))
+  const today = near
+    .filter((s) => ymd(s.start) === todayKey)
+    .map((s) => ({ ...s, student: byId[s.student_id] }))
     .sort((a, b) => a.start - b.start);
 
   // Items for the weeks inside the window, per program.
@@ -64,10 +61,7 @@ export async function loadTeacherOverview(assignments, now = new Date()) {
   const itemsByProgram = {};
   const plansByProgram = {};
   await Promise.all(programs.map(async (p) => {
-    const weeks = [...new Set(schedules.filter((s) => s.program === p).flatMap((s) => {
-      const w = overallWeek(s, p);
-      return [w - 1, w];
-    }))].filter((w) => w > 0);
+    const weeks = [...new Set(near.filter((s) => s.program === p).flatMap((s) => [s.overall_week - 1, s.overall_week]))].filter((w) => w > 0);
     const ids = rows.filter((a) => a.program === p).map((a) => a.student.id);
     const plan = await coursesByStudent(p, ids);
     plansByProgram[p] = plan;
@@ -113,12 +107,10 @@ export async function loadTeacherOverview(assignments, now = new Date()) {
   rows.forEach((a) => {
     const sid = a.student.id;
     const mine = schedules.filter((s) => s.student_id === sid && s.program === a.program);
-    const next = mine.find((s) => classStart(s) >= now) || null;
-    const last = [...mine].reverse().find((s) => classStart(s) < now) || null;
-    // Current week: the last class if it was within the past week, else the next one.
-    const ref = last && now - classStart(last) < 7 * DAY ? last : next || last;
-    const week = ref ? overallWeek(ref, a.program) : null;
-    const dates = classDatesByWeek(mine, a.program);
+    const pending = mine.filter((s) => s.status !== 'completed' && s.start).sort((x, y) => x.start - y.start);
+    const next = pending.find((s) => s.start.getTime() + 60 * 60000 >= now.getTime()) || null;
+    const week = pending.length ? Math.min(...pending.map((s) => s.overall_week)) : null;
+    const dates = classDatesByWeek(mine, a.program, now);
     const courses = new Set(plansByProgram[a.program]?.of(sid) || []);
     const own = (itemsByProgram[a.program] || []).filter((i) => courses.has(i.course_id));
     const p = progress[sid];
@@ -131,8 +123,8 @@ export async function loadTeacherOverview(assignments, now = new Date()) {
       week,
       totalWeeks: totalWeeks(a.program),
       next,
-      nextWeekBooked: mine.some((s) => { const t = classStart(s); return t >= now && t - now < 8 * DAY; }),
-      unmarked: mine.filter((s) => s.status !== 'completed' && classStart(s) < new Date(now - DAY)).length,
+      hasTimetable: mine.length > 0,
+      unmarked: pending.filter((s) => s.start < new Date(now - DAY)).length,
       overdue,
       weekDone: thisWeek.filter((i) => isDone(i, p)).length,
       weekTotal: thisWeek.length,

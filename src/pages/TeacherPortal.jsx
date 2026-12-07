@@ -360,10 +360,10 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
           action: 'Open', onClick: () => onOpenStudent(a.student.id, a.program),
         });
       }
-      if (!s.nextWeekBooked) {
+      if (!s.hasTimetable) {
         out.push({
           key: `n${a.id}`, level: 1, a,
-          text: <><b className="font-medium">{a.student.full_name}</b> has no class booked in the next 7 days</>,
+          text: <><b className="font-medium">{a.student.full_name}</b> has no class timetable set up</>,
           action: 'Message', onClick: () => onMessage(a),
         });
       }
@@ -399,7 +399,7 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
                     <span className="w-16 font-medium tabular-nums">{fmtTime(c.start)}</span>
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-medium">{c.student?.full_name || 'Student'}</div>
-                      <div className="text-xs text-gray-500">{short(c.program)} · Week {c.week_number} · {c.class_type === 'main' ? 'Main class' : 'Follow-up'}</div>
+                      <div className="text-xs text-gray-500">{short(c.program)} · Week {c.overall_week} · {c.class_type === 'main' ? 'Main class' : 'Short class'}</div>
                     </div>
                     {c.status === 'completed' ? (
                       <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">Done</span>
@@ -547,7 +547,7 @@ function Students({ assigned, removed, overview, recs, loading, onOpenStudent, o
                             <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${s.overdue.length > 1 ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>{s.overdue.length}</span>
                           ) : <span className="text-gray-400">–</span>}
                         </td>
-                        <td className="px-3 text-gray-600">{s?.next ? nextLabel(s.next) : <span className="text-gray-400">None booked</span>}</td>
+                        <td className="px-3 text-gray-600">{s?.next ? nextLabel(s.next) : <span className="text-gray-400">No timetable</span>}</td>
                       </>
                     ) : <td className="px-3 text-gray-600">{fmtDate(a.removed_at)}</td>}
                     <td className="px-5 text-right">
@@ -572,7 +572,7 @@ function Students({ assigned, removed, overview, recs, loading, onOpenStudent, o
 }
 
 function nextLabel(s) {
-  const d = new Date(`${s.scheduled_date}T${(s.class_time || '00:00').slice(0, 5)}`);
+  const d = s.start;
   const today = new Date();
   const same = d.toDateString() === today.toDateString();
   const tomorrow = new Date(today.getTime() + 86400000).toDateString() === d.toDateString();
