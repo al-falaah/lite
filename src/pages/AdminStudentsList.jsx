@@ -350,6 +350,7 @@ const AdminStudentsList = () => {
             subject: emailSubject,
             message: emailMessage,
             isHtml: !!emailTemplateKey,
+            adultsOnly: !!getTemplate(emailTemplateKey)?.adultsOnly,
           }),
         }
       );
@@ -361,7 +362,8 @@ const AdminStudentsList = () => {
       }
 
       toast.success(
-        `Email sent successfully to ${result.sent} student${result.sent > 1 ? 's' : ''}!`
+        `Email sent successfully to ${result.sent} student${result.sent > 1 ? 's' : ''}!` +
+          (result.skippedUnder18 ? ` ${result.skippedUnder18} under 18 (or no date of birth) skipped.` : '')
       );
 
       if (result.failed > 0) {

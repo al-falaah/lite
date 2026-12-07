@@ -6,6 +6,17 @@
 export const TERMS_VERSION = '2026-12-07'
 // 25% off, duration once, no redemption limit. Replaces REFERRAL_25_OFF,
 // which had a 100-use limit that Stripe does not allow changing.
+export const MIN_AGE = 18
+
+/** True when the date of birth (YYYY-MM-DD) is at least MIN_AGE years ago. Missing date = false. */
+export function isAdult(dob: string | null | undefined, now = new Date()): boolean {
+  if (!dob) return false
+  const [y, m, d] = String(dob).slice(0, 10).split('-').map(Number)
+  if (!y || !m || !d) return false
+  const cutoff = new Date(Date.UTC(now.getUTCFullYear() - MIN_AGE, now.getUTCMonth(), now.getUTCDate()))
+  return Date.UTC(y, m - 1, d) <= cutoff.getTime()
+}
+
 export const REFERRAL_COUPON = 'REFERRAL_25_FIRST'
 
 // Text used in the removal email. Keys match the director's reason picker.

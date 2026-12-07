@@ -21,6 +21,7 @@ import TestProgressCard from '../components/student/TestProgressCard';
 import StudentCertificateCard from '../components/student/StudentCertificateCard';
 import RecitationPractice from '../components/student/RecitationPractice';
 import StudentReferrals from '../components/student/StudentReferrals';
+import { isAdult } from '../services/referrals';
 import * as M from '../design/mashq';
 import HomeHero from '../components/student/mashq/HomeHero';
 import { Sheet, SpecLabel } from '../components/student/mashq/Sheet';
@@ -643,7 +644,8 @@ const StudentPortal = () => {
     { id: 'classes', label: 'Classes', icon: CalendarDays },
     { id: 'lessons', label: 'Lessons', icon: BookMarked },
     { id: 'progress', label: 'Progress', icon: TrendingUp },
-    { id: 'referrals', label: 'Refer', icon: Gift },
+    // Referral program: hidden until the student turns 18.
+    ...(isAdult(student?.date_of_birth) ? [{ id: 'referrals', label: 'Refer', icon: Gift }] : []),
   ];
 
   return (
@@ -1340,7 +1342,7 @@ const StudentPortal = () => {
               <h1 className="text-xl sm:text-2xl font-semibold text-[var(--mq-ink)] tracking-[-0.01em]">Referrals</h1>
               <p className="text-sm text-[var(--mq-ink-faint)] mt-1">Your code, your referrals and what you are owed.</p>
             </div>
-            {activeTab === 'referrals' && <StudentReferrals />}
+            {activeTab === 'referrals' && isAdult(student?.date_of_birth) && <StudentReferrals />}
           </div>
         </div>
         )}

@@ -19,7 +19,7 @@ export const REFERRAL_TERMS_SUMMARY = [
 // Full terms: [heading, [points]]
 export const REFERRAL_TERMS = [
   ['1. Joining', [
-    'Open to any student with an active enrolment. If you are under 18, a parent or guardian joins for you and receives the payouts.',
+    'Open to students aged 18 and over with an active enrolment.',
     'You join in the student portal by accepting these terms and giving a NZ bank account. Your code works only while you are a member.',
     'Madrasah staff and teachers cannot earn payouts.',
   ]],

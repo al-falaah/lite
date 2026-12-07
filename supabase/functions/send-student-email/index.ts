@@ -3,6 +3,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { sendEmail } from '../_shared/email.ts';
 import { EMAIL_STYLES, getHeaderHTML, getFooterHTML } from '../_shared/email-template.ts';
+import { isAdult } from '../_shared/referral.ts';
 import { renderEmail, esc, p, signoff } from '../_shared/layout.ts';
 
 const corsHeaders = {
@@ -34,7 +35,7 @@ serve(async (req) => {
   }
 
   try {
-    const { studentIds, subject, message, isHtml = false } = await req.json();
+    const { studentIds, subject, message, isHtml = false, adultsOnly = false } = await req.json();
 
     if (!studentIds || !Array.isArray(studentIds) || studentIds.length === 0) {
       return new Response(
@@ -54,9 +55,9 @@ serve(async (req) => {
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    const { data: students, error } = await supabase
+    let { data: students, error } = await supabase
       .from('students')
-      .select('id, email, full_name, referral_code')
+      .select('id, email, full_name, referral_code, date_of_birth')
       .in('id', studentIds);
 
     if (error) {
@@ -65,6 +66,14 @@ serve(async (req) => {
         JSON.stringify({ error: 'Failed to fetch student emails' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    // Referral emails go only to students aged 18 and over.
+    let skippedUnder18 = 0;
+    if (adultsOnly && students) {
+      const before = students.length;
+      students = students.filter((st) => isAdult(st.date_of_birth));
+      skippedUnder18 = before - students.length;
     }
 
     if (!students || students.length === 0) {
@@ -140,6 +149,7 @@ serve(async (req) => {
       JSON.stringify({
         success: true,
         sent: successCount,
+        skippedUnder18,
         failed: failureCount,
         results: results,
       }),
