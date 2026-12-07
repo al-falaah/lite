@@ -46,7 +46,7 @@ export const REFERRAL_TERMS = [
     'Your enrolment is not affected. To appeal, reply to the email within 14 days.',
   ]],
   ['6. Your details', [
-    'Only the director sees your bank details, and they are used only for payouts. We delete them once you leave and have been paid.',
+    'Your bank details are kept confidential, used only to pay referral payouts, and not shared with anyone outside the madrasah. We delete them once you leave and have been paid.',
     'You see only the first name and program of the people you refer.',
     'To leave, email admin@tftmadrasah.nz.',
   ]],

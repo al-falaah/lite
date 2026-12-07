@@ -100,7 +100,7 @@ function Track({ t, step, pricing }) {
               <dt className="text-gray-500">Each week</dt>
               <dd className="text-gray-900">{p.schedule.session1.duration.toLowerCase()} class + {p.schedule.session2.duration} follow-up</dd>
             </div>
-            <div><dt className="text-gray-500">Entry</dt><dd className="text-gray-900">{p.prerequisites.age}. {t.requires}</dd></div>
+            <div><dt className="text-gray-500">Entry</dt><dd className="text-gray-900">{t.requires}</dd></div>
           </dl>
           <Link to="/apply" className="mt-5 flex items-center justify-center gap-2 rounded-lg bg-wine-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-wine-800">
             Apply for {p.shortName} <ArrowRight className="h-4 w-4" />
