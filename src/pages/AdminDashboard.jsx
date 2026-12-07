@@ -54,12 +54,7 @@ export default function AdminDashboard() {
           </div>
         </>
       )}
-      {tab === 'certificates' && (
-        <>
-          <h1 className="mb-6 text-2xl font-semibold tracking-tight">Certificates</h1>
-          <CertificateManager />
-        </>
-      )}
+      {tab === 'certificates' && <CertificateManager />}
     </StaffShell>
   );
 }

@@ -1,724 +1,291 @@
-import { Helmet } from 'react-helmet-async';
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { UserCheck, Plus, Edit2, Trash2, Mail, Phone, Globe, UserCircle, X } from 'lucide-react';
-import { teachers, supabaseUrl, supabaseAnonKey } from '../services/supabase';
-import { Select } from '../components/common/Picker';
+import { teachers, supabase, supabaseUrl, supabaseAnonKey } from '../services/supabase';
+import { PROGRAMS } from '../config/programs';
+import { Segmented } from '../components/common/Picker';
+import { datedSchedules } from '../services/courseItems';
+import { PageHead, Toolbar, TableCard, Pill, SidePanel, Modal, Facts } from '../components/staff/ui';
+import { BTN, BTN_2, INPUT, LABEL, THEAD, ROW, ROW_ON, ago } from '../components/staff/styles';
+
+// Registrar: teachers with their students and this week's classes.
+// A teacher's row opens a side panel with their students and details.
+
+const DAY = 86400000;
+const short = (p) => PROGRAMS[p]?.shortName || p;
+const EMPTY = { full_name: '', email: '', phone: '', gender: 'male', country_of_residence: '' };
+
+function mondayOf(d) {
+  const m = new Date(d);
+  m.setHours(0, 0, 0, 0);
+  m.setDate(m.getDate() - ((m.getDay() + 6) % 7));
+  return m;
+}
+
+// Per teacher: classes this week (and how many are done) and classes in the
+// last five weeks that were never marked done.
+async function classStats(assignments) {
+  const ids = [...new Set(assignments.map((a) => a.student_id))];
+  const reads = await Promise.all(ids.map((id) => supabase
+    .from('class_schedules')
+    .select('student_id, program, class_time, day_of_week, week_number, academic_year, status, completed_at, scheduled_date')
+    .eq('student_id', id)));
+  const now = new Date();
+  const mon = mondayOf(now);
+  const sun = new Date(mon.getTime() + 7 * DAY);
+  const rows = ids.flatMap((id, i) => datedSchedules(reads[i].data || [], now));
+  const teacherOf = Object.fromEntries(assignments.map((a) => [`${a.student_id}:${a.program}`, a.teacher_id]));
+  const out = {};
+  rows.forEach((r) => {
+    const t = teacherOf[`${r.student_id}:${r.program}`];
+    if (!t || !r.start) return;
+    const s = (out[t] ||= { week: 0, done: 0, unmarked: 0 });
+    if (r.start >= mon && r.start < sun) { s.week += 1; if (r.status === 'completed') s.done += 1; }
+    if (r.status !== 'completed' && r.start < new Date(now - DAY) && now - r.start < 35 * DAY) s.unmarked += 1;
+  });
+  return out;
+}
 
 export default function AdminTeachersList() {
-  const [teachersList, setTeachersList] = useState([]);
+  const [list, setList] = useState([]);
+  const [assignments, setAssignments] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [signIns, setSignIns] = useState({});
   const [loading, setLoading] = useState(true);
-  const [loadingProgress, setLoadingProgress] = useState(0);
-  const [filter, setFilter] = useState('all'); // all, male, female, active, inactive
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [selectedTeacher, setSelectedTeacher] = useState(null);
-  const [formData, setFormData] = useState({
-    full_name: '',
-    email: '',
-    phone: '',
-    gender: 'male',
-    country_of_residence: '',
-  });
+  const [filter, setFilter] = useState('active');
+  const [openId, setOpenId] = useState(null);
+  const [form, setForm] = useState(null); // { mode: 'add' | 'edit', data, id }
 
-  useEffect(() => {
-    fetchTeachers();
+  const load = useCallback(async () => {
+    const [t, a] = await Promise.all([
+      teachers.getAll(),
+      supabase.from('teacher_student_assignments')
+        .select('id, teacher_id, student_id, program, student:students(id, full_name, student_id, status)')
+        .eq('status', 'assigned'),
+    ]);
+    if (t.error) toast.error('Could not load teachers');
+    setList(t.data || []);
+    const rows = (a.data || []).filter((x) => x.student && x.student.status !== 'dropout');
+    setAssignments(rows);
+    setLoading(false);
+    classStats(rows).then(setStats).catch(() => setStats({}));
+    supabase.rpc('last_sign_ins').then(({ data }) => {
+      if (data) setSignIns(Object.fromEntries(data.map((r) => [r.user_id, r.last_sign_in_at])));
+    });
   }, []);
+  useEffect(() => { load(); }, [load]);
 
-  const fetchTeachers = async () => {
-    let progressInterval;
-    try {
-      setLoading(true);
-      setLoadingProgress(0);
+  const byTeacher = useMemo(() => {
+    const m = {};
+    assignments.forEach((a) => { (m[a.teacher_id] ||= []).push(a); });
+    return m;
+  }, [assignments]);
 
-      // Simulate progress
-      progressInterval = setInterval(() => {
-        setLoadingProgress(prev => {
-          if (prev >= 100) return 100;
-          if (prev >= 90) return prev;
-          return Math.min(prev + Math.random() * 15, 100);
-        });
-      }, 300);
-
-      const { data, error } = await teachers.getAll();
-
-      if (error) {
-        toast.error('Failed to load teachers');
-        console.error(error);
-      } else {
-        setTeachersList(data || []);
-      }
-    } finally {
-      if (progressInterval) clearInterval(progressInterval);
-      setLoadingProgress(100);
-      setLoading(false);
-    }
-  };
-
-  const generateStaffId = async () => {
-    let staffId;
-    let exists = true;
-
-    while (exists) {
-      staffId = String(Math.floor(10000 + Math.random() * 90000));
-      const { data } = await teachers.getByStaffId(staffId);
-      exists = !!data;
-    }
-
-    return staffId;
-  };
-
-
-  const handleCreateTeacher = async () => {
-    // Validation
-    if (!formData.full_name || !formData.email || !formData.phone || !formData.country_of_residence) {
-      toast.error('Please fill in all fields');
-      return;
-    }
-
-    // Email validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(formData.email)) {
-      toast.error('Please enter a valid email address');
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      // Generate staff ID
-      const staffId = await generateStaffId();
-
-      // Call Edge Function to create Supabase Auth user and get invite link
-      const response = await fetch(`${supabaseUrl}/functions/v1/create-teacher-auth`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${supabaseAnonKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email: formData.email,
-          full_name: formData.full_name,
-          staff_id: staffId,
-        }),
-      });
-
-      const authResult = await response.json();
-
-      if (!response.ok || authResult.error) {
-        if (authResult.error?.includes('already registered')) {
-          toast.error('A teacher with this email already exists');
-        } else {
-          toast.error(`Failed to create teacher auth: ${authResult.error}`);
-          console.error(authResult.error);
-        }
-        setLoading(false);
-        return;
-      }
-
-      // Create teacher record with auth_user_id
-      const { error } = await teachers.create({
-        ...formData,
-        staff_id: staffId,
-        auth_user_id: authResult.auth_user_id,
-        is_active: true,
-      });
-
-      if (error) {
-        toast.error('Failed to create teacher record');
-        console.error(error);
-        setLoading(false);
-        return;
-      }
-
-      // Send welcome email with invite link
-      try {
-        const emailResponse = await fetch(`${supabaseUrl}/functions/v1/send-teacher-welcome-email`, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${supabaseAnonKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            teacherData: {
-              full_name: formData.full_name,
-              email: formData.email,
-              staff_id: staffId,
-            },
-            inviteLink: authResult.invite_link,
-            baseUrl: window.location.origin,
-          }),
-        });
-
-        const emailResult = await emailResponse.json();
-
-        if (!emailResponse.ok || emailResult.error) {
-          console.error('Failed to send welcome email:', emailResult.error);
-          toast.warning('Teacher created but welcome email failed to send');
-        } else {
-          console.log('Welcome email sent successfully');
-        }
-      } catch (emailError) {
-        console.error('Error sending welcome email:', emailError);
-        toast.warning('Teacher created but welcome email failed to send');
-      }
-
-      // Success!
-      toast.success('Teacher created and invite email sent!');
-      fetchTeachers();
-
-      // Reset form and close modal
-      setFormData({
-        full_name: '',
-        email: '',
-        phone: '',
-        gender: 'male',
-        country_of_residence: '',
-      });
-      setShowCreateModal(false);
-    } catch (err) {
-      toast.error('An error occurred');
-      console.error(err);
-    }
-
-    setLoading(false);
-  };
-
-  const handleEditTeacher = async () => {
-    if (!selectedTeacher) return;
-
-    // Validation
-    if (!formData.full_name || !formData.email || !formData.phone || !formData.country_of_residence) {
-      toast.error('Please fill in all fields');
-      return;
-    }
-
-    setLoading(true);
-
-    const { error } = await teachers.update(selectedTeacher.id, {
-      full_name: formData.full_name,
-      email: formData.email,
-      phone: formData.phone,
-      gender: formData.gender,
-      country_of_residence: formData.country_of_residence,
-    });
-
-    if (error) {
-      toast.error('Failed to update teacher');
-      console.error(error);
-    } else {
-      toast.success('Teacher updated successfully!');
-      fetchTeachers();
-      setShowEditModal(false);
-      setSelectedTeacher(null);
-    }
-
-    setLoading(false);
-  };
-
-  const handleDeleteTeacher = async (teacher) => {
-    if (!window.confirm(`Are you sure you want to delete ${teacher.full_name}? This will remove all student assignments.`)) {
-      return;
-    }
-
-    setLoading(true);
-
-    const { error } = await teachers.delete(teacher.id);
-
-    if (error) {
-      toast.error('Failed to delete teacher');
-      console.error(error);
-    } else {
-      toast.success('Teacher deleted successfully');
-      fetchTeachers();
-    }
-
-    setLoading(false);
-  };
-
-  const openEditModal = (teacher) => {
-    setSelectedTeacher(teacher);
-    setFormData({
-      full_name: teacher.full_name,
-      email: teacher.email,
-      phone: teacher.phone,
-      gender: teacher.gender,
-      country_of_residence: teacher.country_of_residence,
-    });
-    setShowEditModal(true);
-  };
-
-  const closeCreateModal = () => {
-    setShowCreateModal(false);
-    setFormData({
-      full_name: '',
-      email: '',
-      phone: '',
-      gender: 'male',
-      country_of_residence: '',
-    });
-  };
-
-  const closeEditModal = () => {
-    setShowEditModal(false);
-    setSelectedTeacher(null);
-    setFormData({
-      full_name: '',
-      email: '',
-      phone: '',
-      gender: 'male',
-      country_of_residence: '',
-    });
-  };
-
-  // Filter teachers
-  const filteredTeachers = teachersList.filter(teacher => {
-    if (filter === 'male') return teacher.gender === 'male';
-    if (filter === 'female') return teacher.gender === 'female';
-    if (filter === 'active') return teacher.is_active === true;
-    if (filter === 'inactive') return teacher.is_active === false;
-    return true; // all
-  });
-
-  // Calculate stats
-  const stats = {
-    total: teachersList.length,
-    male: teachersList.filter(t => t.gender === 'male').length,
-    female: teachersList.filter(t => t.gender === 'female').length,
-    active: teachersList.filter(t => t.is_active).length,
-  };
+  const shown = list.filter((t) => (filter === 'active' ? t.is_active !== false : filter === 'inactive' ? t.is_active === false : true));
+  const active = list.filter((t) => t.is_active !== false);
+  const open = list.find((t) => t.id === openId);
 
   return (
-    <div className="p-3 sm:p-6">
-      <Helmet><title>Teachers Management | The FastTrack Madrasah</title></Helmet>
-      {/* Header */}
-      <div className="flex justify-between items-center mb-4 sm:mb-6">
-        <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Teachers</h1>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="flex items-center gap-1.5 sm:gap-2 bg-wine-600 text-white px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg hover:bg-wine-700 transition text-xs sm:text-sm"
-        >
-          <Plus className="h-4 w-4 sm:h-5 sm:w-5" />
-          <span className="hidden xs:inline">Add Teacher</span>
-          <span className="xs:hidden">Add</span>
-        </button>
-      </div>
+    <div className={open ? 'lg:pr-[440px]' : ''}>
+      <PageHead
+        title="Teachers"
+        sub={loading ? '' : `${active.length} active · ${active.filter((t) => t.gender === 'male').length} male, ${active.filter((t) => t.gender === 'female').length} female`}
+      >
+        <button className={BTN} onClick={() => setForm({ mode: 'add', data: EMPTY })}>Add teacher</button>
+      </PageHead>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-6">
-        <div className="bg-white p-3 sm:p-4 rounded-lg border border-gray-200">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs sm:text-sm text-gray-600">Total Teachers</p>
-              <p className="text-xl sm:text-2xl font-bold text-gray-900">{stats.total}</p>
-            </div>
-            <UserCheck className="h-6 w-6 sm:h-8 sm:w-8 text-gray-400" />
-          </div>
-        </div>
+      <Toolbar>
+        <Segmented size="sm" value={filter} onChange={setFilter} ariaLabel="Show"
+          options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }, { value: 'all', label: 'All' }]} />
+      </Toolbar>
 
-        <div className="bg-white p-3 sm:p-4 rounded-lg border border-gray-200">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs sm:text-sm text-gray-600">Male Teachers</p>
-              <p className="text-xl sm:text-2xl font-bold text-gray-900">{stats.male}</p>
-            </div>
-            <UserCircle className="h-6 w-6 sm:h-8 sm:w-8 text-gray-400" />
-          </div>
-        </div>
+      <TableCard loading={loading} empty={!shown.length} emptyText="No teachers.">
+        <table className="w-full min-w-[760px] text-sm">
+          <thead className={THEAD}>
+            <tr>
+              <th className="px-5 py-2.5">Teacher</th>
+              <th className="px-3">Programs</th>
+              <th className="px-3">Students</th>
+              <th className="px-3">Classes this week</th>
+              <th className="px-3">Unmarked</th>
+              <th className="px-3">Signed in</th>
+              <th className="px-5 text-right">Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {shown.map((t) => {
+              const mine = byTeacher[t.id] || [];
+              const s = stats?.[t.id];
+              return (
+                <tr key={t.id} onClick={() => setOpenId(t.id)} className={openId === t.id ? ROW_ON : ROW}>
+                  <td className="px-5 py-3">
+                    <div className="font-medium">{t.full_name}</div>
+                    <div className="text-xs capitalize text-gray-500">{[t.gender, t.country_of_residence].filter(Boolean).join(' · ')}</div>
+                  </td>
+                  <td className="px-3">{[...new Set(mine.map((a) => short(a.program)))].join(', ') || '–'}</td>
+                  <td className="px-3 tabular-nums">{mine.length}</td>
+                  <td className="px-3 tabular-nums">{!stats ? '…' : s?.week ? `${s.done} of ${s.week} done` : '–'}</td>
+                  <td className={`px-3 tabular-nums ${s?.unmarked ? 'text-amber-700' : ''}`}>{!stats ? '…' : s?.unmarked || 0}</td>
+                  <td className="px-3 text-gray-500">{t.auth_user_id && signIns[t.auth_user_id] ? ago(signIns[t.auth_user_id]) : '–'}</td>
+                  <td className="px-5 text-right">{t.is_active === false ? <Pill>Inactive</Pill> : <Pill tone="green">Active</Pill>}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </TableCard>
 
-        <div className="bg-white p-3 sm:p-4 rounded-lg border border-gray-200">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs sm:text-sm text-gray-600">Female Teachers</p>
-              <p className="text-xl sm:text-2xl font-bold text-gray-900">{stats.female}</p>
-            </div>
-            <UserCircle className="h-6 w-6 sm:h-8 sm:w-8 text-gray-400" />
-          </div>
-        </div>
-
-        <div className="bg-white p-3 sm:p-4 rounded-lg border border-gray-200">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs sm:text-sm text-gray-600">Active Teachers</p>
-              <p className="text-xl sm:text-2xl font-bold text-gray-900">{stats.active}</p>
-            </div>
-            <UserCheck className="h-6 w-6 sm:h-8 sm:w-8 text-gray-400" />
-          </div>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="flex gap-2 overflow-x-auto pb-2 sm:pb-0 mb-4 sm:mb-6">
-        <button
-          onClick={() => setFilter('all')}
-          className={`px-3 sm:px-4 py-2 rounded-md transition text-xs sm:text-sm whitespace-nowrap ${
-            filter === 'all'
-              ? 'bg-wine-600 text-white'
-              : 'bg-white text-gray-700 border border-gray-200 hover:border-gray-300'
-          }`}
-        >
-          All
-        </button>
-        <button
-          onClick={() => setFilter('male')}
-          className={`px-3 sm:px-4 py-2 rounded-md transition text-xs sm:text-sm whitespace-nowrap ${
-            filter === 'male'
-              ? 'bg-wine-600 text-white'
-              : 'bg-white text-gray-700 border border-gray-200 hover:border-gray-300'
-          }`}
-        >
-          Male
-        </button>
-        <button
-          onClick={() => setFilter('female')}
-          className={`px-3 sm:px-4 py-2 rounded-md transition text-xs sm:text-sm whitespace-nowrap ${
-            filter === 'female'
-              ? 'bg-wine-600 text-white'
-              : 'bg-white text-gray-700 border border-gray-200 hover:border-gray-300'
-          }`}
-        >
-          Female
-        </button>
-        <button
-          onClick={() => setFilter('active')}
-          className={`px-3 sm:px-4 py-2 rounded-md transition text-xs sm:text-sm whitespace-nowrap ${
-            filter === 'active'
-              ? 'bg-wine-600 text-white'
-              : 'bg-white text-gray-700 border border-gray-200 hover:border-gray-300'
-          }`}
-        >
-          Active
-        </button>
-        <button
-          onClick={() => setFilter('inactive')}
-          className={`px-3 sm:px-4 py-2 rounded-md transition text-xs sm:text-sm whitespace-nowrap ${
-            filter === 'inactive'
-              ? 'bg-wine-600 text-white'
-              : 'bg-white text-gray-700 border border-gray-200 hover:border-gray-300'
-          }`}
-        >
-          Inactive
-        </button>
-      </div>
-
-      {/* Teachers List */}
-      {loading ? (
-        <div className="text-center py-12">
-          <div className="relative w-24 h-24 inline-block">
-            <svg className="w-24 h-24" viewBox="0 0 80 80">
-              <circle
-                className="text-gray-200"
-                strokeWidth="6"
-                stroke="currentColor"
-                fill="transparent"
-                r="34"
-                cx="40"
-                cy="40"
-              />
-              <circle
-                className="text-wine-600"
-                strokeWidth="6"
-                strokeDasharray={213.628}
-                strokeDashoffset={213.628 - (213.628 * loadingProgress) / 100}
-                strokeLinecap="round"
-                stroke="currentColor"
-                fill="transparent"
-                r="34"
-                cx="40"
-                cy="40"
-                style={{ transform: 'rotate(-90deg)', transformOrigin: '50% 50%' }}
-              />
-            </svg>
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-lg font-semibold text-gray-700">
-                {Math.round(loadingProgress)}%
-              </span>
-            </div>
-          </div>
-          <p className="mt-4 text-sm sm:text-base text-gray-600">
-            {loadingProgress < 30 && 'Connecting...'}
-            {loadingProgress >= 30 && loadingProgress < 60 && 'Fetching teachers...'}
-            {loadingProgress >= 60 && loadingProgress < 90 && 'Processing data...'}
-            {loadingProgress >= 90 && 'Almost there...'}
-          </p>
-        </div>
-      ) : filteredTeachers.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-lg border border-gray-200">
-          <UserCheck className="h-12 w-12 sm:h-16 sm:w-16 text-gray-400 mx-auto mb-4" />
-          <p className="text-sm sm:text-base text-gray-600">No teachers found</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-          {filteredTeachers.map((teacher) => (
-            <div
-              key={teacher.id}
-              className="bg-white p-3 sm:p-4 rounded-lg border border-gray-200 hover:border-gray-300 transition-colors"
-            >
-              <div className="flex justify-between items-start mb-3">
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-base sm:text-lg font-semibold text-gray-900 truncate">{teacher.full_name}</h3>
-                  <p className="text-xs sm:text-sm text-gray-600">Staff ID: {teacher.staff_id}</p>
-                </div>
-                <div className="flex gap-1.5 sm:gap-2 flex-shrink-0 ml-2">
-                  <button
-                    onClick={() => openEditModal(teacher)}
-                    className="p-1.5 sm:p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
-                    title="Edit teacher"
-                  >
-                    <Edit2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleDeleteTeacher(teacher)}
-                    className="p-1.5 sm:p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
-                    title="Delete teacher"
-                  >
-                    <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 sm:space-y-2 mb-3">
-                <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-600 min-w-0">
-                  <Mail className="h-3.5 w-3.5 sm:h-4 sm:w-4 flex-shrink-0" />
-                  <span className="truncate">{teacher.email}</span>
-                </div>
-                <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-600">
-                  <Phone className="h-3.5 w-3.5 sm:h-4 sm:w-4 flex-shrink-0" />
-                  {teacher.phone}
-                </div>
-                <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-600">
-                  <Globe className="h-3.5 w-3.5 sm:h-4 sm:w-4 flex-shrink-0" />
-                  {teacher.country_of_residence}
-                </div>
-                <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-600">
-                  <UserCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4 flex-shrink-0" />
-                  {teacher.gender.charAt(0).toUpperCase() + teacher.gender.slice(1)}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-2 sm:pt-3 border-t border-gray-200">
-                <span
-                  className={`px-2 py-0.5 sm:py-1 rounded-full text-xs font-medium ${
-                    teacher.is_active
-                      ? 'bg-green-100 text-green-800'
-                      : 'bg-red-100 text-red-800'
-                  }`}
-                >
-                  {teacher.is_active ? 'Active' : 'Inactive'}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
+      {open && (
+        <TeacherPanel
+          teacher={open}
+          students={byTeacher[open.id] || []}
+          stats={stats?.[open.id]}
+          onClose={() => setOpenId(null)}
+          onEdit={() => setForm({ mode: 'edit', id: open.id, data: { ...EMPTY, ...Object.fromEntries(Object.keys(EMPTY).map((k) => [k, open[k] || EMPTY[k]])) } })}
+          onChanged={load}
+          onDeleted={() => { setOpenId(null); load(); }}
+        />
       )}
-
-      {/* Create Teacher Modal */}
-      {showCreateModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-2 sm:p-4">
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-4 sm:p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg sm:text-xl font-bold text-gray-900">Add New Teacher</h2>
-                <button
-                  onClick={closeCreateModal}
-                  className="text-gray-500 hover:text-gray-700 flex-shrink-0"
-                >
-                  <X className="h-5 w-5 sm:h-6 sm:w-6" />
-                </button>
-              </div>
-
-              <div className="space-y-3 sm:space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Full Name *
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.full_name}
-                      onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                      placeholder="John Doe"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Email *
-                    </label>
-                    <input
-                      type="email"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                      placeholder="john@example.com"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Phone Number *
-                    </label>
-                    <input
-                      type="tel"
-                      value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                      placeholder="+64 21 234 5678"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Gender *
-                    </label>
-                    <Select
-                      value={formData.gender}
-                      onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                    >
-                      <option value="male">Male</option>
-                      <option value="female">Female</option>
-                    </Select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Country of Residence *
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.country_of_residence}
-                      onChange={(e) => setFormData({ ...formData, country_of_residence: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                      placeholder="New Zealand"
-                    />
-                  </div>
-
-                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                    <p className="text-xs text-blue-800">
-                      Staff ID will be automatically generated. An invite email will be sent to the teacher to set up their password.
-                    </p>
-                  </div>
-
-                  <div className="flex gap-3">
-                    <button
-                      onClick={closeCreateModal}
-                      className="flex-1 bg-gray-200 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-300 transition"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      onClick={handleCreateTeacher}
-                      disabled={loading}
-                      className="flex-1 bg-wine-600 text-white px-4 py-2 rounded-lg hover:bg-wine-700 transition disabled:opacity-50"
-                    >
-                      {loading ? 'Creating...' : 'Create Teacher'}
-                    </button>
-                  </div>
-                </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Edit Teacher Modal */}
-      {showEditModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-2 sm:p-4">
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-4 sm:p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg sm:text-xl font-bold text-gray-900">Edit Teacher</h2>
-                <button
-                  onClick={closeEditModal}
-                  className="text-gray-500 hover:text-gray-700 flex-shrink-0"
-                >
-                  <X className="h-5 w-5 sm:h-6 sm:w-6" />
-                </button>
-              </div>
-
-              <div className="space-y-3 sm:space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.full_name}
-                    onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Email *
-                  </label>
-                  <input
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Phone Number *
-                  </label>
-                  <input
-                    type="tel"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Gender *
-                  </label>
-                  <Select
-                    value={formData.gender}
-                    onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                  >
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                  </Select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Country of Residence *
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.country_of_residence}
-                    onChange={(e) => setFormData({ ...formData, country_of_residence: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                  />
-                </div>
-
-                <div className="flex gap-3">
-                  <button
-                    onClick={closeEditModal}
-                    className="flex-1 bg-gray-200 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-300 transition"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleEditTeacher}
-                    disabled={loading}
-                    className="flex-1 bg-wine-600 text-white px-4 py-2 rounded-lg hover:bg-wine-700 transition disabled:opacity-50"
-                  >
-                    {loading ? 'Saving...' : 'Save Changes'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {form && <TeacherForm form={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); load(); }} />}
     </div>
   );
 }
+
+function TeacherPanel({ teacher: t, students, stats, onClose, onEdit, onChanged, onDeleted }) {
+  const [busy, setBusy] = useState(false);
+
+  const setActive = async (on) => {
+    setBusy(true);
+    const { error } = await teachers.update(t.id, { is_active: on });
+    setBusy(false);
+    if (error) { toast.error('Could not update'); return; }
+    toast.success(on ? 'Marked active' : 'Marked inactive');
+    onChanged();
+  };
+
+  const remove = async () => {
+    if (!window.confirm(`Delete ${t.full_name}? Their student assignments are removed too.`)) return;
+    setBusy(true);
+    const { error } = await teachers.delete(t.id);
+    setBusy(false);
+    if (error) { toast.error('Could not delete'); return; }
+    toast.success('Teacher deleted');
+    onDeleted();
+  };
+
+  return (
+    <SidePanel
+      kicker={`Teacher${t.staff_id ? ` · Staff ID ${t.staff_id}` : ''}`}
+      title={t.full_name}
+      onClose={onClose}
+      footer={(
+        <>
+          <button className={BTN_2} onClick={onEdit} disabled={busy}>Edit details</button>
+          <button className={BTN_2} onClick={() => setActive(t.is_active === false)} disabled={busy}>{t.is_active === false ? 'Mark active' : 'Mark inactive'}</button>
+          <button className={`${BTN_2} ml-auto text-red-700`} onClick={remove} disabled={busy}>Delete</button>
+        </>
+      )}
+    >
+      <Facts rows={[
+        ['Email', t.email],
+        ['Phone', t.phone],
+        ['Gender', t.gender && <span className="capitalize">{t.gender}</span>],
+        ['Country', t.country_of_residence],
+      ]} />
+
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-md bg-gray-50 p-3"><p className="text-xs text-gray-500">Students</p><p className="text-lg font-semibold tabular-nums">{students.length}</p></div>
+        <div className="rounded-md bg-gray-50 p-3"><p className="text-xs text-gray-500">This week</p><p className="text-lg font-semibold tabular-nums">{stats?.week ? `${stats.done}/${stats.week}` : '–'}</p></div>
+        <div className="rounded-md bg-gray-50 p-3"><p className="text-xs text-gray-500">Unmarked</p><p className={`text-lg font-semibold tabular-nums ${stats?.unmarked ? 'text-amber-700' : ''}`}>{stats?.unmarked || 0}</p></div>
+      </div>
+
+      <div>
+        <p className="mb-2 text-xs font-medium text-gray-500">Students</p>
+        {students.length === 0 ? <p className="text-gray-500">No students assigned. Assign them from the student's page.</p> : (
+          <ul className="divide-y divide-gray-100 rounded-md border border-gray-200">
+            {[...students].sort((a, b) => a.student.full_name.localeCompare(b.student.full_name)).map((a) => (
+              <li key={a.id} className="flex justify-between gap-3 px-3 py-2">
+                <span>{a.student.full_name}</span>
+                <span className="text-gray-500">{short(a.program)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </SidePanel>
+  );
+}
+
+function TeacherForm({ form, onClose, onSaved }) {
+  const [d, setD] = useState(form.data);
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setD((x) => ({ ...x, [k]: e.target.value }));
+  const adding = form.mode === 'add';
+
+  const save = async () => {
+    if (!d.full_name || !d.email || !d.phone || !d.country_of_residence) { toast.error('Fill in every field'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) { toast.error('Enter a valid email'); return; }
+    setBusy(true);
+    try {
+      if (!adding) {
+        const { error } = await teachers.update(form.id, d);
+        if (error) throw new Error('Could not save');
+        toast.success('Saved');
+        onSaved();
+        return;
+      }
+      let staffId;
+      let exists = true;
+      while (exists) {
+        staffId = String(Math.floor(10000 + Math.random() * 90000));
+        exists = !!(await teachers.getByStaffId(staffId)).data;
+      }
+      const call = (path, body) => fetch(`${supabaseUrl}/functions/v1/${path}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${supabaseAnonKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }).then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => ({})) }));
+
+      const auth = await call('create-teacher-auth', { email: d.email, full_name: d.full_name, staff_id: staffId });
+      if (!auth.ok || auth.body.error) {
+        throw new Error(auth.body.error?.includes('already registered') ? 'A teacher with this email already exists' : `Could not create the account: ${auth.body.error || 'unknown error'}`);
+      }
+      const { error } = await teachers.create({ ...d, staff_id: staffId, auth_user_id: auth.body.auth_user_id, is_active: true });
+      if (error) throw new Error('Could not save the teacher');
+      const mail = await call('send-teacher-welcome-email', {
+        teacherData: { full_name: d.full_name, email: d.email, staff_id: staffId },
+        inviteLink: auth.body.invite_link,
+        baseUrl: window.location.origin,
+      }).catch(() => ({ ok: false }));
+      if (mail.ok && !mail.body?.error) toast.success('Teacher added. Invite email sent.');
+      else toast.warning('Teacher added, but the invite email failed to send');
+      onSaved();
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      title={adding ? 'Add teacher' : 'Edit teacher'}
+      sub={adding ? 'They get an email with a link to set a password.' : null}
+      onClose={onClose}
+      footer={(
+        <>
+          <button className={BTN_2} onClick={onClose} disabled={busy}>Cancel</button>
+          <button className={BTN} onClick={save} disabled={busy}>{busy ? 'Saving…' : adding ? 'Add and send invite' : 'Save'}</button>
+        </>
+      )}
+    >
+      <label className="block"><span className={LABEL}>Full name</span><input className={INPUT} value={d.full_name} onChange={set('full_name')} /></label>
+      <label className="block"><span className={LABEL}>Email</span><input className={INPUT} type="email" value={d.email} onChange={set('email')} /></label>
+      <label className="block"><span className={LABEL}>Phone</span><input className={INPUT} value={d.phone} onChange={set('phone')} placeholder="+64 21 234 5678" /></label>
+      <div className="grid grid-cols-2 gap-3">
+        <div><span className={LABEL}>Gender</span><Segmented size="sm" value={d.gender} onChange={(v) => setD((x) => ({ ...x, gender: v }))} options={[{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }]} /></div>
+        <label className="block"><span className={LABEL}>Country</span><input className={INPUT} value={d.country_of_residence} onChange={set('country_of_residence')} placeholder="New Zealand" /></label>
+      </div>
+    </Modal>
+  );
+}
+

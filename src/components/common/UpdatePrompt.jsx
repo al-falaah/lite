@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { RefreshCw, X, Loader2 } from 'lucide-react';
 
 const CHECK_EVERY_MS = 60 * 60 * 1000; // hourly
 
 /**
  * UpdatePrompt — registers the service worker and, when a new version of the
- * app has been downloaded, shows a small "New version — Reload" card. Tapping
- * Reload activates the new service worker and reloads into the latest build,
+ * app has been downloaded, shows a small notice in the bottom-right corner. Refresh
+ * activates the new service worker and reloads into the latest build,
  * so installed (PWA) users update without reinstalling.
  *
  * Installed apps can stay open for days, so besides the normal check on load
@@ -57,31 +56,25 @@ export default function UpdatePrompt() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-0 z-[200] flex justify-center px-4 pointer-events-none"
+      className="fixed right-4 z-[200] w-[calc(100%-2rem)] max-w-sm rounded-lg border border-gray-200 bg-white p-4 text-sm shadow-lg"
       style={{ bottom: 'max(1rem, env(safe-area-inset-bottom))' }}
     >
-      <div className="pointer-events-auto w-full max-w-md flex items-center gap-3 rounded-2xl bg-[#2a1013] text-white shadow-2xl ring-1 ring-black/10 pl-4 pr-2 py-3">
-        <RefreshCw className="h-5 w-5 shrink-0 text-[#f4d9a8]" aria-hidden />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold leading-tight">A new version is ready</p>
-          <p className="text-xs text-white/70 leading-tight mt-0.5">Reload to get the latest updates.</p>
-        </div>
+      <p className="text-gray-700">A new version of this page is available. Refresh to see the latest changes.</p>
+      <div className="mt-3 flex justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => setNeedRefresh(false)}
+          className="rounded-md px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-100"
+        >
+          Later
+        </button>
         <button
           type="button"
           onClick={reload}
           disabled={reloading}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#f4d9a8] px-3.5 py-2 text-sm font-semibold text-[#2a1013] hover:bg-[#ecc98b] disabled:opacity-70"
+          className="rounded-md bg-gray-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-gray-700 disabled:opacity-60"
         >
-          {reloading && <Loader2 className="h-4 w-4 animate-spin" />}
-          Reload
-        </button>
-        <button
-          type="button"
-          onClick={() => setNeedRefresh(false)}
-          aria-label="Later"
-          className="h-9 w-9 shrink-0 inline-flex items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
-        >
-          <X className="h-4 w-4" />
+          {reloading ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
     </div>

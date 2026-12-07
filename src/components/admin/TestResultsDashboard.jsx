@@ -1,381 +1,119 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from '../../services/supabase';
-import { BarChart3, CheckCircle, XCircle, Clock, Search, Filter, ChevronDown, ChevronUp } from 'lucide-react';
 import { PROGRAMS } from '../../config/programs';
-import { Select } from '../common/Picker';
+import { Segmented } from '../common/Picker';
+import { Toolbar, TableCard, Pill, SidePanel, Kpi } from '../staff/ui';
+import { SEARCH, THEAD, ROW, ROW_ON, dateLong } from '../staff/styles';
+
+// Academic dean: milestone and final exam results per student and program
+// (student_program_results). A row opens the student's test history.
+
+const short = (p) => PROGRAMS[p]?.shortName || p;
+const pct = (n) => (n == null ? '–' : `${Number(n).toFixed(0)}%`);
+const STATUS = { passed: ['Passed', 'green'], failed: ['Failed', 'red'], in_progress: ['In progress', 'amber'] };
 
 export default function TestResultsDashboard() {
-  const [results, setResults] = useState([]);
-  
-  const [loading, setLoading] = useState(true);
-  const [filterProgram, setFilterProgram] = useState('all');
-  const [filterStatus, setFilterStatus] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [expandedStudent, setExpandedStudent] = useState(null);
-  const [studentAttempts, setStudentAttempts] = useState({});
+  const [results, setResults] = useState(null);
+  const [program, setProgram] = useState('all');
+  const [status, setStatus] = useState('all');
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(null);
 
   useEffect(() => {
-    fetchResults();
+    (async () => {
+      const { data, error } = await supabase.from('student_program_results').select('*').order('computed_at', { ascending: false });
+      if (error) console.error(error);
+      const ids = [...new Set((data || []).map((r) => r.student_id))];
+      const { data: people } = ids.length ? await supabase.from('profiles').select('id, full_name, email').in('id', ids) : { data: [] };
+      const byId = Object.fromEntries((people || []).map((p) => [p.id, p]));
+      setResults((data || []).map((r) => ({ ...r, name: byId[r.student_id]?.full_name || 'Unknown', email: byId[r.student_id]?.email || '' })));
+    })();
   }, []);
 
-  const fetchResults = async () => {
-    setLoading(true);
-    try {
-      // Fetch all results with student info
-      const { data: resultsData, error: resultsError } = await supabase
-        .from('student_program_results')
-        .select('*')
-        .order('computed_at', { ascending: false });
-
-      if (resultsError) throw resultsError;
-
-      // Fetch student profiles for display names
-      const studentIds = [...new Set((resultsData || []).map(r => r.student_id))];
-      let profilesMap = {};
-      if (studentIds.length > 0) {
-        const { data: profiles } = await supabase
-          .from('profiles')
-          .select('id, full_name, email')
-          .in('id', studentIds);
-        (profiles || []).forEach(p => { profilesMap[p.id] = p; });
-      }
-
-      const enriched = (resultsData || []).map(r => ({
-        ...r,
-        student_name: profilesMap[r.student_id]?.full_name || 'Unknown',
-        student_email: profilesMap[r.student_id]?.email || '',
-      }));
-
-      setResults(enriched);
-    } catch (error) {
-      console.error('Error fetching results:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchStudentAttempts = async (studentId, programId) => {
-    const key = `${studentId}_${programId}`;
-    if (studentAttempts[key]) {
-      setExpandedStudent(expandedStudent === key ? null : key);
-      return;
-    }
-
-    try {
-      const { data, error } = await supabase
-        .from('test_attempts')
-        .select('*')
-        .eq('student_id', studentId)
-        .eq('program_id', programId)
-        .in('status', ['completed', 'timed_out'])
-        .order('completed_at', { ascending: true });
-
-      if (error) throw error;
-      setStudentAttempts(prev => ({ ...prev, [key]: data || [] }));
-      setExpandedStudent(key);
-    } catch (error) {
-      console.error('Error fetching attempts:', error);
-    }
-  };
-
-  const filteredResults = results.filter(r => {
-    if (filterProgram !== 'all' && r.program_id !== filterProgram) return false;
-    if (filterStatus !== 'all' && r.status !== filterStatus) return false;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      if (!r.student_name.toLowerCase().includes(q) && !r.student_email.toLowerCase().includes(q)) return false;
-    }
-    return true;
-  });
-
-  const stats = {
-    total: results.length,
-    passed: results.filter(r => r.status === 'passed').length,
-    failed: results.filter(r => r.status === 'failed').length,
-    inProgress: results.filter(r => r.status === 'in_progress').length,
-  };
-
-  if (loading) {
-    return (
-      <div className="text-center py-12">
-        <div className="w-6 h-6 border-2 border-gray-300 border-t-slate-800 rounded-full animate-spin mx-auto mb-2"></div>
-        <p className="text-sm text-gray-500">Loading results...</p>
-      </div>
-    );
-  }
+  const all = results || [];
+  const t = q.trim().toLowerCase();
+  const shown = all.filter((r) => (program === 'all' || r.program_id === program)
+    && (status === 'all' || r.status === status)
+    && (!t || r.name.toLowerCase().includes(t) || r.email.toLowerCase().includes(t)));
+  const done = all.filter((r) => r.status !== 'in_progress');
+  const avg = all.filter((r) => r.milestone_average != null);
+  const key = (r) => `${r.student_id}_${r.program_id}`;
 
   return (
-    <div className="space-y-6">
-      {/* Stats row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white border border-gray-200 rounded-lg p-4 text-center">
-          <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
-          <p className="text-xs text-gray-500 mt-0.5">Total Students</p>
-        </div>
-        <div className="bg-wine-50 border border-wine-200 rounded-lg p-4 text-center">
-          <p className="text-2xl font-bold text-wine-700">{stats.passed}</p>
-          <p className="text-xs text-wine-600 mt-0.5">Passed</p>
-        </div>
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-center">
-          <p className="text-2xl font-bold text-red-700">{stats.failed}</p>
-          <p className="text-xs text-red-600 mt-0.5">Failed</p>
-        </div>
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-center">
-          <p className="text-2xl font-bold text-amber-700">{stats.inProgress}</p>
-          <p className="text-xs text-amber-600 mt-0.5">In Progress</p>
-        </div>
+    <div className={open ? 'lg:pr-[440px]' : ''}>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Kpi label="Students" value={results ? all.length : '…'} sub="with a test result" />
+        <Kpi label="Passed" value={results ? all.filter((r) => r.status === 'passed').length : '…'} sub={done.length ? `${Math.round((all.filter((r) => r.status === 'passed').length / done.length) * 100)}% of those finished` : ''} />
+        <Kpi label="Milestone average" value={results ? (avg.length ? pct(avg.reduce((s, r) => s + Number(r.milestone_average), 0) / avg.length) : '–') : '…'} />
+        <Kpi label="Failed" value={results ? all.filter((r) => r.status === 'failed').length : '…'} tone="text-red-700" sub="need follow-up" />
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <div className="relative flex-1">
-          <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            placeholder="Search by name or email..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm"
-          />
-        </div>
-        <div className="flex gap-2">
-          <Select
-            value={filterProgram}
-            onChange={(e) => setFilterProgram(e.target.value)}
-            className="flex-1 sm:flex-none px-3 py-2 border border-gray-300 rounded-lg text-sm"
-          >
-            <option value="all">All Programs</option>
-            {Object.values(PROGRAMS).map(p => (
-              <option key={p.id} value={p.id}>{p.shortName}</option>
-            ))}
-          </Select>
-          <Select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="flex-1 sm:flex-none px-3 py-2 border border-gray-300 rounded-lg text-sm"
-          >
-            <option value="all">All Status</option>
-            <option value="passed">Passed</option>
-            <option value="failed">Failed</option>
-            <option value="in_progress">In Progress</option>
-          </Select>
-        </div>
-      </div>
+      <Toolbar>
+        <Segmented size="sm" value={program} onChange={setProgram} ariaLabel="Program"
+          options={[{ value: 'all', label: 'All' }, ...Object.values(PROGRAMS).map((p) => ({ value: p.id, label: p.shortName }))]} />
+        <Segmented size="sm" value={status} onChange={setStatus} ariaLabel="Status"
+          options={[{ value: 'all', label: 'Any result' }, { value: 'passed', label: 'Passed' }, { value: 'failed', label: 'Failed' }, { value: 'in_progress', label: 'In progress' }]} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or email" className={`${SEARCH} ml-auto`} />
+      </Toolbar>
 
-      {/* Results table */}
-      {filteredResults.length === 0 ? (
-        <div className="text-center py-12 text-gray-500">
-          <BarChart3 className="h-10 w-10 mx-auto mb-3 text-gray-300" />
-          <p className="font-medium">No results found</p>
-          <p className="text-sm mt-1">Results will appear once students take tests</p>
-        </div>
-      ) : (
-        <>
-          {/* Desktop table — hidden on mobile */}
-          <div className="hidden md:block border border-gray-200 rounded-xl overflow-hidden">
-            <table className="w-full">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="text-left text-xs font-semibold text-gray-600 px-4 py-3">Student</th>
-                  <th className="text-left text-xs font-semibold text-gray-600 px-4 py-3">Program</th>
-                  <th className="text-center text-xs font-semibold text-gray-600 px-4 py-3">Milestone Avg</th>
-                  <th className="text-center text-xs font-semibold text-gray-600 px-4 py-3">Final Exam</th>
-                  <th className="text-center text-xs font-semibold text-gray-600 px-4 py-3">Weighted Total</th>
-                  <th className="text-center text-xs font-semibold text-gray-600 px-4 py-3">Status</th>
-                  <th className="text-center text-xs font-semibold text-gray-600 px-4 py-3"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {filteredResults.map((r) => {
-                  const key = `${r.student_id}_${r.program_id}`;
-                  const isExpanded = expandedStudent === key;
-                  const program = PROGRAMS[r.program_id];
-
-                  return (
-                    <> 
-                      <tr key={r.id} className="hover:bg-gray-50">
-                        <td className="px-4 py-3">
-                          <p className="text-sm font-medium text-gray-900">{r.student_name}</p>
-                          <p className="text-xs text-gray-500">{r.student_email}</p>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="text-xs font-bold text-indigo-600">{program?.shortName || r.program_id}</span>
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          <span className="text-sm font-semibold text-gray-900">
-                            {r.milestone_average != null ? `${Number(r.milestone_average).toFixed(1)}%` : '—'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          <span className="text-sm font-semibold text-gray-900">
-                            {r.final_exam_score != null ? `${Number(r.final_exam_score).toFixed(1)}%` : '—'}
-                          </span>
-                          {r.final_exam_attempts > 1 && (
-                            <span className="text-xs text-gray-400 ml-1">({r.final_exam_attempts} attempts)</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          <span className="text-sm font-bold text-gray-900">
-                            {r.weighted_total != null ? `${Number(r.weighted_total).toFixed(1)}%` : '—'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ${
-                            r.status === 'passed' ? 'bg-wine-100 text-wine-700' :
-                            r.status === 'failed' ? 'bg-red-100 text-red-700' :
-                            'bg-amber-100 text-amber-700'
-                          }`}>
-                            {r.status === 'passed' && <CheckCircle className="h-3 w-3" />}
-                            {r.status === 'failed' && <XCircle className="h-3 w-3" />}
-                            {r.status === 'in_progress' && <Clock className="h-3 w-3" />}
-                            {r.status.replace('_', ' ')}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          <button
-                            onClick={() => fetchStudentAttempts(r.student_id, r.program_id)}
-                            className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"
-                          >
-                            {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                          </button>
-                        </td>
-                      </tr>
-                      {isExpanded && studentAttempts[key] && (
-                        <tr key={`${r.id}-details`}>
-                          <td colSpan={7} className="px-4 py-3 bg-gray-50">
-                            <div className="space-y-2">
-                              <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">Test History</p>
-                              {studentAttempts[key].map((a) => {
-                                const milestoneName = a.type === 'milestone' && program
-                                  ? program.milestones[a.milestone_index]?.name || `Milestone ${a.milestone_index + 1}`
-                                  : 'Final Exam';
-                                return (
-                                  <div key={a.id} className="flex items-center justify-between bg-white rounded-lg p-3 border border-gray-200">
-                                    <div className="flex items-center gap-3">
-                                      <span className={`w-2 h-2 rounded-full ${
-                                        a.status === 'completed' ? 'bg-wine-500' : 'bg-amber-500'
-                                      }`} />
-                                      <div>
-                                        <p className="text-sm font-medium text-gray-900">{milestoneName}</p>
-                                        <p className="text-xs text-gray-500">
-                                          {new Date(a.completed_at).toLocaleDateString()} · {a.status}
-                                        </p>
-                                      </div>
-                                    </div>
-                                    <div className="text-right">
-                                      <p className="text-sm font-bold text-gray-900">{a.score}/{a.total_questions}</p>
-                                      <p className={`text-xs font-medium ${
-                                        a.percentage >= 50 ? 'text-wine-600' : 'text-red-600'
-                                      }`}>{Number(a.percentage).toFixed(1)}%</p>
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                              {studentAttempts[key].length === 0 && (
-                                <p className="text-sm text-gray-500 text-center py-3">No completed attempts</p>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile card layout — hidden on desktop */}
-          <div className="md:hidden space-y-3">
-            {filteredResults.map((r) => {
-              const key = `${r.student_id}_${r.program_id}`;
-              const isExpanded = expandedStudent === key;
-              const program = PROGRAMS[r.program_id];
-
+      <TableCard loading={!results} empty={!shown.length} emptyText={all.length ? 'No results match.' : 'Results appear once students take their tests.'}>
+        <table className="w-full min-w-[720px] text-sm">
+          <thead className={THEAD}>
+            <tr><th className="px-5 py-2.5">Student</th><th className="px-3">Program</th><th className="px-3">Milestone average</th><th className="px-3">Final exam</th><th className="px-3">Weighted total</th><th className="px-5 text-right">Result</th></tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {shown.map((r) => {
+              const [label, tone] = STATUS[r.status] || [r.status, 'gray'];
               return (
-                <div key={r.id} className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-                  <button
-                    onClick={() => fetchStudentAttempts(r.student_id, r.program_id)}
-                    className="w-full text-left p-4"
-                  >
-                    <div className="flex items-start justify-between mb-2">
-                      <div>
-                        <p className="text-sm font-semibold text-gray-900">{r.student_name}</p>
-                        <p className="text-xs text-gray-500">{r.student_email}</p>
-                      </div>
-                      <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ${
-                        r.status === 'passed' ? 'bg-wine-100 text-wine-700' :
-                        r.status === 'failed' ? 'bg-red-100 text-red-700' :
-                        'bg-amber-100 text-amber-700'
-                      }`}>
-                        {r.status === 'passed' && <CheckCircle className="h-3 w-3" />}
-                        {r.status === 'failed' && <XCircle className="h-3 w-3" />}
-                        {r.status === 'in_progress' && <Clock className="h-3 w-3" />}
-                        {r.status.replace('_', ' ')}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-4 gap-2 text-center mt-3">
-                      <div>
-                        <p className="text-[10px] text-gray-500 uppercase">Program</p>
-                        <p className="text-xs font-bold text-indigo-600">{program?.shortName || r.program_id}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] text-gray-500 uppercase">Milestones</p>
-                        <p className="text-xs font-semibold text-gray-900">{r.milestone_average != null ? `${Number(r.milestone_average).toFixed(1)}%` : '—'}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] text-gray-500 uppercase">Exam</p>
-                        <p className="text-xs font-semibold text-gray-900">{r.final_exam_score != null ? `${Number(r.final_exam_score).toFixed(1)}%` : '—'}</p>
-                      </div>
-                      <div>
-                        <p className="text-[10px] text-gray-500 uppercase">Total</p>
-                        <p className="text-xs font-bold text-gray-900">{r.weighted_total != null ? `${Number(r.weighted_total).toFixed(1)}%` : '—'}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-center mt-2">
-                      {isExpanded ? <ChevronUp className="h-4 w-4 text-gray-400" /> : <ChevronDown className="h-4 w-4 text-gray-400" />}
-                    </div>
-                  </button>
-                  {isExpanded && studentAttempts[key] && (
-                    <div className="border-t border-gray-100 bg-gray-50 px-4 py-3 space-y-2">
-                      <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">Test History</p>
-                      {studentAttempts[key].map((a) => {
-                        const milestoneName = a.type === 'milestone' && program
-                          ? program.milestones[a.milestone_index]?.name || `Milestone ${a.milestone_index + 1}`
-                          : 'Final Exam';
-                        return (
-                          <div key={a.id} className="flex items-center justify-between bg-white rounded-lg p-3 border border-gray-200">
-                            <div className="flex items-center gap-3">
-                              <span className={`w-2 h-2 rounded-full flex-shrink-0 ${
-                                a.status === 'completed' ? 'bg-wine-500' : 'bg-amber-500'
-                              }`} />
-                              <div>
-                                <p className="text-sm font-medium text-gray-900">{milestoneName}</p>
-                                <p className="text-xs text-gray-500">
-                                  {new Date(a.completed_at).toLocaleDateString()} · {a.status}
-                                </p>
-                              </div>
-                            </div>
-                            <div className="text-right">
-                              <p className="text-sm font-bold text-gray-900">{a.score}/{a.total_questions}</p>
-                              <p className={`text-xs font-medium ${
-                                a.percentage >= 50 ? 'text-wine-600' : 'text-red-600'
-                              }`}>{Number(a.percentage).toFixed(1)}%</p>
-                            </div>
-                          </div>
-                        );
-                      })}
-                      {studentAttempts[key].length === 0 && (
-                        <p className="text-sm text-gray-500 text-center py-3">No completed attempts</p>
-                      )}
-                    </div>
-                  )}
-                </div>
+                <tr key={r.id} onClick={() => setOpen(r)} className={open && key(open) === key(r) ? ROW_ON : ROW}>
+                  <td className="px-5 py-3"><div className="font-medium">{r.name}</div><div className="text-xs text-gray-500">{r.email}</div></td>
+                  <td className="px-3">{short(r.program_id)}</td>
+                  <td className="px-3 tabular-nums">{pct(r.milestone_average)}</td>
+                  <td className="px-3 tabular-nums">{pct(r.final_exam_score)}{r.final_exam_attempts > 1 && <span className="text-xs text-gray-500"> · {r.final_exam_attempts} tries</span>}</td>
+                  <td className="px-3 font-medium tabular-nums">{pct(r.weighted_total)}</td>
+                  <td className="px-5 text-right"><Pill tone={tone}>{label}</Pill></td>
+                </tr>
               );
             })}
-          </div>
-        </>
-      )}
+          </tbody>
+        </table>
+      </TableCard>
+
+      {open && <History key={key(open)} result={open} onClose={() => setOpen(null)} />}
     </div>
+  );
+}
+
+function History({ result: r, onClose }) {
+  const [rows, setRows] = useState(null);
+  useEffect(() => {
+    supabase.from('test_attempts').select('*').eq('student_id', r.student_id).eq('program_id', r.program_id)
+      .in('status', ['completed', 'timed_out']).order('completed_at', { ascending: true })
+      .then(({ data }) => setRows(data || []));
+  }, [r.student_id, r.program_id]);
+  const milestones = PROGRAMS[r.program_id]?.milestones || [];
+
+  return (
+    <SidePanel kicker={`${short(r.program_id)} · test history`} title={r.name} onClose={onClose}>
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-md bg-gray-50 p-3"><p className="text-xs text-gray-500">Milestones</p><p className="text-lg font-semibold tabular-nums">{pct(r.milestone_average)}</p></div>
+        <div className="rounded-md bg-gray-50 p-3"><p className="text-xs text-gray-500">Final exam</p><p className="text-lg font-semibold tabular-nums">{pct(r.final_exam_score)}</p></div>
+        <div className="rounded-md bg-gray-50 p-3"><p className="text-xs text-gray-500">Weighted</p><p className="text-lg font-semibold tabular-nums">{pct(r.weighted_total)}</p></div>
+      </div>
+      {rows === null ? <p className="text-gray-500">Loading…</p> : rows.length === 0 ? <p className="text-gray-500">No finished tests.</p> : (
+        <ul className="divide-y divide-gray-100 rounded-md border border-gray-200">
+          {rows.map((a) => (
+            <li key={a.id} className="flex items-center gap-3 px-3 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{a.type === 'final_exam' ? 'Final exam' : `Milestone ${a.milestone_index + 1}${milestones[a.milestone_index] ? ` · ${milestones[a.milestone_index].name}` : ''}`}</p>
+                <p className="text-xs text-gray-500">{dateLong(a.completed_at)}{a.status === 'timed_out' ? ' · ran out of time' : ''}</p>
+              </div>
+              <span className="tabular-nums text-gray-600">{a.score ?? '–'}/{a.total_questions ?? '–'}</span>
+              <span className="w-12 text-right font-medium tabular-nums">{pct(a.percentage)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SidePanel>
   );
 }

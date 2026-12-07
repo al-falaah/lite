@@ -3,7 +3,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../services/supabase';
 import { toast } from 'sonner';
-import { Loader2, Lock, Eye, EyeOff } from 'lucide-react';
+import { PASSWORD_RULES, PASSWORD_HINT, passwordOk, passwordError } from '../utils/password';
+import { Loader2, Lock, Eye, EyeOff, Check } from 'lucide-react';
 import FocusLayout from '../components/layout/FocusLayout';
 
 export default function ResetPassword() {
@@ -118,8 +119,8 @@ export default function ResetPassword() {
       return;
     }
 
-    if (password.length < 8) {
-      toast.error('Password must be at least 8 characters');
+    if (!passwordOk(password)) {
+      toast.error(PASSWORD_HINT);
       return;
     }
 
@@ -139,7 +140,7 @@ export default function ResetPassword() {
 
         if (error) {
           console.error('Password update error:', error);
-          toast.error(error.message || 'Failed to update password');
+          toast.error(passwordError(error));
           setLoading(false);
           setPasswordUpdated(false);
         }
@@ -184,7 +185,7 @@ export default function ResetPassword() {
         <div className="rounded-xl border border-gray-200 bg-white p-6 sm:p-8">
           <div className="mb-6">
             <h1 className="text-xl font-semibold text-gray-900">{isFirstTime ? 'Set your password' : 'Choose a new password'}</h1>
-            <p className="mt-1 text-sm text-gray-600">At least 8 characters.</p>
+            <p className="mt-1 text-sm text-gray-600">{PASSWORD_HINT}</p>
           </div>
 
           <form onSubmit={handleResetPassword} className="space-y-6">
@@ -201,7 +202,6 @@ export default function ResetPassword() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10 pr-10 w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-transparent transition-colors"
-                  placeholder="At least 8 characters"
                   disabled={loading}
                   autoComplete="new-password"
                 />
@@ -214,6 +214,17 @@ export default function ResetPassword() {
                   {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                 </button>
               </div>
+              <ul className="mt-2 space-y-1 text-xs" aria-live="polite">
+                {PASSWORD_RULES.map((r) => {
+                  const ok = r.test(password);
+                  return (
+                    <li key={r.id} className={`flex items-center gap-1.5 ${ok ? 'text-green-700' : 'text-gray-500'}`}>
+                      {ok ? <Check className="h-3.5 w-3.5" /> : <span className="inline-block h-3.5 w-3.5 text-center leading-[0.875rem]">·</span>}
+                      {r.label}
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
 
             {/* Confirm Password Field */}

@@ -1,496 +1,184 @@
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Shield, UserCog, Ban, Trash2, RotateCcw, AlertTriangle } from 'lucide-react';
-import StaffShell from '../components/layout/StaffShell';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { supabase } from '../services/supabase';
-import Button from '../components/common/Button';
-import { Select } from '../components/common/Picker';
+import StaffShell from '../components/layout/StaffShell';
+import { supabase, supabaseUrl } from '../services/supabase';
+import { useAuth } from '../context/AuthContext';
+import { Segmented, SelectMenu } from '../components/common/Picker';
+import { PageHead, Toolbar, TableCard, Pill, Modal } from '../components/staff/ui';
+import { BTN, BTN_2, BTN_DANGER, BTN_SM, CARD, SEARCH, THEAD, ago } from '../components/staff/styles';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+// Director: everyone with an account, their role, and suspend / delete.
+// Roles are profiles.role; is_admin follows the role.
 
 const ROLES = [
-  {
-    value: 'director',
-    label: 'Director/Founder',
-    description: 'Full access to everything (Founder)',
-    color: 'bg-purple-100 text-purple-800',
-    isAdmin: true
-  },
-  {
-    value: 'registrar',
-    label: 'Registrar',
-    description: 'Manage students, teachers, applications, and store',
-    color: 'bg-blue-100 text-blue-800',
-    isAdmin: true
-  },
-  {
-    value: 'academic_dean',
-    label: 'Academic Dean',
-    description: 'Manage blog, research, lesson notes, and analytics',
-    color: 'bg-orange-100 text-orange-800',
-    isAdmin: true
-  },
-  {
-    value: 'teacher',
-    label: 'Teacher',
-    description: 'Access to teacher portal',
-    color: 'bg-indigo-100 text-indigo-800',
-    isAdmin: false
-  },
-  {
-    value: 'student',
-    label: 'Student',
-    description: 'Access to student portal',
-    color: 'bg-teal-100 text-teal-800',
-    isAdmin: false
-  }
+  { value: 'director', label: 'Director', admin: true, can: 'Everything.' },
+  { value: 'registrar', label: 'Registrar', admin: true, can: 'Applications, students, teachers, scheduling, certificates and the store.' },
+  { value: 'academic_dean', label: 'Academic dean', admin: true, can: 'Courses, tests, lesson plans, results, blog and brand studio.' },
+  { value: 'teacher', label: 'Teacher', admin: false, can: 'Their own students, recitations and lessons.' },
+  { value: 'student', label: 'Student', admin: false, can: 'The student portal.' },
 ];
+const STAFF = ['director', 'registrar', 'academic_dean', 'teacher'];
 
-const AdminRoles = () => {
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadingProgress, setLoadingProgress] = useState(0);
-  const [updating, setUpdating] = useState(null);
-  const [roleFilter, setRoleFilter] = useState('admin_only'); // 'all', 'admin_only', or specific role
-  const [confirmAction, setConfirmAction] = useState(null); // { userId, action, userName }
-
-  // Determine back link based on user role
-
-  useEffect(() => {
-    fetchUsers();
-  }, []);
-
-  const fetchUsers = async () => {
-    let progressInterval;
-    try {
-      setLoading(true);
-      setLoadingProgress(0);
-
-      // Simulate progress
-      progressInterval = setInterval(() => {
-        setLoadingProgress(prev => {
-          if (prev >= 100) return 100;
-          if (prev >= 90) return prev;
-          return Math.min(prev + Math.random() * 15, 100);
-        });
-      }, 300);
-
-      // Get session directly from Supabase for reliable token
-      const { data: session } = await supabase.auth.getSession();
-      const accessToken = session?.session?.access_token;
-
-      if (!accessToken) {
-        console.error('No access token available');
-        toast.error('Authentication required. Please log in again.');
-        setLoading(false);
-        return;
-      }
-
-      const headers = {
-        'apikey': supabaseKey,
-        'Authorization': `Bearer ${accessToken}`,
-        'Content-Type': 'application/json'
-      };
-
-      // Fetch all users with profiles (not just admins)
-      const response = await fetch(
-        `${supabaseUrl}/rest/v1/profiles?select=id,email,role,full_name,is_admin,suspended_at&order=email.asc`,
-        { headers }
-      );
-
-      if (!response.ok) {
-        console.error('Failed to fetch users:', response.status, response.statusText);
-        throw new Error('Failed to fetch users');
-      }
-
-      const data = await response.json();
-      console.log('Fetched users:', data.length);
-      setUsers(data);
-    } catch (error) {
-      console.error('Error fetching users:', error);
-      toast.error('Failed to load users');
-    } finally {
-      if (progressInterval) clearInterval(progressInterval);
-      setLoadingProgress(100);
-      setLoading(false);
-    }
-  };
-
-  const handleUpdateRole = async (adminId, newRole) => {
-    setUpdating(adminId);
-    try {
-      // Get session directly from Supabase for reliable token
-      const { data: session } = await supabase.auth.getSession();
-      const accessToken = session?.session?.access_token;
-
-      if (!accessToken) {
-        console.error('No access token available');
-        toast.error('Authentication required. Please log in again.');
-        setUpdating(null);
-        return;
-      }
-
-      const headers = {
-        'apikey': supabaseKey,
-        'Authorization': `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-        'Prefer': 'return=representation'
-      };
-
-      const roleConfig = ROLES.find(r => r.value === newRole);
-      const newIsAdmin = roleConfig ? roleConfig.isAdmin : false;
-
-      const response = await fetch(
-        `${supabaseUrl}/rest/v1/profiles?id=eq.${adminId}`,
-        {
-          method: 'PATCH',
-          headers,
-          body: JSON.stringify({ role: newRole, is_admin: newIsAdmin })
-        }
-      );
-
-      if (!response.ok) {
-        console.error('Failed to update role:', response.status, response.statusText);
-        throw new Error('Failed to update role');
-      }
-
-      toast.success('Role updated successfully');
-      fetchUsers();
-    } catch (error) {
-      console.error('Error updating role:', error);
-      toast.error('Failed to update role');
-    } finally {
-      setUpdating(null);
-    }
-  };
-
-  const getRoleConfig = (roleValue) => {
-    return ROLES.find(r => r.value === roleValue) || ROLES[1]; // Default to registrar
-  };
-
-  const handleManageUser = async (userId, action) => {
-    setConfirmAction(null);
-    setUpdating(userId);
-    try {
-      const { data: session } = await supabase.auth.getSession();
-      const accessToken = session?.session?.access_token;
-      if (!accessToken) {
-        toast.error('Authentication required. Please log in again.');
-        setUpdating(null);
-        return;
-      }
-
-      const response = await fetch(
-        `${supabaseUrl}/functions/v1/manage-user`,
-        {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${accessToken}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ action, userId })
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || 'Operation failed');
-      }
-
-      if (action === 'delete') {
-        toast.success('User deleted');
-      } else if (action === 'suspend') {
-        toast.success('User suspended');
-      } else if (action === 'unsuspend') {
-        toast.success('User reactivated');
-      }
-
-      fetchUsers();
-    } catch (error) {
-      console.error(`Error (${action}):`, error);
-      toast.error(error.message || `Failed to ${action} user`);
-    } finally {
-      setUpdating(null);
-    }
-  };
-
-  // Filter users based on selected filter
-  const filteredUsers = users.filter(user => {
-    if (roleFilter === 'all') return true;
-    if (roleFilter === 'admin_only') return user.is_admin === true;
-    return user.role === roleFilter;
+async function manage(action, userId) {
+  const { data: { session } } = await supabase.auth.getSession();
+  const res = await fetch(`${supabaseUrl}/functions/v1/manage-user`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, userId }),
   });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error || 'Something went wrong');
+}
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="relative w-24 h-24 inline-block">
-            <svg className="w-24 h-24" viewBox="0 0 80 80">
-              <circle
-                className="text-gray-200"
-                strokeWidth="6"
-                stroke="currentColor"
-                fill="transparent"
-                r="34"
-                cx="40"
-                cy="40"
-              />
-              <circle
-                className="text-wine-600"
-                strokeWidth="6"
-                strokeDasharray={213.628}
-                strokeDashoffset={213.628 - (213.628 * loadingProgress) / 100}
-                strokeLinecap="round"
-                stroke="currentColor"
-                fill="transparent"
-                r="34"
-                cx="40"
-                cy="40"
-                style={{ transform: 'rotate(-90deg)', transformOrigin: '50% 50%' }}
-              />
-            </svg>
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-lg font-semibold text-gray-700">
-                {Math.round(loadingProgress)}%
-              </span>
-            </div>
-          </div>
-          <p className="mt-4 text-gray-600">
-            {loadingProgress < 30 && 'Connecting...'}
-            {loadingProgress >= 30 && loadingProgress < 60 && 'Loading users...'}
-            {loadingProgress >= 60 && loadingProgress < 90 && 'Processing...'}
-            {loadingProgress >= 90 && 'Almost there...'}
-          </p>
-        </div>
-      </div>
-    );
-  }
+export default function AdminRoles() {
+  const { user: me } = useAuth();
+  const [users, setUsers] = useState(null);
+  const [signIns, setSignIns] = useState({});
+  const [tab, setTab] = useState('staff');
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(null);
+  const [confirm, setConfirm] = useState(null); // { user, action }
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.from('profiles').select('id, email, role, full_name, is_admin, suspended_at').order('email');
+    if (error) toast.error('Could not load accounts');
+    setUsers(data || []);
+    supabase.rpc('last_sign_ins').then(({ data: rows }) => {
+      if (rows) setSignIns(Object.fromEntries(rows.map((r) => [r.user_id, r.last_sign_in_at])));
+    });
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const setRole = async (u, role) => {
+    if (role === u.role) return;
+    setBusy(u.id);
+    const { error } = await supabase.from('profiles').update({ role, is_admin: !!ROLES.find((r) => r.value === role)?.admin }).eq('id', u.id);
+    setBusy(null);
+    if (error) { toast.error('Could not change the role'); return; }
+    toast.success(`${u.full_name || u.email} is now ${ROLES.find((r) => r.value === role)?.label.toLowerCase()}`);
+    load();
+  };
+
+  const run = async () => {
+    const { user: u, action } = confirm;
+    setConfirm(null);
+    setBusy(u.id);
+    try {
+      await manage(action, u.id);
+      toast.success({ delete: 'Account deleted', suspend: 'Account suspended', unsuspend: 'Account reactivated' }[action]);
+      load();
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const all = users || [];
+  const counts = {
+    staff: all.filter((u) => STAFF.includes(u.role) && !u.suspended_at).length,
+    students: all.filter((u) => (u.role || 'student') === 'student' && !u.suspended_at).length,
+    suspended: all.filter((u) => u.suspended_at).length,
+  };
+  const t = q.trim().toLowerCase();
+  const shown = all.filter((u) => {
+    if (tab === 'staff' && (!STAFF.includes(u.role) || u.suspended_at)) return false;
+    if (tab === 'students' && ((u.role || 'student') !== 'student' || u.suspended_at)) return false;
+    if (tab === 'suspended' && !u.suspended_at) return false;
+    return !t || u.full_name?.toLowerCase().includes(t) || u.email?.toLowerCase().includes(t);
+  }).sort((a, b) => STAFF.indexOf(a.role) - STAFF.indexOf(b.role) || (a.full_name || a.email).localeCompare(b.full_name || b.email));
 
   return (
-    <>
-      <Helmet>
-        <title>User Control | The FastTrack Madrasah</title>
-      </Helmet>
+    <StaffShell>
+      <Helmet><title>Staff and roles | The FastTrack Madrasah</title></Helmet>
+      <PageHead title="Staff and roles" sub="A role change takes effect the next time the person loads a page.">
+        <Link to="/director?tab=settings" className={BTN}>Invite staff</Link>
+      </PageHead>
 
-      <StaffShell>
-      <div>
-        <div className="max-w-4xl">
-          <h1 className="text-2xl font-semibold tracking-tight">Staff and roles</h1>
-          <p className="mt-1 mb-6 text-sm text-gray-500">
-            Change roles, suspend or delete users. Directors have full access.
-          </p>
+      <Toolbar>
+        <Segmented size="sm" value={tab} onChange={setTab} ariaLabel="Show" options={[
+          { value: 'staff', label: `Staff · ${counts.staff}` },
+          { value: 'students', label: `Students · ${counts.students}` },
+          { value: 'suspended', label: `Suspended · ${counts.suspended}` },
+        ]} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or email" className={`${SEARCH} ml-auto`} />
+      </Toolbar>
 
-          {/* Role Descriptions */}
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Role Descriptions</h2>
-            <div className="space-y-3">
-              {ROLES.map(role => (
-                <div key={role.value} className="flex items-start gap-3">
-                  <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${role.color}`}>
-                    {role.label}
-                  </span>
-                  <p className="text-sm text-gray-600 mt-0.5">{role.description}</p>
-                </div>
-              ))}
-            </div>
+      <TableCard loading={!users} empty={!shown.length} emptyText="No accounts.">
+        <table className="w-full min-w-[720px] text-sm">
+          <thead className={THEAD}>
+            <tr><th className="px-5 py-2.5">Person</th><th className="px-3">Role</th><th className="px-3">Last signed in</th><th className="px-5" /></tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {shown.map((u) => {
+              const self = u.id === me?.id;
+              const director = u.role === 'director';
+              return (
+                <tr key={u.id}>
+                  <td className="px-5 py-3">
+                    <div className="font-medium">{u.full_name || '–'}</div>
+                    <div className="text-xs text-gray-500">{u.email}</div>
+                  </td>
+                  <td className="px-3">
+                    {self || u.suspended_at ? (
+                      <span>{ROLES.find((r) => r.value === u.role)?.label || u.role}</span>
+                    ) : (
+                      <SelectMenu size="sm" className="w-40" disabled={busy === u.id} value={u.role || 'student'} onChange={(v) => setRole(u, v)}
+                        options={ROLES.map((r) => ({ value: r.value, label: r.label }))} />
+                    )}
+                  </td>
+                  <td className="px-3 text-gray-500">{signIns[u.id] ? ago(signIns[u.id]) : '–'}</td>
+                  <td className="space-x-2 whitespace-nowrap px-5 text-right">
+                    {self ? <span className="text-xs text-gray-400">You</span> : u.suspended_at ? (
+                      <>
+                        <Pill tone="red">Suspended {ago(u.suspended_at).toLowerCase()}</Pill>
+                        <button className={BTN_SM} disabled={busy === u.id} onClick={() => setConfirm({ user: u, action: 'unsuspend' })}>Reactivate</button>
+                      </>
+                    ) : !director && (
+                      <>
+                        <button className={BTN_SM} disabled={busy === u.id} onClick={() => setConfirm({ user: u, action: 'suspend' })}>Suspend</button>
+                        <button className={`${BTN_SM} border-red-200 text-red-700 hover:bg-red-50`} disabled={busy === u.id} onClick={() => setConfirm({ user: u, action: 'delete' })}>Delete</button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </TableCard>
+
+      <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {ROLES.slice(0, 4).map((r) => (
+          <div key={r.value} className={`${CARD} p-4 text-sm`}>
+            <p className="font-medium">{r.label}</p>
+            <p className="mt-1 text-gray-600">{r.can}</p>
           </div>
-
-          {/* Users List */}
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-            <div className="p-6 border-b border-gray-200">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                  <UserCog className="h-5 w-5 text-wine-600" />
-                  Users ({filteredUsers.length} of {users.length})
-                </h2>
-                <Select
-                  value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value)}
-                  className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                >
-                  <option value="admin_only">Admin Users Only</option>
-                  <option value="all">All Users</option>
-                  <option value="director">Directors Only</option>
-                  <option value="registrar">Registrars Only</option>
-                  <option value="academic_dean">Academic Deans Only</option>
-                  <option value="teacher">Teachers Only</option>
-                  <option value="student">Students Only</option>
-                </Select>
-              </div>
-            </div>
-
-            <div className="divide-y divide-gray-200">
-              {filteredUsers.length === 0 ? (
-                <div className="p-12 text-center text-gray-500">
-                  No users found with selected filter
-                </div>
-              ) : (
-                filteredUsers.map(user => {
-                  const roleConfig = getRoleConfig(user.role);
-                  const isUpdating = updating === user.id;
-                  const isSuspended = !!user.suspended_at;
-                  const isDirector = user.role === 'director';
-
-                  return (
-                    <div key={user.id} className={`p-6 ${isSuspended ? 'bg-red-50/50' : ''}`}>
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
-                            <h3 className={`font-medium ${isSuspended ? 'text-gray-400 line-through' : 'text-gray-900'}`}>
-                              {user.full_name || user.email}
-                            </h3>
-                            {isSuspended && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-700">
-                                <Ban className="h-3 w-3" />
-                                Suspended
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-sm text-gray-600 mb-3">{user.email}</p>
-                          <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${roleConfig.color}`}>
-                            {roleConfig.label}
-                          </span>
-                        </div>
-
-                        <div className="flex-shrink-0 space-y-3">
-                          {/* Role changer */}
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                              Role
-                            </label>
-                            <Select
-                              value={user.role || 'registrar'}
-                              onChange={(e) => handleUpdateRole(user.id, e.target.value)}
-                              disabled={isUpdating || isSuspended}
-                              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500 disabled:opacity-50 disabled:cursor-not-allowed text-sm"
-                            >
-                              {ROLES.map(role => (
-                                <option key={role.value} value={role.value}>
-                                  {role.label}
-                                </option>
-                              ))}
-                            </Select>
-                          </div>
-
-                          {/* Actions — don't show for directors */}
-                          {!isDirector && (
-                            <div className="flex gap-2">
-                              {isSuspended ? (
-                                <button
-                                  onClick={() => setConfirmAction({ userId: user.id, action: 'unsuspend', userName: user.full_name || user.email })}
-                                  disabled={isUpdating}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-wine-700 bg-wine-50 border border-wine-200 rounded-lg hover:bg-wine-100 disabled:opacity-50 transition-colors"
-                                >
-                                  <RotateCcw className="h-3 w-3" />
-                                  Reactivate
-                                </button>
-                              ) : (
-                                <button
-                                  onClick={() => setConfirmAction({ userId: user.id, action: 'suspend', userName: user.full_name || user.email })}
-                                  disabled={isUpdating}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 disabled:opacity-50 transition-colors"
-                                >
-                                  <Ban className="h-3 w-3" />
-                                  Suspend
-                                </button>
-                              )}
-                              <button
-                                onClick={() => setConfirmAction({ userId: user.id, action: 'delete', userName: user.full_name || user.email })}
-                                disabled={isUpdating}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 disabled:opacity-50 transition-colors"
-                              >
-                                <Trash2 className="h-3 w-3" />
-                                Delete
-                              </button>
-                            </div>
-                          )}
-
-                          {isUpdating && (
-                            <div className="flex items-center justify-center">
-                              <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-wine-600"></div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          {/* Important Note */}
-          <div className="mt-6 bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-            <div className="flex gap-3">
-              <Shield className="h-5 w-5 text-yellow-600 flex-shrink-0 mt-0.5" />
-              <div className="text-sm text-yellow-800">
-                <p className="font-semibold mb-1">Important Notes:</p>
-                <ul className="list-disc list-inside space-y-1">
-                  <li>Director/Founder role has unrestricted access to all areas</li>
-                  <li>Suspended users cannot log in until reactivated</li>
-                  <li>Deleting a user is permanent and cannot be undone</li>
-                  <li>Role changes take effect immediately on next page load</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
+        ))}
       </div>
-      </StaffShell>
 
-      {/* Confirmation Modal */}
-      {confirmAction && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setConfirmAction(null)}>
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center gap-3 mb-4">
-              <div className={`p-2 rounded-full ${confirmAction.action === 'delete' ? 'bg-red-100' : confirmAction.action === 'suspend' ? 'bg-amber-100' : 'bg-wine-100'}`}>
-                <AlertTriangle className={`h-5 w-5 ${confirmAction.action === 'delete' ? 'text-red-600' : confirmAction.action === 'suspend' ? 'text-amber-600' : 'text-wine-600'}`} />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900">
-                {confirmAction.action === 'delete' ? 'Delete User' : confirmAction.action === 'suspend' ? 'Suspend User' : 'Reactivate User'}
-              </h3>
-            </div>
-            <p className="text-sm text-gray-600 mb-6">
-              {confirmAction.action === 'delete' && (
-                <>Are you sure you want to permanently delete <strong>{confirmAction.userName}</strong>? This action cannot be undone.</>
-              )}
-              {confirmAction.action === 'suspend' && (
-                <>Are you sure you want to suspend <strong>{confirmAction.userName}</strong>? They will not be able to log in until reactivated.</>
-              )}
-              {confirmAction.action === 'unsuspend' && (
-                <>Reactivate <strong>{confirmAction.userName}</strong>? They will be able to log in again.</>
-              )}
-            </p>
-            <div className="flex gap-3 justify-end">
-              <button
-                onClick={() => setConfirmAction(null)}
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-              >
-                Cancel
+      {confirm && (
+        <Modal
+          title={{ delete: 'Delete account', suspend: 'Suspend account', unsuspend: 'Reactivate account' }[confirm.action]}
+          onClose={() => setConfirm(null)}
+          footer={(
+            <>
+              <button className={BTN_2} onClick={() => setConfirm(null)}>Cancel</button>
+              <button className={confirm.action === 'delete' ? BTN_DANGER : BTN} onClick={run}>
+                {{ delete: 'Delete', suspend: 'Suspend', unsuspend: 'Reactivate' }[confirm.action]}
               </button>
-              <button
-                onClick={() => handleManageUser(confirmAction.userId, confirmAction.action)}
-                className={`px-4 py-2 text-sm font-medium text-white rounded-lg transition-colors ${
-                  confirmAction.action === 'delete'
-                    ? 'bg-red-600 hover:bg-red-700'
-                    : confirmAction.action === 'suspend'
-                    ? 'bg-amber-600 hover:bg-amber-700'
-                    : 'bg-wine-600 hover:bg-wine-700'
-                }`}
-              >
-                {confirmAction.action === 'delete' ? 'Delete' : confirmAction.action === 'suspend' ? 'Suspend' : 'Reactivate'}
-              </button>
-            </div>
-          </div>
-        </div>
+            </>
+          )}
+        >
+          <p>
+            {confirm.action === 'delete' && <>Delete <b>{confirm.user.full_name || confirm.user.email}</b> and their data? This cannot be undone.</>}
+            {confirm.action === 'suspend' && <><b>{confirm.user.full_name || confirm.user.email}</b> will not be able to sign in until reactivated.</>}
+            {confirm.action === 'unsuspend' && <><b>{confirm.user.full_name || confirm.user.email}</b> will be able to sign in again.</>}
+          </p>
+        </Modal>
       )}
-    </>
+    </StaffShell>
   );
-};
-
-export default AdminRoles;
+}

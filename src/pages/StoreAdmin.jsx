@@ -1,1098 +1,280 @@
-import { useState, useEffect } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Package, ShoppingBag, Save, Trash2, Edit2, Mail, Phone, MapPin, Calendar, DollarSign, Truck, CheckCircle, XCircle, Clock, ChevronDown, ChevronUp, Send } from 'lucide-react';
-import StaffShell from '../components/layout/StaffShell';
-import { Segmented, Select } from '../components/common/Picker';
 import { toast } from 'sonner';
+import StaffShell from '../components/layout/StaffShell';
+import { Segmented, SelectMenu } from '../components/common/Picker';
 import { supabase } from '../services/supabase';
-import Button from '../components/common/Button';
+import { PageHead, Toolbar, TableCard, Pill, SidePanel, Modal, Facts } from '../components/staff/ui';
+import { BTN, BTN_2, INPUT, LABEL, THEAD, ROW, ROW_ON, ago } from '../components/staff/styles';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+// Store: orders (side panel to move an order through review, invoice,
+// payment and shipping) and products (add, edit, hide, delete).
 
 const CATEGORIES = ['Books', 'Souvenirs', 'Other'];
-
-const statusConfig = {
-  pending: { label: 'Pending Review', color: 'bg-yellow-100 text-yellow-800', icon: Clock },
-  invoice_sent: { label: 'Invoice Sent', color: 'bg-blue-100 text-blue-800', icon: Send },
-  paid: { label: 'Paid', color: 'bg-green-100 text-green-800', icon: CheckCircle },
-  shipped: { label: 'Shipped', color: 'bg-purple-100 text-purple-800', icon: Truck },
-  delivered: { label: 'Delivered', color: 'bg-wine-100 text-wine-800', icon: CheckCircle },
-  cancelled: { label: 'Cancelled', color: 'bg-red-100 text-red-800', icon: XCircle }
+const STATUS = {
+  pending: ['Pending review', 'amber'],
+  invoice_sent: ['Invoice sent', 'blue'],
+  paid: ['Paid', 'green'],
+  shipped: ['Shipped', 'wine'],
+  delivered: ['Delivered', 'gray'],
+  cancelled: ['Cancelled', 'red'],
 };
+const FLOW = ['pending', 'invoice_sent', 'paid', 'shipped', 'delivered'];
+const TODO = ['pending', 'invoice_sent', 'paid'];
+const nzd = (n) => (n == null || n === '' ? '–' : `$${Number(n).toFixed(2)}`);
+const EMPTY_PRODUCT = { name: '', slug: '', description: '', price_nzd: '', image_url: '', category: 'Books', stock_quantity: 0, is_active: true };
+const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-');
 
-const StoreAdmin = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') || 'products';
+export default function StoreAdmin() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'products' ? 'products' : 'orders';
+  const [orders, setOrders] = useState(null);
+  const [products, setProducts] = useState(null);
+  const [filter, setFilter] = useState(params.get('status') || 'todo');
+  const [openId, setOpenId] = useState(null);
+  const [editing, setEditing] = useState(null); // product form
 
-  // Determine back link based on user role
-
-  // Helper function to get authenticated headers
-  const getAuthHeaders = async () => {
-    const { data: session } = await supabase.auth.getSession();
-    const accessToken = session?.session?.access_token;
-
-    if (!accessToken) {
-      throw new Error('No access token available');
-    }
-
-    return {
-      'apikey': supabaseKey,
-      'Authorization': `Bearer ${accessToken}`,
-      'Content-Type': 'application/json'
-    };
-  };
-
-  // Products state
-  const [products, setProducts] = useState([]);
-  const [productsLoading, setProductsLoading] = useState(true);
-  const [productsLoadingProgress, setProductsLoadingProgress] = useState(0);
-  const [editingProduct, setEditingProduct] = useState(null);
-  const [productFormData, setProductFormData] = useState({
-    name: '',
-    slug: '',
-    description: '',
-    price_nzd: '',
-    image_url: '',
-    category: 'Books',
-    stock_quantity: 0,
-    is_active: true
-  });
-
-  // Orders state
-  const [orders, setOrders] = useState([]);
-  const [ordersLoading, setOrdersLoading] = useState(true);
-  const [ordersLoadingProgress, setOrdersLoadingProgress] = useState(0);
-  const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || 'all');
-  const [expandedOrderId, setExpandedOrderId] = useState(null);
-  const [editingOrder, setEditingOrder] = useState(null);
-
-  // Initialize status filter from URL on mount
-  useEffect(() => {
-    const urlStatus = searchParams.get('status');
-    if (urlStatus && urlStatus !== statusFilter) {
-      setStatusFilter(urlStatus);
-    }
+  const loadOrders = useCallback(async () => {
+    const { data, error } = await supabase.from('store_orders').select('*, items:store_order_items(*)').order('created_at', { ascending: false });
+    if (error) toast.error('Could not load orders');
+    setOrders(data || []);
   }, []);
+  const loadProducts = useCallback(async () => {
+    const { data, error } = await supabase.from('store_products').select('*').order('created_at', { ascending: false });
+    if (error) toast.error('Could not load products');
+    setProducts(data || []);
+  }, []);
+  useEffect(() => { loadOrders(); loadProducts(); }, [loadOrders, loadProducts]);
 
-  useEffect(() => {
-    if (activeTab === 'products') {
-      fetchProducts();
-    } else if (activeTab === 'orders') {
-      fetchOrders();
-    }
-  }, [activeTab, statusFilter]);
-
-  const switchTab = (tab) => {
-    setSearchParams({ tab });
-  };
-
-  // ============================================
-  // PRODUCTS FUNCTIONS
-  // ============================================
-
-  const fetchProducts = async () => {
-    let progressInterval;
-    try {
-      setProductsLoading(true);
-      setProductsLoadingProgress(0);
-
-      // Simulate progress
-      progressInterval = setInterval(() => {
-        setProductsLoadingProgress(prev => {
-          if (prev >= 100) return 100;
-          if (prev >= 90) return prev;
-          return Math.min(prev + Math.random() * 15, 100);
-        });
-      }, 300);
-
-      const headers = await getAuthHeaders();
-      const response = await fetch(`${supabaseUrl}/rest/v1/store_products?order=created_at.desc`, { headers });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      const data = await response.json();
-      setProducts(data);
-    } catch (error) {
-      console.error('Error fetching products:', error);
-      toast.error('Failed to load products');
-    } finally {
-      if (progressInterval) clearInterval(progressInterval);
-      setProductsLoadingProgress(100);
-      setProductsLoading(false);
-    }
-  };
-
-  const generateSlug = (name) => {
-    return name
-      .toLowerCase()
-      .replace(/[^a-z0-9\s-]/g, '')
-      .replace(/\s+/g, '-')
-      .replace(/-+/g, '-')
-      .trim();
-  };
-
-  const handleProductFormChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    const newValue = type === 'checkbox' ? checked : value;
-
-    setProductFormData(prev => ({
-      ...prev,
-      [name]: newValue
-    }));
-
-    if (name === 'name' && !editingProduct) {
-      setProductFormData(prev => ({
-        ...prev,
-        slug: generateSlug(value)
-      }));
-    }
-  };
-
-  const handleSaveProduct = async (e) => {
-    e.preventDefault();
-
-    if (!productFormData.name || !productFormData.price_nzd) {
-      toast.error('Please fill in required fields');
-      return;
-    }
-
-    try {
-      const headers = await getAuthHeaders();
-      headers['Prefer'] = 'return=representation';
-
-      const productData = {
-        ...productFormData,
-        price_nzd: parseFloat(productFormData.price_nzd),
-        stock_quantity: parseInt(productFormData.stock_quantity) || 0
-      };
-
-      if (editingProduct) {
-        const response = await fetch(`${supabaseUrl}/rest/v1/store_products?id=eq.${editingProduct.id}`, {
-          method: 'PATCH',
-          headers,
-          body: JSON.stringify(productData)
-        });
-
-        if (!response.ok) {
-          const errorText = await response.text();
-          console.error('Update error:', response.status, errorText);
-          throw new Error('Failed to update product');
-        }
-        toast.success('Product updated successfully');
-      } else {
-        const response = await fetch(`${supabaseUrl}/rest/v1/store_products`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(productData)
-        });
-
-        if (!response.ok) {
-          const errorText = await response.text();
-          console.error('Create error:', response.status, errorText);
-          throw new Error('Failed to create product');
-        }
-        toast.success('Product created successfully');
-      }
-
-      resetProductForm();
-      fetchProducts();
-    } catch (error) {
-      console.error('Error saving product:', error);
-      toast.error('Failed to save product');
-    }
-  };
-
-  const handleEditProduct = (product) => {
-    setEditingProduct(product);
-    setProductFormData({
-      name: product.name,
-      slug: product.slug,
-      description: product.description || '',
-      price_nzd: product.price_nzd,
-      image_url: product.image_url || '',
-      category: product.category,
-      stock_quantity: product.stock_quantity,
-      is_active: product.is_active
-    });
-  };
-
-  const handleDeleteProduct = async (productId) => {
-    if (!confirm('Are you sure you want to delete this product?')) return;
-
-    try {
-      const headers = await getAuthHeaders();
-
-      const response = await fetch(`${supabaseUrl}/rest/v1/store_products?id=eq.${productId}`, {
-        method: 'DELETE',
-        headers
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('Delete error:', response.status, errorText);
-        throw new Error('Failed to delete product');
-      }
-
-      toast.success('Product deleted successfully');
-      fetchProducts();
-    } catch (error) {
-      console.error('Error deleting product:', error);
-      toast.error('Failed to delete product');
-    }
-  };
-
-  const resetProductForm = () => {
-    setEditingProduct(null);
-    setProductFormData({
-      name: '',
-      slug: '',
-      description: '',
-      price_nzd: '',
-      image_url: '',
-      category: 'Books',
-      stock_quantity: 0,
-      is_active: true
-    });
-  };
-
-  // ============================================
-  // ORDERS FUNCTIONS
-  // ============================================
-
-  const fetchOrders = async () => {
-    let progressInterval;
-    try {
-      setOrdersLoading(true);
-      setOrdersLoadingProgress(0);
-
-      // Simulate progress
-      progressInterval = setInterval(() => {
-        setOrdersLoadingProgress(prev => {
-          if (prev >= 100) return 100;
-          if (prev >= 90) return prev;
-          return Math.min(prev + Math.random() * 15, 100);
-        });
-      }, 300);
-
-      const headers = await getAuthHeaders();
-
-      let url = `${supabaseUrl}/rest/v1/store_orders?select=*,items:store_order_items(*)&order=created_at.desc`;
-
-      if (statusFilter !== 'all') {
-        url += `&status=eq.${statusFilter}`;
-      }
-
-      const response = await fetch(url, { headers });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('Fetch orders error:', response.status, errorText);
-        throw new Error('Failed to fetch orders');
-      }
-
-      const data = await response.json();
-      setOrders(data);
-    } catch (error) {
-      console.error('Error fetching orders:', error);
-      toast.error('Failed to load orders');
-    } finally {
-      if (progressInterval) clearInterval(progressInterval);
-      setOrdersLoadingProgress(100);
-      setOrdersLoading(false);
-    }
-  };
-
-  const handleUpdateOrder = async (orderId, updates) => {
-    try {
-      const headers = await getAuthHeaders();
-      headers['Prefer'] = 'return=representation';
-
-      // Sanitize numeric fields: convert empty strings to null
-      const sanitizedUpdates = { ...updates };
-      if (sanitizedUpdates.shipping_cost_nzd === '') {
-        sanitizedUpdates.shipping_cost_nzd = null;
-      }
-      if (sanitizedUpdates.total_nzd === '') {
-        sanitizedUpdates.total_nzd = null;
-      }
-
-      const order = orders.find(o => o.id === orderId);
-      if (sanitizedUpdates.shipping_cost_nzd !== undefined && order) {
-        sanitizedUpdates.total_nzd = parseFloat(order.subtotal_nzd) + parseFloat(sanitizedUpdates.shipping_cost_nzd || 0);
-      }
-
-      if (sanitizedUpdates.status === 'invoice_sent' && !order?.invoice_sent_at) {
-        sanitizedUpdates.invoice_sent_at = new Date().toISOString();
-      }
-      if (sanitizedUpdates.status === 'paid' && !order?.paid_at) {
-        sanitizedUpdates.paid_at = new Date().toISOString();
-      }
-      if (sanitizedUpdates.status === 'shipped' && !order?.shipped_at) {
-        sanitizedUpdates.shipped_at = new Date().toISOString();
-      }
-
-      const response = await fetch(`${supabaseUrl}/rest/v1/store_orders?id=eq.${orderId}`, {
-        method: 'PATCH',
-        headers,
-        body: JSON.stringify(sanitizedUpdates)
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('Update order error:', response.status, errorText);
-        throw new Error('Failed to update order');
-      }
-
-      toast.success('Order updated successfully');
-      setEditingOrder(null);
-      fetchOrders();
-    } catch (error) {
-      console.error('Error updating order:', error);
-      toast.error('Failed to update order');
-    }
-  };
-
-  const toggleOrderExpansion = (orderId) => {
-    setExpandedOrderId(expandedOrderId === orderId ? null : orderId);
-  };
-
-  const startEditingOrder = (order) => {
-    setEditingOrder({
-      id: order.id,
-      shipping_cost_nzd: order.shipping_cost_nzd || '',
-      status: order.status,
-      payment_method: order.payment_method || '',
-      payment_reference: order.payment_reference || '',
-      tracking_number: order.tracking_number || '',
-      admin_notes: order.admin_notes || ''
-    });
-  };
-
-  const cancelEditingOrder = () => {
-    setEditingOrder(null);
-  };
-
-  const saveEditingOrder = () => {
-    if (editingOrder) {
-      const { id, ...updates } = editingOrder;
-      handleUpdateOrder(id, updates);
-    }
-  };
-
-  const formatDate = (dateString) => {
-    if (!dateString) return 'Not set';
-    return new Date(dateString).toLocaleDateString('en-NZ', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
-
-  const formatCurrency = (amount) => {
-    if (amount === null || amount === undefined) return '-';
-    return `$${parseFloat(amount).toFixed(2)}`;
-  };
-
-  // ============================================
-  // RENDER
-  // ============================================
+  const todo = (orders || []).filter((o) => TODO.includes(o.status)).length;
+  const shown = (orders || []).filter((o) => (filter === 'all' ? true : filter === 'todo' ? TODO.includes(o.status) : o.status === filter));
+  const open = (orders || []).find((o) => o.id === openId);
 
   return (
-    <>
-      <Helmet>
-        <title>Store Admin | The FastTrack Madrasah</title>
-      </Helmet>
+    <StaffShell>
+      <Helmet><title>Store | The FastTrack Madrasah</title></Helmet>
+      <div className={open ? 'lg:pr-[440px]' : ''}>
+        <PageHead title="Store" sub={orders ? `${todo} order${todo === 1 ? '' : 's'} to send` : ''}>
+          {tab === 'products' && <button className={BTN} onClick={() => setEditing({ ...EMPTY_PRODUCT })}>Add product</button>}
+        </PageHead>
 
-      <StaffShell>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Store</h1>
-          <Segmented
-            value={activeTab}
-            onChange={switchTab}
-            ariaLabel="Store section"
-            options={[{ value: 'products', label: 'Products' }, { value: 'orders', label: 'Orders' }]}
-          />
-        </div>
-
-        {/* Content */}
-        <div className="mt-6">
-          {activeTab === 'products' && (
-            <div>
-              <div className="mb-4 sm:mb-6">
-                <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-2">Products Management</h2>
-                <p className="text-sm sm:text-base text-gray-600">Add and manage products for the online store</p>
-              </div>
-
-              {productsLoading ? (
-                <div className="text-center py-12">
-                  <div className="relative w-24 h-24 inline-block">
-                    <svg className="w-24 h-24" viewBox="0 0 80 80">
-                      <circle
-                        className="text-gray-200"
-                        strokeWidth="6"
-                        stroke="currentColor"
-                        fill="transparent"
-                        r="34"
-                        cx="40"
-                        cy="40"
-                      />
-                      <circle
-                        className="text-wine-600"
-                        strokeWidth="6"
-                        strokeDasharray={213.628}
-                        strokeDashoffset={213.628 - (213.628 * productsLoadingProgress) / 100}
-                        strokeLinecap="round"
-                        stroke="currentColor"
-                        fill="transparent"
-                        r="34"
-                        cx="40"
-                        cy="40"
-                        style={{ transform: 'rotate(-90deg)', transformOrigin: '50% 50%' }}
-                      />
-                    </svg>
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-lg font-semibold text-gray-700">
-                        {Math.round(productsLoadingProgress)}%
-                      </span>
-                    </div>
-                  </div>
-                  <p className="mt-4 text-gray-600">
-                    {productsLoadingProgress < 30 && 'Connecting...'}
-                    {productsLoadingProgress >= 30 && productsLoadingProgress < 60 && 'Loading products...'}
-                    {productsLoadingProgress >= 60 && productsLoadingProgress < 90 && 'Processing...'}
-                    {productsLoadingProgress >= 90 && 'Almost there...'}
-                  </p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
-                  {/* Product Form */}
-                  <div className="lg:col-span-2">
-                    <div className="bg-white rounded-xl shadow-sm p-4 sm:p-6 border border-gray-200">
-                      <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-4 sm:mb-6">
-                        {editingProduct ? 'Edit Product' : 'New Product'}
-                      </h3>
-                      <form onSubmit={handleSaveProduct} className="space-y-4">
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
-                            Product Name *
-                          </label>
-                          <input
-                            type="text"
-                            name="name"
-                            value={productFormData.name}
-                            onChange={handleProductFormChange}
-                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                            required
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
-                            Slug (URL-friendly name)
-                          </label>
-                          <input
-                            type="text"
-                            name="slug"
-                            value={productFormData.slug}
-                            onChange={handleProductFormChange}
-                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
-                            Description
-                          </label>
-                          <textarea
-                            name="description"
-                            value={productFormData.description}
-                            onChange={handleProductFormChange}
-                            rows="3"
-                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                              Price (NZD) *
-                            </label>
-                            <input
-                              type="number"
-                              step="0.01"
-                              name="price_nzd"
-                              value={productFormData.price_nzd}
-                              onChange={handleProductFormChange}
-                              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                              required
-                            />
-                          </div>
-
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                              Stock Quantity
-                            </label>
-                            <input
-                              type="number"
-                              name="stock_quantity"
-                              value={productFormData.stock_quantity}
-                              onChange={handleProductFormChange}
-                              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
-                            Category
-                          </label>
-                          <Select
-                            name="category"
-                            value={productFormData.category}
-                            onChange={handleProductFormChange}
-                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                          >
-                            {CATEGORIES.map(cat => (
-                              <option key={cat} value={cat}>{cat}</option>
-                            ))}
-                          </Select>
-                        </div>
-
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-1">
-                            Image URL
-                          </label>
-                          <input
-                            type="url"
-                            name="image_url"
-                            value={productFormData.image_url}
-                            onChange={handleProductFormChange}
-                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                          />
-                          {productFormData.image_url && (
-                            <img
-                              src={productFormData.image_url}
-                              alt="Preview"
-                              className="mt-2 h-32 w-32 object-cover rounded-lg"
-                            />
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            name="is_active"
-                            checked={productFormData.is_active}
-                            onChange={handleProductFormChange}
-                            className="h-4 w-4 text-wine-600 focus:ring-wine-500 border-gray-300 rounded"
-                          />
-                          <label className="text-sm font-medium text-gray-700">
-                            Active (visible in store)
-                          </label>
-                        </div>
-
-                        <div className="flex gap-3 pt-4">
-                          <Button type="submit" className="flex-1">
-                            <Save className="h-4 w-4 mr-2" />
-                            {editingProduct ? 'Update Product' : 'Create Product'}
-                          </Button>
-                          {editingProduct && (
-                            <Button type="button" variant="secondary" onClick={resetProductForm}>
-                              Cancel
-                            </Button>
-                          )}
-                        </div>
-                      </form>
-                    </div>
-                  </div>
-
-                  {/* Product List */}
-                  <div>
-                    <div className="bg-white rounded-xl shadow-sm p-4 sm:p-6 border border-gray-200">
-                      <h3 className="text-base sm:text-lg font-bold text-gray-900 mb-4">
-                        All Products ({products.length})
-                      </h3>
-                      <div className="space-y-3 max-h-[600px] overflow-y-auto">
-                        {products.map(product => (
-                          <div
-                            key={product.id}
-                            className="border border-gray-200 rounded-lg p-3 hover:border-wine-300 transition-colors"
-                          >
-                            <div className="flex gap-3">
-                              {product.image_url && (
-                                <img
-                                  src={product.image_url}
-                                  alt={product.name}
-                                  className="h-16 w-16 object-cover rounded"
-                                />
-                              )}
-                              <div className="flex-1 min-w-0">
-                                <h4 className="font-medium text-gray-900 truncate">{product.name}</h4>
-                                <p className="text-sm text-gray-600">${parseFloat(product.price_nzd).toFixed(2)}</p>
-                                <div className="flex items-center gap-2 mt-1">
-                                  <span className="text-xs text-gray-500">{product.category}</span>
-                                  <span className={`text-xs px-2 py-0.5 rounded ${product.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}`}>
-                                    {product.is_active ? 'Active' : 'Inactive'}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                            <div className="flex gap-2 mt-3">
-                              <button
-                                onClick={() => handleEditProduct(product)}
-                                className="flex-1 px-3 py-1.5 text-sm bg-wine-50 text-wine-700 rounded hover:bg-wine-100 transition-colors flex items-center justify-center gap-1"
-                              >
-                                <Edit2 className="h-3 w-3" />
-                                Edit
-                              </button>
-                              <button
-                                onClick={() => handleDeleteProduct(product.id)}
-                                className="px-3 py-1.5 text-sm bg-red-50 text-red-700 rounded hover:bg-red-100 transition-colors flex items-center justify-center gap-1"
-                              >
-                                <Trash2 className="h-3 w-3" />
-                                Delete
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+        <Toolbar>
+          <Segmented size="sm" value={tab} onChange={(v) => { setParams({ tab: v }); setOpenId(null); }} ariaLabel="Section"
+            options={[{ value: 'orders', label: 'Orders' }, { value: 'products', label: `Products${products ? ` · ${products.length}` : ''}` }]} />
+          {tab === 'orders' && (
+            <Segmented size="sm" value={filter} onChange={setFilter} ariaLabel="Status"
+              options={[
+                { value: 'todo', label: `To do${todo ? ` · ${todo}` : ''}` },
+                { value: 'shipped', label: 'Shipped' },
+                { value: 'delivered', label: 'Delivered' },
+                { value: 'cancelled', label: 'Cancelled' },
+                { value: 'all', label: 'All' },
+              ]} />
           )}
+        </Toolbar>
 
-          {activeTab === 'orders' && (
-            <div>
-              <div className="mb-4 sm:mb-6">
-                <h2 className="text-xl sm:text-2xl font-bold text-gray-900 mb-2">Orders Management</h2>
-                <p className="text-sm sm:text-base text-gray-600">View and manage customer orders</p>
-              </div>
-
-              {/* Filters */}
-              <div className="bg-white rounded-lg shadow-sm p-3 sm:p-4 mb-4 sm:mb-6">
-                <div className="flex flex-wrap gap-2 sm:gap-4 items-center">
-                  <label className="text-sm font-medium text-gray-700">Filter:</label>
-                  <Select
-                    value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                  >
-                    <option value="all">All Orders</option>
-                    <option value="pending">Pending Review</option>
-                    <option value="invoice_sent">Invoice Sent</option>
-                    <option value="paid">Paid</option>
-                    <option value="shipped">Shipped</option>
-                    <option value="delivered">Delivered</option>
-                    <option value="cancelled">Cancelled</option>
-                  </Select>
-                  <span className="text-sm text-gray-500">
-                    {orders.length} {orders.length === 1 ? 'order' : 'orders'}
-                  </span>
-                </div>
-              </div>
-
-              {ordersLoading ? (
-                <div className="text-center py-12">
-                  <div className="relative w-24 h-24 inline-block">
-                    <svg className="w-24 h-24" viewBox="0 0 80 80">
-                      <circle
-                        className="text-gray-200"
-                        strokeWidth="6"
-                        stroke="currentColor"
-                        fill="transparent"
-                        r="34"
-                        cx="40"
-                        cy="40"
-                      />
-                      <circle
-                        className="text-wine-600"
-                        strokeWidth="6"
-                        strokeDasharray={213.628}
-                        strokeDashoffset={213.628 - (213.628 * ordersLoadingProgress) / 100}
-                        strokeLinecap="round"
-                        stroke="currentColor"
-                        fill="transparent"
-                        r="34"
-                        cx="40"
-                        cy="40"
-                        style={{ transform: 'rotate(-90deg)', transformOrigin: '50% 50%' }}
-                      />
-                    </svg>
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <span className="text-lg font-semibold text-gray-700">
-                        {Math.round(ordersLoadingProgress)}%
-                      </span>
-                    </div>
-                  </div>
-                  <p className="mt-4 text-gray-600">
-                    {ordersLoadingProgress < 30 && 'Connecting...'}
-                    {ordersLoadingProgress >= 30 && ordersLoadingProgress < 60 && 'Loading orders...'}
-                    {ordersLoadingProgress >= 60 && ordersLoadingProgress < 90 && 'Processing...'}
-                    {ordersLoadingProgress >= 90 && 'Almost there...'}
-                  </p>
-                </div>
-              ) : orders.length === 0 ? (
-                <div className="bg-white rounded-lg shadow-sm p-12 text-center">
-                  <Package className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-medium text-gray-900 mb-2">No orders found</h3>
-                  <p className="text-gray-600">
-                    {statusFilter === 'all'
-                      ? 'No customer orders have been submitted yet.'
-                      : `No orders with status "${statusConfig[statusFilter]?.label}".`}
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {orders.map((order) => {
-                    const isExpanded = expandedOrderId === order.id;
-                    const isEditing = editingOrder?.id === order.id;
-                    const StatusIcon = statusConfig[order.status]?.icon || Clock;
-
-                    return (
-                      <div key={order.id} className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-                        {/* Order Header */}
-                        <div
-                          className="p-4 sm:p-6 cursor-pointer hover:bg-gray-50 transition-colors"
-                          onClick={() => toggleOrderExpansion(order.id)}
-                        >
-                          <div className="flex items-start justify-between">
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2 sm:gap-3 mb-2 flex-wrap">
-                                <h3 className="text-base sm:text-lg font-bold text-gray-900">{order.order_number}</h3>
-                                <span className={`inline-flex items-center gap-1 px-2 sm:px-3 py-1 rounded-full text-xs font-medium ${statusConfig[order.status]?.color}`}>
-                                  <StatusIcon className="h-3 w-3" />
-                                  <span className="hidden xs:inline">{statusConfig[order.status]?.label}</span>
-                                </span>
-                              </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 text-xs sm:text-sm">
-                                <div className="flex items-center gap-2 text-gray-600">
-                                  <Mail className="h-4 w-4" />
-                                  {order.customer_name}
-                                </div>
-                                <div className="flex items-center gap-2 text-gray-600">
-                                  <Calendar className="h-4 w-4" />
-                                  {formatDate(order.created_at)}
-                                </div>
-                                <div className="flex items-center gap-2 text-gray-600">
-                                  <Package className="h-4 w-4" />
-                                  {order.items?.length || 0} items
-                                </div>
-                                <div className="flex items-center gap-2 font-semibold text-wine-600">
-                                  <DollarSign className="h-4 w-4" />
-                                  {order.total_nzd ? formatCurrency(order.total_nzd) : formatCurrency(order.subtotal_nzd)}
-                                </div>
-                              </div>
-                            </div>
-                            <button className="text-gray-400 hover:text-gray-600 ml-4">
-                              {isExpanded ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Order Details - Expanded */}
-                        {isExpanded && (
-                          <div className="border-t border-gray-200 p-4 sm:p-6 bg-gray-50">
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-                              {/* Left: Items & Customer Info */}
-                              <div className="space-y-4 sm:space-y-6">
-                                {/* Order Items */}
-                                <div>
-                                  <h4 className="text-xs sm:text-sm font-semibold text-gray-900 mb-2 sm:mb-3">Order Items</h4>
-                                  <div className="bg-white rounded-lg border border-gray-200 divide-y divide-gray-200">
-                                    {order.items?.map((item) => (
-                                      <div key={item.id} className="p-3 flex justify-between items-center">
-                                        <div className="flex-1">
-                                          <p className="font-medium text-gray-900">{item.product_name}</p>
-                                          <p className="text-sm text-gray-600">
-                                            {formatCurrency(item.product_price_nzd)} × {item.quantity}
-                                          </p>
-                                        </div>
-                                        <p className="font-semibold text-gray-900">
-                                          {formatCurrency(item.subtotal_nzd)}
-                                        </p>
-                                      </div>
-                                    ))}
-                                    <div className="p-3 bg-wine-50">
-                                      <div className="flex justify-between items-center font-semibold text-gray-900">
-                                        <span>Subtotal</span>
-                                        <span className="text-wine-600">{formatCurrency(order.subtotal_nzd)}</span>
-                                      </div>
-                                      {order.shipping_cost_nzd && (
-                                        <>
-                                          <div className="flex justify-between items-center text-sm text-gray-600 mt-1">
-                                            <span>Shipping</span>
-                                            <span>{formatCurrency(order.shipping_cost_nzd)}</span>
-                                          </div>
-                                          <div className="flex justify-between items-center font-bold text-gray-900 mt-2 pt-2 border-t border-wine-200">
-                                            <span>Total</span>
-                                            <span className="text-wine-600">{formatCurrency(order.total_nzd)}</span>
-                                          </div>
-                                        </>
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                {/* Customer Info */}
-                                <div>
-                                  <h4 className="text-sm font-semibold text-gray-900 mb-3">Customer Information</h4>
-                                  <div className="bg-white rounded-lg border border-gray-200 p-4 space-y-3">
-                                    <div className="flex items-start gap-3">
-                                      <Mail className="h-5 w-5 text-gray-400 mt-0.5" />
-                                      <div>
-                                        <p className="text-xs text-gray-500">Email</p>
-                                        <a href={`mailto:${order.customer_email}`} className="text-sm text-wine-600 hover:text-wine-700">
-                                          {order.customer_email}
-                                        </a>
-                                      </div>
-                                    </div>
-                                    <div className="flex items-start gap-3">
-                                      <Phone className="h-5 w-5 text-gray-400 mt-0.5" />
-                                      <div>
-                                        <p className="text-xs text-gray-500">Phone</p>
-                                        <a href={`tel:${order.customer_phone}`} className="text-sm text-gray-900">
-                                          {order.customer_phone}
-                                        </a>
-                                      </div>
-                                    </div>
-                                    <div className="flex items-start gap-3">
-                                      <Phone className="h-5 w-5 text-gray-400 mt-0.5" />
-                                      <div>
-                                        <p className="text-xs text-gray-500">WhatsApp</p>
-                                        <a
-                                          href={`https://wa.me/${order.customer_whatsapp.replace(/[^0-9]/g, '')}`}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="text-sm text-wine-600 hover:text-wine-700"
-                                        >
-                                          {order.customer_whatsapp}
-                                        </a>
-                                      </div>
-                                    </div>
-                                    <div className="flex items-start gap-3">
-                                      <MapPin className="h-5 w-5 text-gray-400 mt-0.5" />
-                                      <div>
-                                        <p className="text-xs text-gray-500">Delivery Address</p>
-                                        <p className="text-sm text-gray-900">
-                                          {order.delivery_address_line1}<br />
-                                          {order.delivery_address_line2 && <>{order.delivery_address_line2}<br /></>}
-                                          {order.delivery_city}, {order.delivery_postal_code}<br />
-                                          {order.delivery_country}
-                                        </p>
-                                      </div>
-                                    </div>
-                                    {order.customer_notes && (
-                                      <div className="pt-3 border-t border-gray-200">
-                                        <p className="text-xs text-gray-500 mb-1">Customer Notes</p>
-                                        <p className="text-sm text-gray-900 italic">{order.customer_notes}</p>
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-
-                              {/* Right: Admin Controls */}
-                              <div className="space-y-6">
-                                {isEditing ? (
-                                  <div className="bg-white rounded-lg border border-gray-200 p-4">
-                                    <h4 className="text-sm font-semibold text-gray-900 mb-4">Edit Order Details</h4>
-                                    <div className="space-y-4">
-                                      <div>
-                                        <label className="block text-xs font-medium text-gray-700 mb-1">
-                                          Shipping Cost (NZD)
-                                        </label>
-                                        <input
-                                          type="number"
-                                          step="0.01"
-                                          value={editingOrder.shipping_cost_nzd}
-                                          onChange={(e) => setEditingOrder({ ...editingOrder, shipping_cost_nzd: e.target.value })}
-                                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                                          placeholder="0.00"
-                                        />
-                                      </div>
-
-                                      <div>
-                                        <label className="block text-xs font-medium text-gray-700 mb-1">
-                                          Order Status
-                                        </label>
-                                        <Select
-                                          value={editingOrder.status}
-                                          onChange={(e) => setEditingOrder({ ...editingOrder, status: e.target.value })}
-                                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                                        >
-                                          <option value="pending">Pending Review</option>
-                                          <option value="invoice_sent">Invoice Sent</option>
-                                          <option value="paid">Paid</option>
-                                          <option value="shipped">Shipped</option>
-                                          <option value="delivered">Delivered</option>
-                                          <option value="cancelled">Cancelled</option>
-                                        </Select>
-                                      </div>
-
-                                      <div>
-                                        <label className="block text-xs font-medium text-gray-700 mb-1">
-                                          Payment Method
-                                        </label>
-                                        <input
-                                          type="text"
-                                          value={editingOrder.payment_method}
-                                          onChange={(e) => setEditingOrder({ ...editingOrder, payment_method: e.target.value })}
-                                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                                          placeholder="e.g., Bank Transfer, Stripe"
-                                        />
-                                      </div>
-
-                                      <div>
-                                        <label className="block text-xs font-medium text-gray-700 mb-1">
-                                          Payment Reference
-                                        </label>
-                                        <input
-                                          type="text"
-                                          value={editingOrder.payment_reference}
-                                          onChange={(e) => setEditingOrder({ ...editingOrder, payment_reference: e.target.value })}
-                                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                                          placeholder="Transaction ID"
-                                        />
-                                      </div>
-
-                                      <div>
-                                        <label className="block text-xs font-medium text-gray-700 mb-1">
-                                          Tracking Number
-                                        </label>
-                                        <input
-                                          type="text"
-                                          value={editingOrder.tracking_number}
-                                          onChange={(e) => setEditingOrder({ ...editingOrder, tracking_number: e.target.value })}
-                                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                                          placeholder="Tracking number"
-                                        />
-                                      </div>
-
-                                      <div>
-                                        <label className="block text-xs font-medium text-gray-700 mb-1">
-                                          Admin Notes
-                                        </label>
-                                        <textarea
-                                          value={editingOrder.admin_notes}
-                                          onChange={(e) => setEditingOrder({ ...editingOrder, admin_notes: e.target.value })}
-                                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-                                          rows="3"
-                                          placeholder="Internal notes..."
-                                        />
-                                      </div>
-
-                                      <div className="flex gap-2 pt-2">
-                                        <button
-                                          onClick={saveEditingOrder}
-                                          className="flex-1 px-4 py-2 bg-wine-600 text-white rounded-lg hover:bg-wine-700 transition-colors font-medium"
-                                        >
-                                          Save Changes
-                                        </button>
-                                        <button
-                                          onClick={cancelEditingOrder}
-                                          className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium"
-                                        >
-                                          Cancel
-                                        </button>
-                                      </div>
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <>
-                                    <div className="bg-white rounded-lg border border-gray-200 p-4">
-                                      <h4 className="text-sm font-semibold text-gray-900 mb-3">Order Status</h4>
-                                      <div className="space-y-2 text-sm">
-                                        <div className="flex justify-between">
-                                          <span className="text-gray-600">Current Status:</span>
-                                          <span className={`font-medium ${statusConfig[order.status]?.color.replace('bg-', 'text-').replace('-100', '-700')}`}>
-                                            {statusConfig[order.status]?.label}
-                                          </span>
-                                        </div>
-                                        {order.invoice_sent_at && (
-                                          <div className="flex justify-between">
-                                            <span className="text-gray-600">Invoice Sent:</span>
-                                            <span className="text-gray-900">{formatDate(order.invoice_sent_at)}</span>
-                                          </div>
-                                        )}
-                                        {order.paid_at && (
-                                          <div className="flex justify-between">
-                                            <span className="text-gray-600">Paid:</span>
-                                            <span className="text-gray-900">{formatDate(order.paid_at)}</span>
-                                          </div>
-                                        )}
-                                        {order.shipped_at && (
-                                          <div className="flex justify-between">
-                                            <span className="text-gray-600">Shipped:</span>
-                                            <span className="text-gray-900">{formatDate(order.shipped_at)}</span>
-                                          </div>
-                                        )}
-                                        {order.payment_method && (
-                                          <div className="flex justify-between">
-                                            <span className="text-gray-600">Payment Method:</span>
-                                            <span className="text-gray-900">{order.payment_method}</span>
-                                          </div>
-                                        )}
-                                        {order.tracking_number && (
-                                          <div className="flex justify-between">
-                                            <span className="text-gray-600">Tracking:</span>
-                                            <span className="text-gray-900">{order.tracking_number}</span>
-                                          </div>
-                                        )}
-                                      </div>
-                                    </div>
-
-                                    {order.admin_notes && (
-                                      <div className="bg-white rounded-lg border border-gray-200 p-4">
-                                        <h4 className="text-sm font-semibold text-gray-900 mb-2">Admin Notes</h4>
-                                        <p className="text-sm text-gray-700 whitespace-pre-wrap">{order.admin_notes}</p>
-                                      </div>
-                                    )}
-
-                                    <div className="space-y-2">
-                                      <button
-                                        onClick={() => startEditingOrder(order)}
-                                        className="w-full px-4 py-2 bg-wine-600 text-white rounded-lg hover:bg-wine-700 transition-colors font-medium"
-                                      >
-                                        Edit Order Details
-                                      </button>
-                                      <div className="space-y-2">
-                                        <button
-                                          onClick={() => toast.info('Invoices are sent via Stripe')}
-                                          className="w-full px-4 py-2 border border-blue-600 text-blue-600 rounded-lg hover:bg-blue-50 transition-colors font-medium flex items-center justify-center gap-2"
-                                        >
-                                          <Send className="h-4 w-4" />
-                                          Send Stripe Invoice
-                                        </button>
-                                        <p className="text-xs text-gray-500 text-center">
-                                          Invoices are sent via Stripe payment links
-                                        </p>
-                                      </div>
-                                    </div>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        )}
+        {tab === 'orders' ? (
+          <TableCard loading={!orders} empty={!shown.length} emptyText="No orders.">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead className={THEAD}>
+                <tr><th className="px-5 py-2.5">Order</th><th className="px-3">Customer</th><th className="px-3">Items</th><th className="px-3">Total</th><th className="px-3">Placed</th><th className="px-5 text-right">Status</th></tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {shown.map((o) => {
+                  const [label, tone] = STATUS[o.status] || [o.status, 'gray'];
+                  return (
+                    <tr key={o.id} onClick={() => setOpenId(o.id)} className={openId === o.id ? ROW_ON : ROW}>
+                      <td className="px-5 py-3 font-medium">#{o.order_number || o.id.slice(0, 6)}</td>
+                      <td className="px-3"><div>{o.customer_name}</div><div className="text-xs text-gray-500">{o.delivery_city || o.customer_email}</div></td>
+                      <td className="max-w-xs truncate px-3 text-gray-600">{(o.items || []).map((i) => `${i.product_name}${i.quantity > 1 ? ` × ${i.quantity}` : ''}`).join(', ')}</td>
+                      <td className="px-3 tabular-nums">{nzd(o.total_nzd ?? o.subtotal_nzd)}</td>
+                      <td className="px-3 text-gray-500">{ago(o.created_at)}</td>
+                      <td className="px-5 text-right"><Pill tone={tone}>{label}</Pill></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </TableCard>
+        ) : (
+          <TableCard loading={!products} empty={!products?.length} emptyText="No products yet.">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead className={THEAD}>
+                <tr><th className="px-5 py-2.5">Product</th><th className="px-3">Category</th><th className="px-3">Price</th><th className="px-3">Stock</th><th className="px-5 text-right">Shown</th></tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {(products || []).map((p) => (
+                  <tr key={p.id} onClick={() => setEditing({ ...EMPTY_PRODUCT, ...p })} className={ROW}>
+                    <td className="px-5 py-2.5">
+                      <div className="flex items-center gap-3">
+                        {p.image_url ? <img src={p.image_url} alt="" className="h-10 w-10 rounded object-cover" /> : <div className="h-10 w-10 rounded bg-gray-100" />}
+                        <span className="font-medium">{p.name}</span>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </StaffShell>
-    </>
+                    </td>
+                    <td className="px-3 text-gray-600">{p.category}</td>
+                    <td className="px-3 tabular-nums">{nzd(p.price_nzd)}</td>
+                    <td className={`px-3 tabular-nums ${p.stock_quantity <= 0 ? 'text-red-700' : ''}`}>{p.stock_quantity}</td>
+                    <td className="px-5 text-right">{p.is_active ? <Pill tone="green">In store</Pill> : <Pill>Hidden</Pill>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableCard>
+        )}
+      </div>
+
+      {open && <OrderPanel key={open.id} order={open} onClose={() => setOpenId(null)} onSaved={loadOrders} />}
+      {editing && <ProductForm product={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); loadProducts(); }} />}
+    </StaffShell>
   );
-};
+}
 
-export default StoreAdmin;
+function OrderPanel({ order: o, onClose, onSaved }) {
+  const [f, setF] = useState({
+    status: o.status,
+    shipping_cost_nzd: o.shipping_cost_nzd ?? '',
+    payment_method: o.payment_method || '',
+    payment_reference: o.payment_reference || '',
+    tracking_number: o.tracking_number || '',
+    admin_notes: o.admin_notes || '',
+  });
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const total = Number(o.subtotal_nzd || 0) + Number(f.shipping_cost_nzd || 0);
+
+  const save = async (over = {}) => {
+    const u = { ...f, ...over };
+    u.shipping_cost_nzd = u.shipping_cost_nzd === '' ? null : Number(u.shipping_cost_nzd);
+    u.total_nzd = Number(o.subtotal_nzd || 0) + Number(u.shipping_cost_nzd || 0);
+    const now = new Date().toISOString();
+    if (u.status === 'invoice_sent' && !o.invoice_sent_at) u.invoice_sent_at = now;
+    if (u.status === 'paid' && !o.paid_at) u.paid_at = now;
+    if (u.status === 'shipped' && !o.shipped_at) u.shipped_at = now;
+    setBusy(true);
+    const { error } = await supabase.from('store_orders').update(u).eq('id', o.id);
+    setBusy(false);
+    if (error) { toast.error('Could not save the order'); return; }
+    toast.success('Order saved');
+    setF((x) => ({ ...x, status: u.status }));
+    onSaved();
+  };
+
+  const next = FLOW[FLOW.indexOf(o.status) + 1];
+  const nextLabel = { invoice_sent: 'Mark invoice sent', paid: 'Mark paid', shipped: 'Mark shipped', delivered: 'Mark delivered' }[next];
+  const address = [o.delivery_address_line, o.delivery_city, o.delivery_postal_code, o.delivery_country].filter(Boolean).join(', ');
+
+  return (
+    <SidePanel
+      kicker={`Order · ${ago(o.created_at)}`}
+      title={`#${o.order_number || o.id.slice(0, 6)} · ${o.customer_name}`}
+      onClose={onClose}
+      footer={(
+        <>
+          {nextLabel && o.status !== 'cancelled' && <button className={BTN} disabled={busy} onClick={() => save({ status: next })}>{nextLabel}</button>}
+          <button className={BTN_2} disabled={busy} onClick={() => save()}>Save</button>
+          {!['cancelled', 'delivered'].includes(o.status) && (
+            <button className={`${BTN_2} ml-auto text-red-700`} disabled={busy} onClick={() => { if (window.confirm('Cancel this order?')) save({ status: 'cancelled' }); }}>Cancel order</button>
+          )}
+        </>
+      )}
+    >
+      <div>
+        <span className={LABEL}>Status</span>
+        <SelectMenu size="sm" value={f.status} onChange={(v) => setF((x) => ({ ...x, status: v }))} className="w-48"
+          options={Object.entries(STATUS).map(([value, [label]]) => ({ value, label }))} />
+      </div>
+
+      <Facts rows={[
+        ['Email', o.customer_email && <a key="e" href={`mailto:${o.customer_email}`} className="hover:underline">{o.customer_email}</a>],
+        ['Phone', o.customer_phone],
+        ['WhatsApp', o.customer_whatsapp && <a key="w" href={`https://wa.me/${o.customer_whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="hover:underline">{o.customer_whatsapp}</a>],
+        ['Deliver to', address],
+        ['Invoice sent', o.invoice_sent_at && ago(o.invoice_sent_at)],
+        ['Paid', o.paid_at && ago(o.paid_at)],
+        ['Shipped', o.shipped_at && ago(o.shipped_at)],
+      ]} />
+
+      {o.customer_notes && <div><p className={LABEL}>Customer's note</p><p className="whitespace-pre-wrap text-gray-700">{o.customer_notes}</p></div>}
+
+      <table className="w-full text-sm">
+        <tbody className="divide-y divide-gray-100">
+          {(o.items || []).map((i) => (
+            <tr key={i.id}><td className="py-2">{i.product_name} × {i.quantity}</td><td className="text-right tabular-nums">{nzd(i.subtotal_nzd ?? i.product_price_nzd * i.quantity)}</td></tr>
+          ))}
+          <tr><td className="py-2 text-gray-500">Subtotal</td><td className="text-right tabular-nums text-gray-500">{nzd(o.subtotal_nzd)}</td></tr>
+          <tr>
+            <td className="py-2 text-gray-500">Shipping</td>
+            <td className="text-right"><input type="number" step="0.01" min="0" value={f.shipping_cost_nzd} onChange={set('shipping_cost_nzd')} placeholder="0.00" className={`${INPUT} ml-auto w-28 py-1 text-right`} /></td>
+          </tr>
+          <tr><td className="py-2 font-medium">Total</td><td className="text-right font-medium tabular-nums">{nzd(total)}</td></tr>
+        </tbody>
+      </table>
+
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block"><span className={LABEL}>Payment method</span><input className={INPUT} value={f.payment_method} onChange={set('payment_method')} placeholder="Bank transfer" /></label>
+        <label className="block"><span className={LABEL}>Payment reference</span><input className={INPUT} value={f.payment_reference} onChange={set('payment_reference')} placeholder="Transaction ID" /></label>
+        <label className="col-span-2 block"><span className={LABEL}>Tracking number</span><input className={INPUT} value={f.tracking_number} onChange={set('tracking_number')} /></label>
+        <label className="col-span-2 block"><span className={LABEL}>Notes (staff only)</span><textarea rows={3} className={INPUT} value={f.admin_notes} onChange={set('admin_notes')} /></label>
+      </div>
+    </SidePanel>
+  );
+}
+
+function ProductForm({ product, onClose, onSaved }) {
+  const [f, setF] = useState(product);
+  const [busy, setBusy] = useState(false);
+  const isNew = !product.id;
+  const set = (k) => (e) => {
+    const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    setF((x) => ({ ...x, [k]: v, ...(k === 'name' && isNew ? { slug: slugify(v) } : {}) }));
+  };
+
+  const save = async () => {
+    if (!f.name || f.price_nzd === '') { toast.error('Name and price are needed'); return; }
+    const row = {
+      name: f.name, slug: f.slug || slugify(f.name), description: f.description, image_url: f.image_url, category: f.category,
+      price_nzd: parseFloat(f.price_nzd), stock_quantity: parseInt(f.stock_quantity, 10) || 0, is_active: !!f.is_active,
+    };
+    setBusy(true);
+    const { error } = isNew
+      ? await supabase.from('store_products').insert(row)
+      : await supabase.from('store_products').update(row).eq('id', product.id);
+    setBusy(false);
+    if (error) { toast.error('Could not save the product'); return; }
+    toast.success(isNew ? 'Product added' : 'Product saved');
+    onSaved();
+  };
+
+  const remove = async () => {
+    if (!window.confirm(`Delete ${product.name}?`)) return;
+    setBusy(true);
+    const { error } = await supabase.from('store_products').delete().eq('id', product.id);
+    setBusy(false);
+    if (error) { toast.error('Could not delete. Hide it instead if it has orders.'); return; }
+    toast.success('Product deleted');
+    onSaved();
+  };
+
+  return (
+    <Modal title={isNew ? 'Add product' : 'Edit product'} onClose={onClose}
+      footer={(
+        <>
+          {!isNew && <button className={`${BTN_2} mr-auto text-red-700`} disabled={busy} onClick={remove}>Delete</button>}
+          <button className={BTN_2} onClick={onClose} disabled={busy}>Cancel</button>
+          <button className={BTN} onClick={save} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+        </>
+      )}>
+      <label className="block"><span className={LABEL}>Name</span><input className={INPUT} value={f.name} onChange={set('name')} /></label>
+      <label className="block"><span className={LABEL}>Link</span><input className={INPUT} value={f.slug} onChange={set('slug')} /></label>
+      <label className="block"><span className={LABEL}>Description</span><textarea rows={3} className={INPUT} value={f.description || ''} onChange={set('description')} /></label>
+      <div className="grid grid-cols-3 gap-3">
+        <label className="block"><span className={LABEL}>Price (NZD)</span><input type="number" step="0.01" min="0" className={INPUT} value={f.price_nzd} onChange={set('price_nzd')} /></label>
+        <label className="block"><span className={LABEL}>Stock</span><input type="number" min="0" className={INPUT} value={f.stock_quantity} onChange={set('stock_quantity')} /></label>
+        <div><span className={LABEL}>Category</span><SelectMenu size="sm" value={f.category} onChange={(v) => setF((x) => ({ ...x, category: v }))} options={CATEGORIES.map((c) => ({ value: c, label: c }))} className="w-full" /></div>
+      </div>
+      <label className="block"><span className={LABEL}>Image link</span><input className={INPUT} value={f.image_url || ''} onChange={set('image_url')} placeholder="https://" /></label>
+      <label className="flex items-center gap-2"><input type="checkbox" checked={!!f.is_active} onChange={set('is_active')} /> Show in the store</label>
+    </Modal>
+  );
+}

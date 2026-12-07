@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { supabase } from '../../services/supabase';
-import { Save, Settings, Clock, Award, RotateCcw, Eye, EyeOff, MessageSquare, Mic, Monitor } from 'lucide-react';
 import { toast } from 'sonner';
 import { PROGRAMS } from '../../config/programs';
-import { Select } from '../common/Picker';
+import { Segmented } from '../common/Picker';
+
+const MODES = [{ value: 'online', label: 'Online' }, { value: 'oral', label: 'Oral' }];
 
 export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
   const [saving, setSaving] = useState(null); // program_id being saved
@@ -71,8 +72,7 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
   if (!settings || settings.length === 0) {
     return (
       <div className="text-center py-12 text-gray-500">
-        <Settings className="h-10 w-10 mx-auto mb-3 text-gray-300" />
-        <p>Loading settings...</p>
+        <p>Loading…</p>
       </div>
     );
   }
@@ -84,19 +84,18 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
         if (!program) return null;
 
         return (
-          <div key={setting.program_id} className="bg-white border border-gray-200 rounded-xl p-4 sm:p-6">
+          <div key={setting.program_id} className="rounded-lg border border-gray-200 bg-white p-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
               <div>
-                <h3 className="text-lg font-bold text-gray-900">{program.name}</h3>
+                <h3 className="font-medium">{program.name}</h3>
                 <p className="text-sm text-gray-500">{program.shortName} · {program.milestones.length} milestones</p>
               </div>
               <button
                 onClick={() => handleSave(setting.program_id)}
                 disabled={saving === setting.program_id}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-slate-800 text-white rounded-lg text-sm hover:bg-slate-900 disabled:opacity-50"
+                className="rounded-md bg-wine-700 px-4 py-2 text-sm font-medium text-white hover:bg-wine-800 disabled:opacity-50"
               >
-                <Save className="h-3.5 w-3.5" />
-                {saving === setting.program_id ? 'Saving...' : 'Save'}
+                {saving === setting.program_id ? 'Saving…' : 'Save'}
               </button>
             </div>
 
@@ -104,7 +103,7 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
               <div>
                 <label className="flex items-center gap-1.5 text-sm font-medium text-gray-700 mb-1">
-                  <Award className="h-3.5 w-3.5" /> Milestone Weight (%)
+                  Milestone weight (%)
                 </label>
                 <input
                   type="number" min="0" max="100"
@@ -114,12 +113,12 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
                     handleChange(setting.program_id, 'milestone_test_weight', val);
                     handleChange(setting.program_id, 'final_exam_weight', 100 - val);
                   }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-wine-600 focus:outline-none"
                 />
               </div>
               <div>
                 <label className="flex items-center gap-1.5 text-sm font-medium text-gray-700 mb-1">
-                  <Award className="h-3.5 w-3.5" /> Final Exam Weight (%)
+                  Final exam weight (%)
                 </label>
                 <input
                   type="number" min="0" max="100"
@@ -129,26 +128,26 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
                     handleChange(setting.program_id, 'final_exam_weight', val);
                     handleChange(setting.program_id, 'milestone_test_weight', 100 - val);
                   }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-wine-600 focus:outline-none"
                 />
               </div>
               <div>
                 <label className="flex items-center gap-1.5 text-sm font-medium text-gray-700 mb-1">
-                  <Award className="h-3.5 w-3.5" /> Pass Mark (%)
+                  Pass mark (%)
                 </label>
                 <input
                   type="number" min="0" max="100"
                   value={setting.pass_mark}
                   onChange={(e) => handleChange(setting.program_id, 'pass_mark', parseInt(e.target.value) || 0)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-wine-600 focus:outline-none"
                 />
               </div>
             </div>
 
             {/* Question Counts & Time Limits */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
-              <div className="bg-gray-50 rounded-lg p-4">
-                <p className="text-sm font-semibold text-gray-900 mb-3">Milestone Tests</p>
+              <div className="rounded-md bg-gray-50 p-4">
+                <p className="mb-3 text-sm font-medium">Milestone tests</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs text-gray-500">Questions per test</label>
@@ -156,24 +155,24 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
                       type="number" min="1"
                       value={setting.milestone_question_count}
                       onChange={(e) => handleChange(setting.program_id, 'milestone_question_count', parseInt(e.target.value) || 1)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm mt-1"
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-wine-600 focus:outline-none mt-1"
                     />
                   </div>
                   <div>
                     <label className="flex items-center gap-1 text-xs text-gray-500">
-                      <Clock className="h-3 w-3" /> Time limit (mins)
+                      Time limit (mins)
                     </label>
                     <input
                       type="number" min="1"
                       value={setting.milestone_time_limit}
                       onChange={(e) => handleChange(setting.program_id, 'milestone_time_limit', parseInt(e.target.value) || 1)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm mt-1"
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-wine-600 focus:outline-none mt-1"
                     />
                   </div>
                 </div>
               </div>
-              <div className="bg-gray-50 rounded-lg p-4">
-                <p className="text-sm font-semibold text-gray-900 mb-3">Final Exam</p>
+              <div className="rounded-md bg-gray-50 p-4">
+                <p className="mb-3 text-sm font-medium">Final exam</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs text-gray-500">Questions per exam</label>
@@ -181,18 +180,18 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
                       type="number" min="1"
                       value={setting.exam_question_count}
                       onChange={(e) => handleChange(setting.program_id, 'exam_question_count', parseInt(e.target.value) || 1)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm mt-1"
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-wine-600 focus:outline-none mt-1"
                     />
                   </div>
                   <div>
                     <label className="flex items-center gap-1 text-xs text-gray-500">
-                      <Clock className="h-3 w-3" /> Time limit (mins)
+                      Time limit (mins)
                     </label>
                     <input
                       type="number" min="1"
                       value={setting.exam_time_limit}
                       onChange={(e) => handleChange(setting.program_id, 'exam_time_limit', parseInt(e.target.value) || 1)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm mt-1"
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-wine-600 focus:outline-none mt-1"
                     />
                   </div>
                 </div>
@@ -201,9 +200,9 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
 
             {/* Retake & Review Settings */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="bg-gray-50 rounded-lg p-4">
-                <p className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-1.5">
-                  <RotateCcw className="h-3.5 w-3.5" /> Retake Policy
+              <div className="rounded-md bg-gray-50 p-4">
+                <p className="mb-3 text-sm font-medium flex items-center gap-1.5">
+                  Retakes
                 </p>
                 <div className="space-y-2">
                   <label className="flex items-center gap-2 text-sm text-gray-700">
@@ -213,7 +212,7 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
                       onChange={(e) => handleChange(setting.program_id, 'allow_exam_retake', e.target.checked)}
                       className="rounded border-gray-300 text-wine-600"
                     />
-                    Allow final exam retake
+                    Allow a final exam retake
                   </label>
                   {setting.allow_exam_retake && (
                     <div className="ml-6">
@@ -228,9 +227,9 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
                   )}
                 </div>
               </div>
-              <div className="bg-gray-50 rounded-lg p-4">
-                <p className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-1.5">
-                  <MessageSquare className="h-3.5 w-3.5" /> Review Settings
+              <div className="rounded-md bg-gray-50 p-4">
+                <p className="mb-3 text-sm font-medium flex items-center gap-1.5">
+                  Answer review
                 </p>
                 <div className="space-y-2">
                   <label className="flex items-center gap-2 text-sm text-gray-700">
@@ -240,7 +239,6 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
                       onChange={(e) => handleChange(setting.program_id, 'show_wrong_answers', e.target.checked)}
                       className="rounded border-gray-300 text-wine-600"
                     />
-                    <Eye className="h-3.5 w-3.5 text-gray-400" />
                     Show wrong answers
                   </label>
                   <label className="flex items-center gap-2 text-sm text-gray-700">
@@ -250,7 +248,6 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
                       onChange={(e) => handleChange(setting.program_id, 'show_correct_answers', e.target.checked)}
                       className="rounded border-gray-300 text-wine-600"
                     />
-                    <Eye className="h-3.5 w-3.5 text-gray-400" />
                     Show correct answers
                   </label>
                   <label className="flex items-center gap-2 text-sm text-gray-700">
@@ -260,7 +257,7 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
                       onChange={(e) => handleChange(setting.program_id, 'show_explanations', e.target.checked)}
                       className="rounded border-gray-300 text-wine-600"
                     />
-                    <MessageSquare className="h-3.5 w-3.5 text-gray-400" />
+                    
                     Show explanations
                   </label>
                 </div>
@@ -268,9 +265,9 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
             </div>
 
             {/* Test Mode per Milestone/Exam */}
-            <div className="mt-5 bg-gray-50 rounded-lg p-4">
-              <p className="text-sm font-semibold text-gray-900 mb-3 flex items-center gap-1.5">
-                <Mic className="h-3.5 w-3.5" /> Test Mode (Online / Oral)
+            <div className="mt-5 rounded-md bg-gray-50 p-4">
+              <p className="mb-3 text-sm font-medium flex items-center gap-1.5">
+                Online or oral
               </p>
               <p className="text-xs text-gray-500 mb-3">
                 Oral tests are graded by the teacher. Online tests are taken by the student on the platform.
@@ -281,28 +278,14 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
                   return (
                     <div key={idx} className="flex items-center justify-between bg-white border border-gray-200 rounded-lg px-3 py-2">
                       <span className="text-xs font-medium text-gray-700 truncate mr-2">M{idx + 1}</span>
-                      <Select
-                        value={mode}
-                        onChange={(e) => handleTestModeChange(setting.program_id, String(idx), e.target.value)}
-                        className="text-xs border border-gray-300 rounded px-1.5 py-1 bg-white"
-                      >
-                        <option value="online">Online</option>
-                        <option value="oral">Oral</option>
-                      </Select>
+                      <Segmented size="sm" value={mode} onChange={(v) => handleTestModeChange(setting.program_id, String(idx), v)} options={MODES} ariaLabel="Mode" />
                     </div>
                   );
                 })}
                 {/* Final Exam mode */}
                 <div className="flex items-center justify-between bg-white border border-gray-200 rounded-lg px-3 py-2">
-                  <span className="text-xs font-medium text-gray-700 truncate mr-2">Final Exam</span>
-                  <Select
-                    value={(setting.milestone_test_modes || {})['final_exam'] || 'online'}
-                    onChange={(e) => handleTestModeChange(setting.program_id, 'final_exam', e.target.value)}
-                    className="text-xs border border-gray-300 rounded px-1.5 py-1 bg-white"
-                  >
-                    <option value="online">Online</option>
-                    <option value="oral">Oral</option>
-                  </Select>
+                  <span className="text-xs font-medium text-gray-700 truncate mr-2">Final exam</span>
+                  <Segmented size="sm" value={(setting.milestone_test_modes || {})['final_exam'] || 'online'} onChange={(v) => handleTestModeChange(setting.program_id, 'final_exam', v)} options={MODES} ariaLabel="Mode" />
                 </div>
               </div>
             </div>

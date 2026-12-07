@@ -1,358 +1,140 @@
-import { useState, useEffect } from 'react';
-import { supabase, supabaseUrl, supabaseAnonKey } from '../../services/supabase';
-import { Award, Search, Loader2, CheckCircle, AlertCircle, Download, Eye } from 'lucide-react';
-import { PROGRAMS } from '../../config/programs';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { supabase, supabaseUrl, supabaseAnonKey } from '../../services/supabase';
+import { PROGRAMS } from '../../config/programs';
 import CertificateTemplate from '../student/CertificateTemplate';
-import { Select } from '../common/Picker';
+import { Segmented, SelectMenu } from '../common/Picker';
+import { PageHead, Toolbar, TableCard, Modal } from '../staff/ui';
+import { BTN, BTN_SM, SEARCH, THEAD, dateLong } from '../staff/styles';
+
+// Registrar: students who finished their final exam and have no certificate
+// yet, and every certificate issued. Issuing calls issue-certificate.
+
+const short = (p) => PROGRAMS[p]?.shortName || String(p || '').toUpperCase();
 
 export default function CertificateManager() {
-  const [certificates, setCertificates] = useState([]);
+  const [tab, setTab] = useState('ready');
+  const [issued, setIssued] = useState([]);
+  const [ready, setReady] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [issuing, setIssuing] = useState(null);
-  const [filterProgram, setFilterProgram] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [eligibleStudents, setEligibleStudents] = useState([]);
-  const [loadingEligible, setLoadingEligible] = useState(false);
-  const [activeTab, setActiveTab] = useState('issued');
-  const [previewCert, setPreviewCert] = useState(null);
+  const [program, setProgram] = useState('all');
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(null);
+  const [preview, setPreview] = useState(null);
 
-  useEffect(() => {
-    fetchCertificates();
+  const load = useCallback(async () => {
+    const [certs, exams] = await Promise.all([
+      supabase.from('certificates').select('*').order('issued_at', { ascending: false }),
+      supabase.from('test_attempts').select('student_id, program_id, percentage, completed_at').eq('type', 'final_exam').eq('status', 'completed'),
+    ]);
+    if (certs.error) toast.error('Could not load certificates');
+    const all = certs.data || [];
+    setIssued(all);
+    const have = new Set(all.map((c) => `${c.student_id}_${c.program_id}`));
+    // Latest completed final per student and program, without a certificate.
+    const latest = {};
+    (exams.data || []).forEach((e) => {
+      const k = `${e.student_id}_${e.program_id}`;
+      if (have.has(k)) return;
+      if (!latest[k] || new Date(e.completed_at) > new Date(latest[k].completed_at)) latest[k] = e;
+    });
+    const rows = Object.values(latest);
+    const ids = [...new Set(rows.map((r) => r.student_id))];
+    const { data: people } = ids.length
+      ? await supabase.from('students').select('auth_user_id, full_name, email').in('auth_user_id', ids)
+      : { data: [] };
+    const byAuth = Object.fromEntries((people || []).map((p) => [p.auth_user_id, p]));
+    setReady(rows.map((r) => ({ ...r, name: byAuth[r.student_id]?.full_name || 'Unknown', email: byAuth[r.student_id]?.email || '' })));
+    setLoading(false);
   }, []);
+  useEffect(() => { load(); }, [load]);
 
-  useEffect(() => {
-    if (activeTab === 'issue') {
-      fetchEligibleStudents();
-    }
-  }, [activeTab]);
-
-  const fetchCertificates = async () => {
-    setLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('certificates')
-        .select('*')
-        .order('issued_at', { ascending: false });
-
-      if (error) throw error;
-      setCertificates(data || []);
-    } catch (error) {
-      console.error('Error fetching certificates:', error);
-      toast.error('Failed to load certificates');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchEligibleStudents = async () => {
-    setLoadingEligible(true);
-    try {
-      // Get students with completed final exams
-      const { data: completedExams } = await supabase
-        .from('test_attempts')
-        .select('student_id, program_id')
-        .eq('type', 'final_exam')
-        .eq('status', 'completed');
-
-      if (!completedExams || completedExams.length === 0) {
-        setEligibleStudents([]);
-        return;
-      }
-
-      // Get already-issued certificates
-      const { data: issued } = await supabase
-        .from('certificates')
-        .select('student_id, program_id');
-
-      const issuedSet = new Set((issued || []).map(c => `${c.student_id}_${c.program_id}`));
-
-      // Filter to only those without certificates
-      const eligible = completedExams.filter(
-        e => !issuedSet.has(`${e.student_id}_${e.program_id}`)
-      );
-
-      // Get unique student IDs
-      const studentIds = [...new Set(eligible.map(e => e.student_id))];
-      if (studentIds.length === 0) {
-        setEligibleStudents([]);
-        return;
-      }
-
-      // Get student profiles
-      const { data: students } = await supabase
-        .from('students')
-        .select('auth_user_id, full_name, email')
-        .in('auth_user_id', studentIds);
-
-      const studentMap = {};
-      (students || []).forEach(s => { studentMap[s.auth_user_id] = s; });
-
-      const enriched = eligible.map(e => ({
-        ...e,
-        student_name: studentMap[e.student_id]?.full_name || 'Unknown',
-        student_email: studentMap[e.student_id]?.email || '',
-      }));
-
-      setEligibleStudents(enriched);
-    } catch (error) {
-      console.error('Error fetching eligible students:', error);
-    } finally {
-      setLoadingEligible(false);
-    }
-  };
-
-  const issueCertificate = async (studentId, programId) => {
-    const key = `${studentId}_${programId}`;
-    setIssuing(key);
+  const issue = async (r) => {
+    const key = `${r.student_id}_${r.program_id}`;
+    setBusy(key);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const response = await fetch(`${supabaseUrl}/functions/v1/issue-certificate`, {
+      const res = await fetch(`${supabaseUrl}/functions/v1/issue-certificate`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session.access_token}`,
-          'apikey': supabaseAnonKey,
-        },
-        body: JSON.stringify({ studentId, programId }),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: supabaseAnonKey },
+        body: JSON.stringify({ studentId: r.student_id, programId: r.program_id }),
       });
-
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.error || 'Failed to issue certificate');
-      }
-
-      toast.success('Certificate issued successfully!');
-      fetchCertificates();
-      fetchEligibleStudents();
-    } catch (error) {
-      toast.error(error.message);
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || 'Could not issue the certificate');
+      toast.success(`Certificate issued to ${r.name}`);
+      load();
+    } catch (e) {
+      toast.error(e.message);
     } finally {
-      setIssuing(null);
+      setBusy(null);
     }
   };
 
-  const getProgramLabel = (id) => {
-    const p = Object.values(PROGRAMS).find(p => p.id === id);
-    return p?.shortName || id.toUpperCase();
-  };
-
-  const filtered = certificates.filter(c => {
-    if (filterProgram !== 'all' && c.program_id !== filterProgram) return false;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      return c.student_name.toLowerCase().includes(q) || c.verification_code.toLowerCase().includes(q);
-    }
-    return true;
-  });
+  const t = q.trim().toLowerCase();
+  const byProgram = (p) => program === 'all' || p === program;
+  const readyShown = ready.filter((r) => byProgram(r.program_id) && (!t || r.name.toLowerCase().includes(t) || r.email.toLowerCase().includes(t)));
+  const issuedShown = issued.filter((c) => byProgram(c.program_id) && (!t || c.student_name?.toLowerCase().includes(t) || c.verification_code?.toLowerCase().includes(t)));
 
   return (
-    <div>
-      {/* Tabs */}
-      <div className="flex gap-1 mb-6 bg-gray-100 rounded-lg p-1 w-fit">
-        {[
-          { id: 'issued', label: 'Issued Certificates', count: certificates.length },
-          { id: 'issue', label: 'Issue New', count: eligibleStudents.length },
-        ].map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-              activeTab === tab.id
-                ? 'bg-white text-gray-900 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            {tab.label}
-            {tab.count > 0 && (
-              <span className={`ml-1.5 px-1.5 py-0.5 text-xs rounded-full ${
-                activeTab === tab.id ? 'bg-wine-100 text-wine-700' : 'bg-gray-200 text-gray-600'
-              }`}>
-                {tab.count}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+    <>
+      <PageHead title="Certificates" sub={loading ? '' : `${ready.length} ready to issue · ${issued.length} issued`} />
+      <Toolbar>
+        <Segmented size="sm" value={tab} onChange={setTab} ariaLabel="Show"
+          options={[{ value: 'ready', label: `Ready to issue${ready.length ? ` · ${ready.length}` : ''}` }, { value: 'issued', label: `Issued · ${issued.length}` }]} />
+        <SelectMenu size="sm" value={program} onChange={setProgram} ariaLabel="Program" className="w-40"
+          options={[{ value: 'all', label: 'All programs' }, ...Object.values(PROGRAMS).map((p) => ({ value: p.id, label: p.shortName }))]} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tab === 'ready' ? 'Search name or email' : 'Search name or verification code'} className={`${SEARCH} ml-auto`} />
+      </Toolbar>
 
-      {/* Issued Certificates Tab */}
-      {activeTab === 'issued' && (
-        <div>
-          {/* Filters */}
-          <div className="flex flex-col sm:flex-row gap-3 mb-4">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search by name or verification code..."
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-wine-500 focus:border-wine-500"
-              />
-            </div>
-            <Select
-              value={filterProgram}
-              onChange={e => setFilterProgram(e.target.value)}
-              className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-wine-500"
-            >
-              <option value="all">All Programs</option>
-              {Object.values(PROGRAMS).map(p => (
-                <option key={p.id} value={p.id}>{p.shortName}</option>
-              ))}
-            </Select>
-          </div>
-
-          {loading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="h-8 w-8 text-wine-600 animate-spin" />
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="text-center py-12 text-gray-500">
-              <Award className="h-12 w-12 mx-auto mb-3 opacity-30" />
-              <p>No certificates issued yet</p>
-            </div>
-          ) : (
-            <>
-              {/* Table for desktop */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-gray-200 text-left text-gray-500">
-                      <th className="pb-3 font-medium">Student</th>
-                      <th className="pb-3 font-medium">Program</th>
-                      <th className="pb-3 font-medium">Score</th>
-                      <th className="pb-3 font-medium">Issued</th>
-                      <th className="pb-3 font-medium">Verification</th>
-                      <th className="pb-3 font-medium">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100">
-                    {filtered.map(cert => (
-                      <tr key={cert.id} className="hover:bg-gray-50">
-                        <td className="py-3 font-medium text-gray-900">{cert.student_name}</td>
-                        <td className="py-3">
-                          <span className="px-2 py-0.5 bg-wine-100 text-wine-700 text-xs font-medium rounded-full">
-                            {getProgramLabel(cert.program_id)}
-                          </span>
-                        </td>
-                        <td className="py-3 font-semibold text-wine-600">{Number(cert.weighted_total).toFixed(1)}%</td>
-                        <td className="py-3 text-gray-500">
-                          {new Date(cert.issued_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                        </td>
-                        <td className="py-3 font-mono text-xs text-gray-500">{cert.verification_code}</td>
-                        <td className="py-3">
-                          <button
-                            onClick={() => setPreviewCert(cert)}
-                            className="text-wine-600 hover:text-wine-700 text-xs font-medium"
-                          >
-                            <Eye className="h-4 w-4 inline mr-1" />
-                            Preview
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Cards for mobile */}
-              <div className="md:hidden space-y-3">
-                {filtered.map(cert => (
-                  <div key={cert.id} className="bg-white border border-gray-200 rounded-xl p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-medium text-gray-900 text-sm">{cert.student_name}</span>
-                      <span className="px-2 py-0.5 bg-wine-100 text-wine-700 text-xs font-medium rounded-full">
-                        {getProgramLabel(cert.program_id)}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-gray-500 mb-2">
-                      <span>Score: <strong className="text-wine-600">{Number(cert.weighted_total).toFixed(1)}%</strong></span>
-                      <span>{new Date(cert.issued_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs text-gray-400">{cert.verification_code}</span>
-                      <button
-                        onClick={() => setPreviewCert(cert)}
-                        className="text-wine-600 hover:text-wine-700 text-xs font-medium"
-                      >
-                        <Eye className="h-3.5 w-3.5 inline mr-1" />Preview
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {/* Issue New Tab */}
-      {activeTab === 'issue' && (
-        <div>
-          {loadingEligible ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="h-8 w-8 text-wine-600 animate-spin" />
-            </div>
-          ) : eligibleStudents.length === 0 ? (
-            <div className="text-center py-12 text-gray-500">
-              <CheckCircle className="h-12 w-12 mx-auto mb-3 opacity-30" />
-              <p className="font-medium">No pending certificates</p>
-              <p className="text-xs mt-1">All eligible students have been issued their certificates, or no students have completed their final exams yet.</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <p className="text-sm text-gray-600 mb-4">
-                These students have completed their final exam and are eligible for a certificate:
-              </p>
-              {eligibleStudents.map(s => {
-                const key = `${s.student_id}_${s.program_id}`;
+      {tab === 'ready' ? (
+        <TableCard loading={loading} empty={!readyShown.length} emptyText="No one is waiting. Students appear here once they finish their final exam.">
+          <table className="w-full min-w-[620px] text-sm">
+            <thead className={THEAD}>
+              <tr><th className="px-5 py-2.5">Student</th><th className="px-3">Program</th><th className="px-3">Final exam</th><th className="px-3">Finished</th><th className="px-5" /></tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {readyShown.map((r) => {
+                const key = `${r.student_id}_${r.program_id}`;
                 return (
-                  <div key={key} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-gray-200 rounded-xl p-4">
-                    <div>
-                      <div className="font-medium text-gray-900 text-sm">{s.student_name}</div>
-                      <div className="text-xs text-gray-500">{s.student_email}</div>
-                      <span className="inline-block mt-1 px-2 py-0.5 bg-wine-100 text-wine-700 text-xs font-medium rounded-full">
-                        {getProgramLabel(s.program_id)}
-                      </span>
-                    </div>
-                    <button
-                      onClick={() => issueCertificate(s.student_id, s.program_id)}
-                      disabled={issuing === key}
-                      className="inline-flex items-center px-4 py-2 bg-wine-600 text-white text-sm font-medium rounded-lg hover:bg-wine-700 transition-colors disabled:opacity-50 w-full sm:w-auto justify-center"
-                    >
-                      {issuing === key ? (
-                        <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Issuing...</>
-                      ) : (
-                        <><Award className="h-4 w-4 mr-2" /> Issue Certificate</>
-                      )}
-                    </button>
-                  </div>
+                  <tr key={key}>
+                    <td className="px-5 py-3"><div className="font-medium">{r.name}</div><div className="text-xs text-gray-500">{r.email}</div></td>
+                    <td className="px-3">{short(r.program_id)}</td>
+                    <td className="px-3 tabular-nums">{r.percentage != null ? `${Number(r.percentage).toFixed(0)}%` : '–'}</td>
+                    <td className="px-3 text-gray-500">{dateLong(r.completed_at)}</td>
+                    <td className="px-5 text-right"><button className={BTN} disabled={busy === key} onClick={() => issue(r)}>{busy === key ? 'Issuing…' : 'Issue'}</button></td>
+                  </tr>
                 );
               })}
-            </div>
-          )}
-        </div>
+            </tbody>
+          </table>
+        </TableCard>
+      ) : (
+        <TableCard loading={loading} empty={!issuedShown.length} emptyText="No certificates.">
+          <table className="w-full min-w-[680px] text-sm">
+            <thead className={THEAD}>
+              <tr><th className="px-5 py-2.5">Student</th><th className="px-3">Program</th><th className="px-3">Score</th><th className="px-3">Issued</th><th className="px-3">Verification</th><th className="px-5" /></tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {issuedShown.map((c) => (
+                <tr key={c.id}>
+                  <td className="px-5 py-3 font-medium">{c.student_name}</td>
+                  <td className="px-3">{short(c.program_id)}</td>
+                  <td className="px-3 tabular-nums">{c.weighted_total != null ? `${Number(c.weighted_total).toFixed(1)}%` : '–'}</td>
+                  <td className="px-3 text-gray-500">{dateLong(c.issued_at)}</td>
+                  <td className="px-3 font-mono text-xs text-gray-500">{c.verification_code}</td>
+                  <td className="px-5 text-right"><button className={BTN_SM} onClick={() => setPreview(c)}>Preview</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableCard>
       )}
 
-      {/* Certificate Preview Modal */}
-      {previewCert && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => setPreviewCert(null)}>
-          <div className="bg-white rounded-2xl p-4 max-w-[1200px] w-full max-h-[90vh] overflow-auto" onClick={e => e.stopPropagation()}>
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="text-lg font-semibold text-gray-900">Certificate Preview — {previewCert.student_name}</h3>
-              <button
-                onClick={() => setPreviewCert(null)}
-                className="text-gray-400 hover:text-gray-600 text-xl font-bold"
-              >
-                ×
-              </button>
-            </div>
-            <div className="overflow-x-auto">
-              <CertificateTemplate certificate={previewCert} />
-            </div>
-          </div>
-        </div>
+      {preview && (
+        <Modal wide="xl" title={preview.student_name} sub={`${short(preview.program_id)} certificate`} onClose={() => setPreview(null)}>
+          <div className="overflow-x-auto"><CertificateTemplate certificate={preview} /></div>
+        </Modal>
       )}
-    </div>
+    </>
   );
 }
