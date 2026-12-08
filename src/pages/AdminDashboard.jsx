@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import useIdleTimeout from '../hooks/useIdleTimeout';
 import { useAuth } from '../context/AuthContext';
 import StaffShell from '../components/layout/StaffShell';
+import CalendarPage from '../components/schedule/CalendarPage';
 import ApplicationsView from '../components/admin/ApplicationsView';
 import AdminStudentsList from './AdminStudentsList';
 import ClassScheduler from '../components/admin/ClassScheduler';
@@ -42,18 +43,7 @@ export default function AdminDashboard() {
       {tab === 'students' && <AdminStudentsList />}
       {tab === 'availability' && <ClassScheduler />}
       {tab === 'teachers' && <AdminTeachersList />}
-      {tab === 'calendar' && (
-        <>
-          <h1 className="text-2xl font-semibold tracking-tight">Calendar</h1>
-          <div className="mt-6 overflow-hidden rounded-lg border border-gray-200 bg-white">
-            <iframe
-              src="https://calendar.google.com/calendar/embed?height=600&wkst=1&ctz=Pacific%2FAuckland&src=ZDQ2NjdiMDUxMWI1ZDZiNTIzZmE4OGE2Y2RmZjc4MmFhYTllMTQyODlkYzc2M2QyZWE1N2U5NTRlODI4NWYwN0Bncm91cC5jYWxlbmRhci5nb29nbGUuY29t&src=ZW4ubmV3X3plYWxhbmQjaG9saWRheUBncm91cC52LmNhbGVuZGFyLmdvb2dsZS5jb20&color=%23f4511e&color=%230b8043"
-              className="h-[640px] w-full border-0"
-              title="School calendar"
-            />
-          </div>
-        </>
-      )}
+      {tab === 'calendar' && <CalendarPage />}
       {tab === 'certificates' && <CertificateManager />}
     </StaffShell>
   );

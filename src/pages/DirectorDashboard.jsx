@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 import StaffShell from '../components/layout/StaffShell';
+import CalendarPage from '../components/schedule/CalendarPage';
 import { PageHead } from '../components/staff/ui';
 import { BTN, INPUT, LABEL } from '../components/staff/styles';
 import { Segmented } from '../components/common/Picker';
@@ -28,18 +29,7 @@ export default function DirectorDashboard() {
     <StaffShell>
       <Helmet><title>Director | The FastTrack Madrasah</title></Helmet>
       {tab === 'overview' && <Overview />}
-      {tab === 'calendar' && (
-        <>
-          <h1 className="text-2xl font-semibold tracking-tight">Calendar</h1>
-          <div className={`${CARD} mt-6 overflow-hidden`}>
-            <iframe
-              src="https://calendar.google.com/calendar/embed?height=600&wkst=1&ctz=Pacific%2FAuckland&src=ZDQ2NjdiMDUxMWI1ZDZiNTIzZmE4OGE2Y2RmZjc4MmFhYTllMTQyODlkYzc2M2QyZWE1N2U5NTRlODI4NWYwN0Bncm91cC5jYWxlbmRhci5nb29nbGUuY29t&src=ZW4ubmV3X3plYWxhbmQjaG9saWRheUBncm91cC52LmNhbGVuZGFyLmdvb2dsZS5jb20&color=%23f4511e&color=%230b8043"
-              className="h-[640px] w-full border-0"
-              title="School calendar"
-            />
-          </div>
-        </>
-      )}
+      {tab === 'calendar' && <CalendarPage />}
       {tab === 'planner' && <DirectorPlanner />}
       {tab === 'referrals' && <ReferralLeaderboard />}
       {tab === 'settings' && <SettingsTab />}
