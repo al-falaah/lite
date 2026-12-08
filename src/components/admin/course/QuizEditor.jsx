@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../../services/supabase';
 import { Segmented } from '../../common/Picker';
+import QuestionImport from '../QuestionImport';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 const INPUT = 'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-wine-600 focus:outline-none';
@@ -30,6 +31,7 @@ export default function QuizEditor({ item }) {
   const [questions, setQuestions] = useState([]);
   const [editing, setEditing] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -91,7 +93,35 @@ export default function QuizEditor({ item }) {
     load();
   };
 
+  // Imported questions: true/false is stored as a two-option question.
+  const saveImported = async (list, replace) => {
+    if (replace) {
+      const { error } = await supabase.from('quiz_questions').delete().eq('quiz_id', quiz.id);
+      if (error) throw new Error('Could not remove the existing questions');
+    }
+    const from = replace ? 1 : questions.length + 1;
+    const rows = list.map((q, i) => ({
+      quiz_id: quiz.id,
+      question_number: from + i,
+      question: q.text.trim(),
+      options: withLetters(q.options),
+      correct_answer: q.correct,
+      explanation: q.explanation || null,
+      difficulty: q.difficulty,
+      section_tag: q.section || null,
+    }));
+    for (let i = 0; i < rows.length; i += 100) {
+      const { error } = await supabase.from('quiz_questions').insert(rows.slice(i, i + 100));
+      if (error) { load(); throw new Error(`Saved ${i} of ${rows.length}. ${error.message}`); }
+    }
+    load();
+  };
+
   if (loading || !quiz) return <p className="text-sm text-gray-500">Loading quiz…</p>;
+
+  if (importing) {
+    return <QuestionImport existingCount={questions.length} types={['mcq', 'true_false']} onSave={saveImported} onClose={() => setImporting(false)} templateName="quiz-questions-template.xlsx" />;
+  }
 
   if (editing) {
     const opts = editing.options;
@@ -174,9 +204,14 @@ export default function QuizEditor({ item }) {
           </li>
         ))}
       </ol>
-      <button onClick={() => setEditing(blankQuestion(questions.length + 1))} className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-gray-50">
-        <Plus className="h-4 w-4" /> Add question
-      </button>
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => setEditing(blankQuestion(questions.length + 1))} className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-gray-50">
+          <Plus className="h-4 w-4" /> Add question
+        </button>
+        <button onClick={() => setImporting(true)} className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-gray-50">
+          Import from file
+        </button>
+      </div>
     </div>
   );
 }
