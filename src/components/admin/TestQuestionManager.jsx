@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { toast } from 'sonner';
 import { PROGRAMS } from '../../config/programs';
 import { Segmented } from '../common/Picker';
+import QuestionImport from './QuestionImport';
 import { TableCard, Pill, Modal } from '../staff/ui';
 import { BTN, BTN_2, BTN_SM, CARD, INPUT, LABEL, THEAD, ROW } from '../staff/styles';
 
@@ -26,6 +27,7 @@ export default function TestQuestionManager({ selectedProgram, settings }) {
   const [selectedType, setSelectedType] = useState('milestone'); // milestone | final_exam
   const [selectedMilestone, setSelectedMilestone] = useState(0);
   const [editingQuestion, setEditingQuestion] = useState(null);
+  const [importing, setImporting] = useState(false);
   const [questionCounts, setQuestionCounts] = useState({}); // { "milestone_0": 12, "final_exam": 8 }
 
   const program = PROGRAMS[selectedProgram];
@@ -200,7 +202,40 @@ export default function TestQuestionManager({ selectedProgram, settings }) {
     ...milestones.map((m, i) => ({ type: 'milestone', index: i, label: `Milestone ${i + 1}`, sub: m.name, key: `milestone_${i}`, need: settingsFor?.milestone_question_count || 25 })),
     { type: 'final_exam', index: 0, label: 'Final exam', sub: null, key: 'final_exam', need: settingsFor?.exam_question_count || 50 },
   ];
-  const pick = (t) => { setSelectedType(t.type); setSelectedMilestone(t.index); setEditingQuestion(null); };
+  const pick = (t) => { setSelectedType(t.type); setSelectedMilestone(t.index); setEditingQuestion(null); setImporting(false); };
+
+  const saveImported = async (list, replace) => {
+    const milestoneIndex = selectedType === 'milestone' ? selectedMilestone : null;
+    if (replace) {
+      let del = supabase.from('test_questions').delete().eq('program_id', selectedProgram).eq('type', selectedType);
+      del = milestoneIndex == null ? del.is('milestone_index', null) : del.eq('milestone_index', milestoneIndex);
+      const { error } = await del;
+      if (error) throw new Error('Could not remove the existing questions');
+    }
+    const { data: { user } } = await supabase.auth.getUser();
+    const rows = list.map((q) => ({
+      program_id: selectedProgram,
+      type: selectedType,
+      milestone_index: milestoneIndex,
+      question_text: q.text.trim(),
+      question_type: q.type,
+      options: q.type === 'short_answer' ? [] : q.options.map((text, i) => ({ letter: String.fromCharCode(65 + i), text: text.trim() })),
+      correct_answer: q.correct.trim(),
+      explanation: q.explanation || null,
+      difficulty: q.difficulty,
+      section_tag: q.section || null,
+      created_by: user?.id,
+    }));
+    try {
+      for (let i = 0; i < rows.length; i += 100) {
+        const { error } = await supabase.from('test_questions').insert(rows.slice(i, i + 100));
+        if (error) throw new Error(`Saved ${i} of ${rows.length}. ${error.message}`);
+      }
+    } finally {
+      fetchQuestions();
+      fetchQuestionCounts();
+    }
+  };
   const current = tests.find((t) => t.key === currentKey);
 
   return (
@@ -222,6 +257,12 @@ export default function TestQuestionManager({ selectedProgram, settings }) {
         </ul>
       </nav>
 
+      {importing ? (
+        <div className={`${CARD} min-w-0 p-5`}>
+          <p className="mb-3 text-xs text-gray-500">{current?.label}{current?.sub ? ` · ${current.sub}` : ''}</p>
+          <QuestionImport existingCount={currentCount} onSave={saveImported} onClose={() => setImporting(false)} templateName="test-questions-template.xlsx" />
+        </div>
+      ) : (
       <div className="min-w-0">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -230,7 +271,10 @@ export default function TestQuestionManager({ selectedProgram, settings }) {
               {currentCount} question{currentCount === 1 ? '' : 's'} in the bank. Each test draws {requiredCount}.{!hasEnoughQuestions && ` Add ${requiredCount - currentCount} more.`}
             </p>
           </div>
-          <button className={BTN} onClick={handleAddQuestion}>Add question</button>
+          <div className="flex gap-2">
+            <button className={BTN_2} onClick={() => setImporting(true)}>Import from file</button>
+            <button className={BTN} onClick={handleAddQuestion}>Add question</button>
+          </div>
         </div>
 
         <TableCard loading={loading} empty={!questions.length} emptyText="No questions yet.">
@@ -257,6 +301,7 @@ export default function TestQuestionManager({ selectedProgram, settings }) {
           </table>
         </TableCard>
       </div>
+      )}
 
       {q && (
         <Modal wide title={q.id ? 'Edit question' : 'Add question'} sub={`${current?.label}${current?.sub ? ` · ${current.sub}` : ''}`} onClose={() => setEditingQuestion(null)}
