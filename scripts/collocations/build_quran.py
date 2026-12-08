@@ -3,8 +3,9 @@ Collocation Dictionary - Qur'an layer (docs/COLLOCATIONS_PLAN.md, milestone M1).
 
 Input:  scripts/data/quran-morphology.txt (Quranic Arabic Corpus morphology
         v0.4, mustafa0x fork - the same file scripts/buildRootIndex.js reads).
-Output: public/content/collocations/quran/index.json
-        public/content/collocations/quran/lemmas/<bucket>.json
+Output: data/collocations/quran/index.json
+        data/collocations/quran/lemmas/<bucket>.json
+(then run scripts/collocations/upload.sh to publish)
 
 The QAC morphology has no dependency relations, so pairs are taken from
 adjacent words inside one ayah, using the corpus's own tags (case, INDEF =
@@ -38,7 +39,7 @@ from common import register_layer
 
 HERE = Path(__file__).resolve().parent
 INPUT = HERE.parent / 'data' / 'quran-morphology.txt'
-OUT_DIR = HERE.parent.parent / 'public' / 'content' / 'collocations' / 'quran'
+OUT_DIR = HERE.parent.parent / 'data' / 'collocations' / 'quran'
 
 MIN_FREQ = 2          # a pair must occur at least this often
 MAX_PER_PATTERN = 40  # collocates kept per lemma per pattern

@@ -1,7 +1,7 @@
 """
 Quality step 2 of docs/COLLOCATIONS_PLAN.md — a review sheet for 50 high-frequency words.
 
-Reads a built layer (default: msa) from public/content/collocations/<layer>/ and writes
+Reads a built layer (default: msa) from data/collocations/<layer>/ and writes
 docs/COLLOCATIONS_SPOTCHECK_<LAYER>.md: for each word, its top collocations per pattern with
 one example, and a [ ] box per pair. A reviewer ticks [x] for a correct pair and writes
 [-] for a wrong one, checking against a printed collocation dictionary. Then:
@@ -56,7 +56,7 @@ TOP = 5
 
 def build(layer):
     words = WORDS_CLASSICAL if layer == 'classical' else WORDS
-    base = ROOT / 'public' / 'content' / 'collocations' / layer
+    base = ROOT / 'data' / 'collocations' / layer
     idx = json.loads((base / 'index.json').read_text(encoding='utf-8'))
     L = idx['lemmas']
     shards = {}
