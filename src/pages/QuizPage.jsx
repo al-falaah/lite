@@ -55,6 +55,7 @@ export default function QuizPage() {
         if (qErr) throw qErr;
         let attempt = null;
         let isStudent = false;
+        let lock = null;
         if (user) {
           const [{ data: a }, { data: st }] = await Promise.all([
             supabase.from('quiz_drill_attempts').select('score, best_score, total_questions, passed, attempts_count').eq('quiz_id', quizId).eq('student_id', user.id).maybeSingle(),
@@ -62,6 +63,11 @@ export default function QuizPage() {
           ]);
           attempt = a;
           isStudent = !!st;
+          // Failed 3 times: locked until the week's lesson is studied again.
+          if (a && !a.passed && a.attempts_count >= QUIZ_ATTEMPTS) {
+            const { data: lk } = await supabase.rpc('quiz_restudy_status', { p_quiz_id: quizId });
+            lock = lk?.locked ? lk : null;
+          }
         }
         const questions = (qs || []).map((r) => ({
           id: r.id,
@@ -72,7 +78,7 @@ export default function QuizPage() {
         }));
         if (live) {
           setState({
-            loading: false, error: null, quiz, questions, attempt, isStudent,
+            loading: false, error: null, quiz, questions, attempt, isStudent, lock,
             title: chapter?.title || quiz.title,
             program: chapter?.lesson_courses?.program_id,
           });
@@ -85,12 +91,15 @@ export default function QuizPage() {
     return () => { live = false; };
   }, [quizId]);
 
-  const { quiz, questions = [], attempt, isStudent, title, program } = state;
-  const used = attempt?.attempts_count || 0;
+  const { quiz, questions = [], attempt, isStudent, title, program, lock } = state;
+  // A restudied lock starts a fresh set of attempts.
+  const fresh = !!lock?.ready;
+  const used = fresh ? 0 : attempt?.attempts_count || 0;
   const left = Math.max(0, QUIZ_ATTEMPTS - used);
   const passed = !!attempt?.passed;
   const canAttempt = !isStudent || (!passed && left > 0);
-  const canReview = !isStudent || passed || left === 0;
+  // Answers show only after passing, so a retake is not answered from memory.
+  const canReview = !isStudent || passed;
 
   const start = () => {
     let list = quiz.shuffle_questions ? shuffle(questions) : questions;
@@ -121,7 +130,9 @@ export default function QuizPage() {
     setSaving(false);
     if (error) {
       console.error('Could not record the attempt:', error);
-      setSaveError(/No attempts left/.test(error.message) ? 'You have no attempts left on this quiz.' : 'Your answers could not be saved. Check your connection and submit again.');
+      setSaveError(/No attempts left/.test(error.message) ? 'You have no attempts left on this quiz.'
+        : /Restudy/.test(error.message) ? 'Study the lesson again before your next attempt.'
+          : 'Your answers could not be saved. Check your connection and submit again.');
       return;
     }
     const nowPassed = pct(score, total) >= QUIZ_PASS_PCT;
@@ -133,8 +144,9 @@ export default function QuizPage() {
         total_questions: total,
         best_score: Math.max(s.attempt?.best_score ?? 0, score),
         passed: !!s.attempt?.passed || nowPassed,
-        attempts_count: (s.attempt?.attempts_count || 0) + 1,
+        attempts_count: (s.lock?.ready ? 0 : s.attempt?.attempts_count || 0) + 1,
       },
+      lock: null,
     }));
     setPhase('result');
   };
@@ -169,12 +181,27 @@ export default function QuizPage() {
           <p className="mt-5 text-sm text-gray-700">
             {passed
               ? <>You passed this quiz. Best score <b className="font-semibold">{pct(attempt.best_score ?? attempt.score, attempt.total_questions)}%</b>.</>
-              : <>Best score so far <b className="font-semibold">{pct(attempt.best_score ?? attempt.score, attempt.total_questions)}%</b>.{left === 0 ? ' You have used all your attempts. Speak to your teacher.' : ''}</>}
+              : <>Best score so far <b className="font-semibold">{pct(attempt.best_score ?? attempt.score, attempt.total_questions)}%</b>.{fresh ? ' You studied the lesson again: 3 new attempts.' : left === 0 ? ' You have used all 3 attempts.' : ''}</>}
           </p>
+        )}
+        {isStudent && lock && !lock.ready && (
+          <div className="mt-5 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm">
+            <p className="font-medium text-amber-900">Study this week&apos;s lesson again to unlock {QUIZ_ATTEMPTS} new attempts.</p>
+            <p className="mt-0.5 text-amber-800">In Lessons, open each item below and select &ldquo;Studied again&rdquo;, then come back.</p>
+            <ul className="mt-3 space-y-1">
+              {(lock.items || []).map((it) => (
+                <li key={it.id} className="flex justify-between gap-3">
+                  <span dir="auto">{it.title}</span>
+                  <span className={it.restudied ? 'text-green-700' : 'text-gray-500'}>{it.restudied ? 'Studied again' : 'Not yet'}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
         <ul className="mt-5 list-disc space-y-1 pl-5 text-sm text-gray-600">
           <li>Answer every question, then submit. You can go back and change answers before submitting.</li>
-          <li>Your best score counts. The correct answers show once you pass or use all {QUIZ_ATTEMPTS} attempts.</li>
+          <li>Your best score counts. The correct answers show once you pass.</li>
+          <li>After {QUIZ_ATTEMPTS} attempts without passing, study the week&apos;s lesson again to get {QUIZ_ATTEMPTS} more.</li>
         </ul>
         <div className="mt-8 flex flex-wrap gap-3">
           {canAttempt && (

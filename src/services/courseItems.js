@@ -157,12 +157,14 @@ export const fmtDue = (d) =>
 
 /**
  * Done-state for a student's items.
- * Returns { read:Set(itemId), quizByItem:{itemId:quizId}, attempts:{quizId:{score,total}},
- *           recByItem:{itemId: recitation row} }
+ * Returns { read:Set(itemId), quizByItem:{itemId:quizId}, attempts:{quizId:{score,total,passed,used}},
+ *           recByItem:{itemId: recitation row},
+ *           locks:{quizId:{ready, items:[{id,title,type,restudied}]}}  (quizzes failed 3 times),
+ *           restudy:Set(itemId) (items to study again to unlock a quiz) }
  */
 export async function loadProgress(items, { authUserId, studentId } = {}) {
   const ids = items.map((i) => i.id);
-  const out = { read: new Set(), quizByItem: {}, attempts: {}, recByItem: {} };
+  const out = { read: new Set(), quizByItem: {}, attempts: {}, recByItem: {}, locks: {}, restudy: new Set() };
   if (!ids.length) return out;
 
   const { data: quizzes } = await supabase
@@ -183,6 +185,16 @@ export async function loadProgress(items, { authUserId, studentId } = {}) {
       out.attempts[a.quiz_id] = { score: a.best_score ?? a.score, total: a.total_questions, passed: !!a.passed, used: a.attempts_count };
     });
     out.read = new Set((read.data || []).map((r) => r.chapter_id));
+
+    // Quizzes failed 3 times: what to study again before 3 new attempts.
+    const locked = Object.entries(out.attempts).filter(([, a]) => !a.passed && a.used >= QUIZ_ATTEMPTS).map(([id]) => id);
+    const states = await Promise.all(locked.map((id) => supabase.rpc('quiz_restudy_status', { p_quiz_id: id })));
+    locked.forEach((id, i) => {
+      const st = states[i].data;
+      if (!st?.locked) return;
+      out.locks[id] = st;
+      (st.items || []).forEach((it) => { if (!it.restudied) out.restudy.add(it.id); });
+    });
   }
 
   const recIds = items.filter((i) => i.item_type === 'recitation').map((i) => i.id);
@@ -203,7 +215,7 @@ export function isDone(item, p) {
   if (item.item_type === 'quiz') {
     const q = p.quizByItem[item.id];
     const a = q && p.attempts[q];
-    return q ? !!a && (a.passed || a.used >= QUIZ_ATTEMPTS) : p.read.has(item.id);
+    return q ? !!a?.passed : p.read.has(item.id);
   }
   if (item.item_type === 'recitation') {
     const r = p.recByItem[item.id];
@@ -224,13 +236,10 @@ export function dueSoon(items, progress, dates, now = new Date()) {
     .sort((a, b) => a.date - b.date);
 }
 
-/** Record that the signed-in student finished an item. */
+/** Record that the signed-in student finished (or studied again) an item. */
 export async function markDone(itemId) {
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return;
-  await supabase
-    .from('lesson_progress')
-    .upsert({ student_id: user.id, chapter_id: itemId }, { onConflict: 'student_id,chapter_id', ignoreDuplicates: true });
+  const { error } = await supabase.rpc('mark_studied', { p_chapter_id: itemId });
+  if (error) throw error;
 }
 
 const AR_TRANSLIT = {
