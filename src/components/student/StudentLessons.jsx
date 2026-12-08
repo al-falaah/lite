@@ -231,8 +231,11 @@ export default function StudentLessons({
           onClose={closeReader}
           onDone={(id) => {
             if (!student) return;
+            const again = !!progress?.restudy?.has(id);
             setProgress((p) => (p ? { ...p, read: new Set(p.read).add(id) } : p));
-            markDone(id).catch((e) => console.error('Could not save progress:', e));
+            markDone(id)
+              .then(() => { if (again) reload(); })
+              .catch((e) => console.error('Could not save progress:', e));
           }}
           onChanged={reload}
         />
@@ -337,7 +340,7 @@ export default function StudentLessons({
                                   <span className={`${d ? 'text-gray-700' : 'font-medium text-gray-900'}`} dir="auto">{i.title}</span>
                                   <span className="text-gray-400"> · {itemMeta(i)}{multiCourse ? ` · ${courseTitle(i.course_id)}` : ''}</span>
                                 </span>
-                                {att && <QuizBadge att={att} />}
+                                {att && <QuizBadge att={att} lock={progress.locks?.[quizId]} />}
                                 {rec?.status === 'submitted' && <span className="shrink-0 text-xs text-gray-500">With your teacher</span>}
                                 {rec?.status === 'reviewed' && <span className="shrink-0 text-xs text-green-700">Graded</span>}
                                 <DueBadge date={date} now={now} />
@@ -389,6 +392,8 @@ function Reader({ item, items, weeks, weekTitles, courseTitle, progress, dates, 
   }, [lightbox]);
 
   const completable = ['text', 'video', 'pdf'].includes(item.item_type);
+  // Part of a week whose quiz is locked until the student studies it again.
+  const restudy = !!progress?.restudy?.has(item.id);
   const goNext = () => { if (next) onOpen(next.id); else onClose(); };
 
   const sidebar = (
@@ -459,22 +464,23 @@ function Reader({ item, items, weeks, weekTitles, courseTitle, progress, dates, 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <p className="text-sm font-medium text-wine-700">{item.standalone ? 'Recitation' : itemMeta(item)}</p>
               {date && <DueBadge date={date} now={now} />}
-              {done && <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700"><Check className="h-3.5 w-3.5" /> Done</span>}
+              {done && !restudy && <span className="inline-flex items-center gap-1 text-xs font-medium text-green-700"><Check className="h-3.5 w-3.5" /> Done</span>}
+              {restudy && <span className="text-xs font-medium text-amber-700">Study again to unlock the quiz</span>}
             </div>
             <h1 dir={textDir(item.title)} className={`mt-1 text-2xl font-semibold tracking-tight sm:text-3xl ${textDir(item.title) === 'rtl' ? 'text-right' : ''}`}>{item.title}</h1>
 
             <div className="mt-6">
               <ItemBody item={item} progress={progress} student={student} studentId={studentId} program={program} teacherId={teacherId}
-                onImage={setLightbox} onChanged={onChanged} />
+                onImage={setLightbox} onChanged={onChanged} onOpen={onOpen} />
             </div>
 
             {!item.standalone && (
               <div className="mt-12 flex items-center justify-between gap-3 border-t border-gray-200 pt-6">
                 <button onClick={() => prev && onOpen(prev.id)} disabled={!prev}
                   className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40">← Previous</button>
-                {student && completable && !done ? (
+                {student && completable && (!done || restudy) ? (
                   <button onClick={() => { onDone(item.id); goNext(); }} className="rounded-md bg-wine-700 px-4 py-2 text-sm font-medium text-white hover:bg-wine-800">
-                    {next ? 'Mark complete and continue →' : 'Mark complete'}
+                    {restudy ? (next ? 'Studied again, continue →' : 'Studied again') : next ? 'Mark complete and continue →' : 'Mark complete'}
                   </button>
                 ) : next ? (
                   <button onClick={goNext} className="max-w-[70%] truncate rounded-md bg-wine-700 px-4 py-2 text-sm font-medium text-white hover:bg-wine-800" dir="auto">Next: {next.title} →</button>
@@ -531,15 +537,17 @@ function Prose({ html, onImage }) {
 
 const pctOf = (att) => (att?.total ? Math.round((att.score / att.total) * 100) : 0);
 
-function QuizBadge({ att }) {
+function QuizBadge({ att, lock }) {
   if (att.passed) return <span className="shrink-0 text-xs text-green-700">Passed · {pctOf(att)}%</span>;
+  if (lock) return <span className="shrink-0 text-xs text-amber-700">{lock.ready ? 'Unlocked · 3 new attempts' : 'Study the lesson again to unlock'}</span>;
   const left = Math.max(0, QUIZ_ATTEMPTS - (att.used || 0));
-  return <span className="shrink-0 text-xs text-gray-500">Best {pctOf(att)}% · {left ? `${left} ${left === 1 ? 'attempt' : 'attempts'} left` : 'no attempts left'}</span>;
+  return <span className="shrink-0 text-xs text-gray-500">Best {pctOf(att)}% · {left} {left === 1 ? 'attempt' : 'attempts'} left</span>;
 }
 
-function QuizBody({ item, progress, student }) {
+function QuizBody({ item, progress, student, onOpen }) {
   const quizId = progress?.quizByItem?.[item.id];
   const att = quizId ? progress.attempts[quizId] : null;
+  const lock = quizId ? progress.locks?.[quizId] : null;
   const [count, setCount] = useState(null);
   useEffect(() => {
     if (!quizId) return;
@@ -550,7 +558,9 @@ function QuizBody({ item, progress, student }) {
   if (!quizId) return <p className="text-gray-600">This quiz is not ready yet.</p>;
   const used = att?.used || 0;
   const left = Math.max(0, QUIZ_ATTEMPTS - used);
-  const canStart = !student || (!att?.passed && left > 0);
+  // After 3 failed attempts: 3 new attempts once the week's lesson is studied again.
+  const canStart = !student || (!att?.passed && (left > 0 || lock?.ready));
+  const open = () => window.open(`/student/quiz/${quizId}`, '_blank');
   return (
     <div className="rounded-lg border border-gray-200 bg-gray-50 p-6">
       <p className="text-gray-700">
@@ -560,16 +570,32 @@ function QuizBody({ item, progress, student }) {
         <p className="mt-1 text-sm text-gray-600">
           {att.passed
             ? <>Passed with <span className="font-medium text-gray-900">{pctOf(att)}%</span>.</>
-            : <>Best score <span className="font-medium text-gray-900">{pctOf(att)}%</span>. {left ? `${left} ${left === 1 ? 'attempt' : 'attempts'} left.` : 'No attempts left. Speak to your teacher.'}</>}
+            : <>Best score <span className="font-medium text-gray-900">{pctOf(att)}%</span>. {left ? `${left} ${left === 1 ? 'attempt' : 'attempts'} left.` : lock?.ready ? 'You have studied the lesson again. You have 3 new attempts.' : 'You have used all 3 attempts.'}</>}
         </p>
       )}
+      {student && lock && !lock.ready && (
+        <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm">
+          <p className="font-medium text-amber-900">Study this week&apos;s lesson again to unlock 3 new attempts.</p>
+          <p className="mt-0.5 text-amber-800">Open each item and select &ldquo;Studied again&rdquo; at the end.</p>
+          <ul className="mt-3 space-y-1.5">
+            {(lock.items || []).map((it) => (
+              <li key={it.id} className="flex items-center justify-between gap-3">
+                <span dir="auto" className={it.restudied ? 'text-gray-500' : 'text-gray-900'}>{it.title}</span>
+                {it.restudied
+                  ? <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-green-700"><Check className="h-3.5 w-3.5" /> Studied again</span>
+                  : <button onClick={() => onOpen?.(it.id)} className="shrink-0 rounded-md border border-gray-300 bg-white px-3 py-1 text-xs font-medium hover:bg-gray-50">Open</button>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {canStart && (
-        <button onClick={() => window.open(`/student/quiz/${quizId}`, '_blank')} className="mt-5 rounded-md bg-wine-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-wine-800">
-          {!student ? 'Preview quiz' : used ? `Start attempt ${used + 1} of ${QUIZ_ATTEMPTS}` : 'Start quiz'}
+        <button onClick={open} className="mt-5 rounded-md bg-wine-700 px-5 py-2.5 text-sm font-medium text-white hover:bg-wine-800">
+          {!student ? 'Preview quiz' : left === 0 ? `Start attempt 1 of ${QUIZ_ATTEMPTS}` : used ? `Start attempt ${used + 1} of ${QUIZ_ATTEMPTS}` : 'Start quiz'}
         </button>
       )}
-      {(att?.passed || (student && !left)) && (
-        <button onClick={() => window.open(`/student/quiz/${quizId}`, '_blank')} className="mt-5 rounded-md border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
+      {student && att?.passed && (
+        <button onClick={open} className="mt-5 rounded-md border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
           Review answers
         </button>
       )}
@@ -578,7 +604,7 @@ function QuizBody({ item, progress, student }) {
   );
 }
 
-function ItemBody({ item, progress, student, studentId, program, teacherId, onImage, onChanged }) {
+function ItemBody({ item, progress, student, studentId, program, teacherId, onImage, onChanged, onOpen }) {
   if (item.standalone) {
     return <RecitationPractice studentId={studentId} programId={program} teacherId={teacherId} allowChoose={false} onSubmitted={onChanged} />;
   }
@@ -601,7 +627,7 @@ function ItemBody({ item, progress, student, studentId, program, teacherId, onIm
         ? <div className="lesson-content-protected"><LessonPdfs key={item.id} attachments={item.attachments} openFirst /></div>
         : <p className="text-gray-600">No file has been added yet.</p>;
     case 'quiz':
-      return <QuizBody item={item} progress={progress} student={student} />;
+      return <QuizBody item={item} progress={progress} student={student} onOpen={onOpen} />;
     case 'recitation':
       if (!item.recitation_sura) return <p className="text-gray-600">The passage has not been set yet.</p>;
       if (!student) {

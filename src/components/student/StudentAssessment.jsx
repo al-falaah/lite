@@ -203,7 +203,7 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
       </section>
 
       <section>
-        <SectionHead title="Lesson quizzes" note={`${QUIZ_ATTEMPTS} attempts each · pass mark ${QUIZ_PASS_PCT}% · not part of your result`} />
+        <SectionHead title="Lesson quizzes" note={`Pass mark ${QUIZ_PASS_PCT}% · ${QUIZ_ATTEMPTS} attempts, then study the lesson again for ${QUIZ_ATTEMPTS} more · needed for your certificate`} />
         {lessons.loading ? <p className="mt-3 text-sm text-gray-500">Loading…</p> : !quizzes.length ? (
           <p className="mt-3 rounded-lg border border-gray-200 bg-white px-5 py-4 text-sm text-gray-500">No quizzes in this program yet.</p>
         ) : (
@@ -224,7 +224,7 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
                       <td className={`px-3 ${att ? 'text-gray-600' : 'text-gray-400'}`}>{used} of {QUIZ_ATTEMPTS}</td>
                       <td className="px-5 text-right">
                         {att?.passed ? <Pill tone="green">Passed</Pill>
-                          : !left ? <Pill tone="red">Not passed</Pill>
+                          : !left && !progress?.locks?.[quizId]?.ready ? <Pill tone="amber">Study the lesson again</Pill>
                           : <button onClick={() => startQuiz(quizId)} className={BTN_2}>{used ? 'Try again' : 'Start'}</button>}
                       </td>
                     </tr>
