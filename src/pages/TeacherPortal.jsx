@@ -12,6 +12,8 @@ import { Segmented } from '../components/common/Picker';
 import { PROGRAMS } from '../config/programs';
 import { loadTeacherOverview, loadTeacherRecitations } from '../services/teacherOverview';
 import { fmtDue } from '../services/courseItems';
+import ClassCalendar, { ClassLinkCard, SubscribeButton } from '../components/schedule/ClassCalendar';
+import { TermsCalendar } from '../components/schedule/CalendarPage';
 
 // Greet by given name, not by a leading honorific: "Dr Abdulquadri Alaka"
 // greets "Abdulquadri". Falls back to the full name.
@@ -267,18 +269,7 @@ export default function TeacherPortal() {
           </div>
         </>
       )}
-      {tab === 'calendar' && (
-        <>
-          <PageTitle title="Calendar" sub="School terms, holidays and events." />
-          <div className={`${CARD} mt-6 overflow-hidden`}>
-            <iframe
-              src="https://calendar.google.com/calendar/embed?showTitle=0&showPrint=0&showTabs=0&showCalendars=0&showTz=0&mode=AGENDA&wkst=1&ctz=Pacific%2FAuckland&src=ZDQ2NjdiMDUxMWI1ZDZiNTIzZmE4OGE2Y2RmZjc4MmFhYTllMTQyODlkYzc2M2QyZWE1N2U5NTRlODI4NWYwN0Bncm91cC5jYWxlbmRhci5nb29nbGUuY29t&src=ZW4ubmV3X3plYWxhbmQjaG9saWRheUBncm91cC52LmNhbGVuZGFyLmdvb2dsZS5jb20&color=%23f4511e&color=%230b8043"
-              className="h-[calc(100vh-14rem)] w-full border-0 sm:h-[640px]"
-              title="School calendar"
-            />
-          </div>
-        </>
-      )}
+      {tab === 'calendar' && <TeacherCalendar teacher={teacher} onLink={(l) => setTeacher((t) => ({ ...t, meeting_link: l }))} />}
 
       {emailTo && (
         <Dialog title="Send message" sub={`To ${emailTo.student.full_name} · ${short(emailTo.program)}`} onClose={() => setEmailTo(null)}
@@ -320,6 +311,29 @@ export default function TeacherPortal() {
         </Dialog>
       )}
     </StaffShell>
+  );
+}
+
+function TeacherCalendar({ teacher, onLink }) {
+  const [view, setView] = useState('classes');
+  return (
+    <>
+      <PageTitle title="Calendar" sub="Your classes this week and ahead." right={(
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented size="sm" value={view} onChange={setView} ariaLabel="View"
+            options={[{ value: 'classes', label: 'My classes' }, { value: 'terms', label: 'Terms and holidays' }]} />
+          <SubscribeButton />
+        </div>
+      )} />
+      {view === 'classes' ? (
+        <div className="mt-6 space-y-5">
+          <ClassLinkCard value={teacher.meeting_link} onSaved={onLink} />
+          <ClassCalendar scope="teacher" />
+        </div>
+      ) : (
+        <div className="mt-6"><TermsCalendar className="h-[calc(100vh-14rem)] sm:h-[640px]" /></div>
+      )}
+    </>
   );
 }
 

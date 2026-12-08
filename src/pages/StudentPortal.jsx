@@ -2,6 +2,7 @@ import { Helmet } from 'react-helmet-async';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, Link, Navigate } from 'react-router-dom';
 import { supabase, supabaseUrl, supabaseAnonKey } from '../services/supabase';
+import { SubscribeButton } from '../components/schedule/ClassCalendar';
 import { toast } from 'sonner';
 import { usePullToRefresh, PullIndicator } from '../hooks/usePullToRefresh.jsx';
 import {
@@ -1094,7 +1095,10 @@ const StudentPortal = () => {
 
                   {/* This week's classes */}
                   <div className="px-5 py-4 border-t border-[var(--mq-rule-soft)]">
-                    <h3 className="text-xs font-medium text-[var(--mq-ink-faint)] uppercase tracking-wide mb-3">This week</h3>
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <h3 className="text-xs font-medium text-[var(--mq-ink-faint)] uppercase tracking-wide">This week</h3>
+                      <SubscribeButton className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--mq-accent)] hover:underline" />
+                    </div>
                     {currentWeekClasses.length === 0 ? (
                       <p className="text-sm text-[var(--mq-ink-faint)] py-2">No classes scheduled this week.</p>
                     ) : (

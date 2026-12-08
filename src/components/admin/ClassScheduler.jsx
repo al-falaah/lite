@@ -283,9 +283,12 @@ function StudentTimetable({ student: p, hasTable, assigned, teacherList, onChang
 }
 
 function CreateForm({ student, program, assignment, teacherList, onDone }) {
-  const [f, setF] = useState({ teacher: assignment?.teacher_id || '', link: '', mainDay: '', mainTime: '', shortDay: '', shortTime: '' });
+  const linkOf = (id) => teacherList.find((t) => t.id === id)?.meeting_link || '';
+  const [f, setF] = useState({ teacher: assignment?.teacher_id || '', link: linkOf(assignment?.teacher_id), mainDay: '', mainTime: '', shortDay: '', shortTime: '' });
   const [busy, setBusy] = useState(false);
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
+  // A new teacher brings their class link, unless the link was typed in by hand.
+  const setTeacher = (id) => setF((x) => ({ ...x, teacher: id, link: !x.link || x.link === linkOf(x.teacher) ? linkOf(id) : x.link }));
   const years = PROGRAMS[program]?.duration?.years || 1;
   const perYear = weeksPerYear(program);
   const isLong = (PROGRAMS[program]?.schedule?.session1?.duration || '2').includes('2');
@@ -328,10 +331,10 @@ function CreateForm({ student, program, assignment, teacherList, onDone }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <span className={LABEL}>Teacher</span>
-          <SelectMenu size="sm" value={f.teacher} onChange={set('teacher')} placeholder="Choose a teacher" className="w-full"
+          <SelectMenu size="sm" value={f.teacher} onChange={setTeacher} placeholder="Choose a teacher" className="w-full"
             options={teacherList.map((t) => ({ value: t.id, label: t.full_name }))} />
         </div>
-        <label className="block"><span className={LABEL}>Meeting link</span><input className={INPUT} value={f.link} onChange={set('link')} placeholder="https://zoom.us/j/..." /></label>
+        <label className="block"><span className={LABEL}>Class link{f.link && f.link === linkOf(f.teacher) ? " · the teacher's link" : ''}</span><input className={INPUT} value={f.link} onChange={set('link')} placeholder="https://zoom.us/j/..." /></label>
         <div>
           <span className={LABEL}>Main class ({isLong ? '2 hrs' : '1 hr'})</span>
           <div className="flex gap-2">

@@ -5,6 +5,7 @@ import { PROGRAMS } from '../config/programs';
 import { Segmented } from '../components/common/Picker';
 import { datedSchedules } from '../services/courseItems';
 import { PageHead, Toolbar, TableCard, Pill, SidePanel, Modal, Facts } from '../components/staff/ui';
+import { ClassLinkCard } from '../components/schedule/ClassCalendar';
 import { BTN, BTN_2, INPUT, LABEL, THEAD, ROW, ROW_ON, ago } from '../components/staff/styles';
 
 // Registrar: teachers with their students and this week's classes.
@@ -191,6 +192,8 @@ function TeacherPanel({ teacher: t, students, stats, onClose, onEdit, onChanged,
         ['Gender', t.gender && <span className="capitalize">{t.gender}</span>],
         ['Country', t.country_of_residence],
       ]} />
+
+      <ClassLinkCard compact teacherId={t.id} value={t.meeting_link} onSaved={onChanged} />
 
       <div className="grid grid-cols-3 gap-3">
         <div className="rounded-md bg-gray-50 p-3"><p className="text-xs text-gray-500">Students</p><p className="text-lg font-semibold tabular-nums">{students.length}</p></div>
