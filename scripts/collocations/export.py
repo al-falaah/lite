@@ -3,8 +3,9 @@ M2/M3 steps 5-7 — score pairs, choose examples, write a parsed layer (--layer 
 
 Input:  scripts/data/collocations/<layer>/pairs.pkl, sentences.tsv,
         articles.jsonl (msa) or books.json (classical)
-Output: public/content/collocations/<layer>/index.json
-        public/content/collocations/<layer>/lemmas/<bucket>.json
+Output: data/collocations/<layer>/index.json
+        data/collocations/<layer>/lemmas/<bucket>.json
+(then run scripts/collocations/upload.sh to publish)
 
 Same layout as the Qur'an layer (build_quran.py). Each example is
 { t: sentence, h: [highlighted word indexes], w: Wikipedia article title } (msa) or
@@ -29,7 +30,7 @@ from pathlib import Path
 from common import add_layer_arg, layer_dir, register_layer
 
 HERE = Path(__file__).resolve().parent
-OUT_ROOT = HERE.parent.parent / 'public' / 'content' / 'collocations'
+OUT_ROOT = HERE.parent.parent / 'data' / 'collocations'
 
 META = {
     'msa': {

@@ -8,7 +8,9 @@ import CollocationMethod from '../../components/tools/CollocationMethod';
 import { SURAH_NAMES, toMushafFont } from '../../utils/quran';
 import ToolTitle from '../../components/tools/ToolTitle';
 
-// Data: public/content/collocations/<layer>/ — built by scripts/collocations/
+// Data: Supabase storage bucket "collocations" (<layer>/index.json, <layer>/lemmas/*.json),
+// built by scripts/collocations/ into data/collocations/ and uploaded with upload.sh.
+// Kept out of the site build so deployments stay small. VITE_COLLOCATIONS_URL overrides.
 // (build_quran.py for the Qur'an; fetch_corpus → clean → parse → extract → export
 // for Modern; fetch_classical → clean → … → export --layer classical for Classical).
 // layers.json lists the layers that have been built.
@@ -82,7 +84,9 @@ function loadJson(url) {
   }
   return dataCache.get(url);
 }
-const base = (layer) => `/content/collocations/${layer}`;
+const DATA_URL = import.meta.env.VITE_COLLOCATIONS_URL
+  || `${import.meta.env.VITE_SUPABASE_URL}/storage/v1/object/public/collocations`;
+const base = (layer) => `${DATA_URL}/${layer}`;
 
 // Look a query up: the exact form first; only if that finds nothing, try it
 // without ال / a joined و ف ب ل ك (so كتاب is not read as كـ + تاب), then as root letters.
@@ -149,7 +153,7 @@ function Collocations() {
   const closeMethod = useCallback(() => setMethod(null), []);
 
   useEffect(() => {
-    loadJson('/content/collocations/layers.json')
+    loadJson(`${DATA_URL}/layers.json`)
       .then((l) => Array.isArray(l) && l.length && setAvailable(l))
       .catch(() => {});
   }, []);

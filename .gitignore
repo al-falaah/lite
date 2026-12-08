@@ -99,3 +99,6 @@ __pycache__/
 # Impeccable design-skill scratch artifacts
 .impeccable/questions/
 .impeccable/sketches/
+
+# Collocation dictionary data: built locally, published to Supabase storage
+/data/collocations/
