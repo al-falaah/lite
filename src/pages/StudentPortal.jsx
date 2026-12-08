@@ -300,6 +300,8 @@ const StudentPortal = () => {
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (user) {
+          // Issue any certificate now due (all lesson items done, tests passed).
+          await Promise.all(activePrograms.map((p) => supabase.rpc('claim_certificate', { p_program: p })));
           const { data: certs } = await supabase
             .from('certificates')
             .select('id, program_id, verification_code, weighted_total, created_at')

@@ -61,11 +61,12 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
         supabase.from('student_program_results').select('*').eq('student_id', user.id).eq('program_id', programId).maybeSingle(),
         supabase.from('test_attempts').select('id, type, milestone_index, percentage, status, is_oral, answers, oral_notes, completed_at')
           .eq('student_id', user.id).eq('program_id', programId).in('status', ['completed', 'timed_out']).order('completed_at', { ascending: false }),
-        supabase.from('certificates').select('*').eq('student_id', user.id).eq('program_id', programId).maybeSingle(),
+        // Issues the certificate if every lesson item is done and the tests are passed.
+        supabase.rpc('claim_certificate', { p_program: programId }),
       ]);
       const err = s.error || r.error || a.error;
       if (err) { console.error('Could not load assessment:', err); if (live) setFailed(true); return; }
-      if (live) setData({ settings: s.data, results: r.data, attempts: a.data || [], certificate: c.data });
+      if (live) setData({ settings: s.data, results: r.data, attempts: a.data || [], certificate: c.data?.certificate || null, progress: c.data || null });
     })();
     return () => { live = false; };
   }, [programId, key]);
@@ -88,7 +89,7 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
   }
   if (!data) return <p className="py-10 text-center text-sm text-gray-500">Loading…</p>;
 
-  const { settings, results, attempts, certificate } = data;
+  const { settings, results, attempts, certificate, progress: certProgress } = data;
   const modes = settings?.milestone_test_modes || {};
   const passMark = settings?.pass_mark || 50;
   const mWeight = settings?.milestone_test_weight || 50;
@@ -255,9 +256,23 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
               </div>
             </>
           ) : (
-            <div>
+            <div className="w-full">
               <p className="font-medium">Not issued yet</p>
-              <p className="text-xs text-gray-500">Issued once you pass the final exam with an overall result of {passMark}% or more.</p>
+              <p className="text-xs text-gray-500">Issued automatically when you have finished every lesson item and passed the tests.</p>
+              <ul className="mt-3 space-y-1.5 text-sm">
+                <li className="flex justify-between gap-4">
+                  <span>Lesson items done</span>
+                  <span className={`tabular-nums ${certProgress?.lessons_total && certProgress.lessons_done >= certProgress.lessons_total ? 'text-green-700' : 'text-gray-600'}`}>
+                    {certProgress?.lessons_total != null ? `${certProgress.lessons_done} of ${certProgress.lessons_total}` : '–'}
+                  </span>
+                </li>
+                <li className="flex justify-between gap-4">
+                  <span>Tests (overall {passMark}% or more)</span>
+                  <span className={results?.status === 'passed' ? 'text-green-700' : results?.status === 'failed' ? 'text-red-700' : 'text-gray-600'}>
+                    {results?.status === 'passed' ? 'Passed' : results?.status === 'failed' ? 'Not passed' : 'Not finished'}
+                  </span>
+                </li>
+              </ul>
             </div>
           )}
         </div>
