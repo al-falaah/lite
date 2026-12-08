@@ -2,15 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '../../services/supabase';
 import { PROGRAMS } from '../../config/programs';
-import CertificateTemplate from '../student/CertificateTemplate';
 import { Segmented, SelectMenu } from '../common/Picker';
-import { PageHead, Toolbar, TableCard, Modal } from '../staff/ui';
-import { BTN_SM, SEARCH, THEAD, dateLong } from '../staff/styles';
+import { PageHead, Toolbar, TableCard, Kpi } from '../staff/ui';
+import { SEARCH, THEAD, dateLong } from '../staff/styles';
 
 // Certificates are issued automatically (certificate_progress in the database)
 // once a student has finished every lesson item in their plan and passed the
-// tests. This page lists them, and the students who passed the tests but still
-// have lesson items to finish. Loading it issues any that are due.
+// tests. Staff only see the numbers here: who has completed and has their
+// certificate, and who passed the tests but still has lesson items to finish.
+// Loading the page issues any that are due.
 
 const short = (p) => PROGRAMS[p]?.shortName || String(p || '').toUpperCase();
 
@@ -21,7 +21,6 @@ export default function CertificateManager() {
   const [loading, setLoading] = useState(true);
   const [program, setProgram] = useState('all');
   const [q, setQ] = useState('');
-  const [preview, setPreview] = useState(null);
 
   const load = useCallback(async () => {
     const [certs, passed] = await Promise.all([
@@ -58,7 +57,14 @@ export default function CertificateManager() {
 
   return (
     <>
-      <PageHead title="Certificates" sub={loading ? '' : `${issued.length} issued · issued automatically when a student finishes every lesson item and passes the tests`} />
+      <PageHead title="Certificates" sub="Issued automatically when a student finishes every lesson item and passes the tests. Students view and download their own." />
+      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <Kpi label="Completed" value={loading ? '…' : issued.length} sub="certificate issued" />
+        <Kpi label="Lessons unfinished" value={loading ? '…' : waiting.length} sub="passed the tests, items left" />
+        {Object.values(PROGRAMS).map((p) => (
+          <Kpi key={p.id} label={p.shortName} value={loading ? '…' : issued.filter((c) => c.program_id === p.id).length} sub="completed" />
+        ))}
+      </div>
       <Toolbar>
         <Segmented size="sm" value={tab} onChange={setTab} ariaLabel="Show"
           options={[{ value: 'issued', label: `Issued · ${issued.length}` }, { value: 'waiting', label: `Lessons unfinished${waiting.length ? ` · ${waiting.length}` : ''}` }]} />
@@ -89,7 +95,7 @@ export default function CertificateManager() {
         <TableCard loading={loading} empty={!issuedShown.length} emptyText="No certificates.">
           <table className="w-full min-w-[680px] text-sm">
             <thead className={THEAD}>
-              <tr><th className="px-5 py-2.5">Student</th><th className="px-3">Program</th><th className="px-3">Score</th><th className="px-3">Issued</th><th className="px-3">Verification</th><th className="px-5" /></tr>
+              <tr><th className="px-5 py-2.5">Student</th><th className="px-3">Program</th><th className="px-3">Score</th><th className="px-3">Issued</th><th className="px-5">Verification code</th></tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {issuedShown.map((c) => (
@@ -98,8 +104,7 @@ export default function CertificateManager() {
                   <td className="px-3">{short(c.program_id)}</td>
                   <td className="px-3 tabular-nums">{c.weighted_total != null ? `${Number(c.weighted_total).toFixed(1)}%` : '–'}</td>
                   <td className="px-3 text-gray-500">{dateLong(c.issued_at)}</td>
-                  <td className="px-3 font-mono text-xs text-gray-500">{c.verification_code}</td>
-                  <td className="px-5 text-right"><button className={BTN_SM} onClick={() => setPreview(c)}>Preview</button></td>
+                  <td className="px-5 font-mono text-xs text-gray-500">{c.verification_code}</td>
                 </tr>
               ))}
             </tbody>
@@ -107,11 +112,6 @@ export default function CertificateManager() {
         </TableCard>
       )}
 
-      {preview && (
-        <Modal wide="xl" title={preview.student_name} sub={`${short(preview.program_id)} certificate`} onClose={() => setPreview(null)}>
-          <div className="overflow-x-auto"><CertificateTemplate certificate={preview} /></div>
-        </Modal>
-      )}
     </>
   );
 }
