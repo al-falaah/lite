@@ -1,110 +1,93 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { supabase, supabaseUrl, supabaseAnonKey } from '../../services/supabase';
+import { supabase } from '../../services/supabase';
 import { PROGRAMS } from '../../config/programs';
-import CertificateTemplate from '../student/CertificateTemplate';
 import { Segmented, SelectMenu } from '../common/Picker';
-import { PageHead, Toolbar, TableCard, Modal } from '../staff/ui';
-import { BTN, BTN_SM, SEARCH, THEAD, dateLong } from '../staff/styles';
+import { PageHead, Toolbar, TableCard, Kpi } from '../staff/ui';
+import { SEARCH, THEAD, dateLong } from '../staff/styles';
 
-// Registrar: students who finished their final exam and have no certificate
-// yet, and every certificate issued. Issuing calls issue-certificate.
+// Certificates are issued automatically (certificate_progress in the database)
+// once a student has finished every lesson item in their plan and passed the
+// tests. Staff only see the numbers here: who has completed and has their
+// certificate, and who passed the tests but still has lesson items to finish.
+// Loading the page issues any that are due.
 
 const short = (p) => PROGRAMS[p]?.shortName || String(p || '').toUpperCase();
 
 export default function CertificateManager() {
-  const [tab, setTab] = useState('ready');
+  const [tab, setTab] = useState('issued');
   const [issued, setIssued] = useState([]);
-  const [ready, setReady] = useState([]);
+  const [waiting, setWaiting] = useState([]);
   const [loading, setLoading] = useState(true);
   const [program, setProgram] = useState('all');
   const [q, setQ] = useState('');
-  const [busy, setBusy] = useState(null);
-  const [preview, setPreview] = useState(null);
 
   const load = useCallback(async () => {
-    const [certs, exams] = await Promise.all([
+    const [certs, passed] = await Promise.all([
       supabase.from('certificates').select('*').order('issued_at', { ascending: false }),
-      supabase.from('test_attempts').select('student_id, program_id, percentage, completed_at').eq('type', 'final_exam').eq('status', 'completed'),
+      supabase.from('student_program_results').select('student_id, program_id, weighted_total').eq('status', 'passed'),
     ]);
     if (certs.error) toast.error('Could not load certificates');
-    const all = certs.data || [];
-    setIssued(all);
-    const have = new Set(all.map((c) => `${c.student_id}_${c.program_id}`));
-    // Latest completed final per student and program, without a certificate.
-    const latest = {};
-    (exams.data || []).forEach((e) => {
-      const k = `${e.student_id}_${e.program_id}`;
-      if (have.has(k)) return;
-      if (!latest[k] || new Date(e.completed_at) > new Date(latest[k].completed_at)) latest[k] = e;
-    });
-    const rows = Object.values(latest);
-    const ids = [...new Set(rows.map((r) => r.student_id))];
+    const have = new Set((certs.data || []).map((c) => `${c.student_id}_${c.program_id}`));
+    const open = (passed.data || []).filter((r) => !have.has(`${r.student_id}_${r.program_id}`));
+
+    // Check each: issues the certificate if every lesson item is done.
+    const checked = await Promise.all(open.map(async (r) => {
+      const { data, error } = await supabase.rpc('check_certificate', { p_user: r.student_id, p_program: r.program_id });
+      return { ...r, ...(error ? {} : data) };
+    }));
+    const fresh = checked.filter((r) => r.issued);
+    const rest = checked.filter((r) => !r.issued);
+    const ids = [...new Set(rest.map((r) => r.student_id))];
     const { data: people } = ids.length
       ? await supabase.from('students').select('auth_user_id, full_name, email').in('auth_user_id', ids)
       : { data: [] };
     const byAuth = Object.fromEntries((people || []).map((p) => [p.auth_user_id, p]));
-    setReady(rows.map((r) => ({ ...r, name: byAuth[r.student_id]?.full_name || 'Unknown', email: byAuth[r.student_id]?.email || '' })));
+    setWaiting(rest.map((r) => ({ ...r, name: byAuth[r.student_id]?.full_name || 'Unknown', email: byAuth[r.student_id]?.email || '' })));
+    setIssued([...fresh.map((r) => r.certificate), ...(certs.data || [])].filter(Boolean));
+    if (fresh.length) toast.success(`${fresh.length} certificate${fresh.length === 1 ? '' : 's'} issued`);
     setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const issue = async (r) => {
-    const key = `${r.student_id}_${r.program_id}`;
-    setBusy(key);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch(`${supabaseUrl}/functions/v1/issue-certificate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: supabaseAnonKey },
-        body: JSON.stringify({ studentId: r.student_id, programId: r.program_id }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || 'Could not issue the certificate');
-      toast.success(`Certificate issued to ${r.name}`);
-      load();
-    } catch (e) {
-      toast.error(e.message);
-    } finally {
-      setBusy(null);
-    }
-  };
-
   const t = q.trim().toLowerCase();
   const byProgram = (p) => program === 'all' || p === program;
-  const readyShown = ready.filter((r) => byProgram(r.program_id) && (!t || r.name.toLowerCase().includes(t) || r.email.toLowerCase().includes(t)));
+  const waitingShown = waiting.filter((r) => byProgram(r.program_id) && (!t || r.name.toLowerCase().includes(t) || r.email.toLowerCase().includes(t)));
   const issuedShown = issued.filter((c) => byProgram(c.program_id) && (!t || c.student_name?.toLowerCase().includes(t) || c.verification_code?.toLowerCase().includes(t)));
 
   return (
     <>
-      <PageHead title="Certificates" sub={loading ? '' : `${ready.length} ready to issue · ${issued.length} issued`} />
+      <PageHead title="Certificates" sub="Issued automatically when a student finishes every lesson item and passes the tests. Students view and download their own." />
+      <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <Kpi label="Completed" value={loading ? '…' : issued.length} sub="certificate issued" />
+        <Kpi label="Lessons unfinished" value={loading ? '…' : waiting.length} sub="passed the tests, items left" />
+        {Object.values(PROGRAMS).map((p) => (
+          <Kpi key={p.id} label={p.shortName} value={loading ? '…' : issued.filter((c) => c.program_id === p.id).length} sub="completed" />
+        ))}
+      </div>
       <Toolbar>
         <Segmented size="sm" value={tab} onChange={setTab} ariaLabel="Show"
-          options={[{ value: 'ready', label: `Ready to issue${ready.length ? ` · ${ready.length}` : ''}` }, { value: 'issued', label: `Issued · ${issued.length}` }]} />
+          options={[{ value: 'issued', label: `Issued · ${issued.length}` }, { value: 'waiting', label: `Lessons unfinished${waiting.length ? ` · ${waiting.length}` : ''}` }]} />
         <SelectMenu size="sm" value={program} onChange={setProgram} ariaLabel="Program" className="w-40"
           options={[{ value: 'all', label: 'All programs' }, ...Object.values(PROGRAMS).map((p) => ({ value: p.id, label: p.shortName }))]} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tab === 'ready' ? 'Search name or email' : 'Search name or verification code'} className={`${SEARCH} ml-auto`} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tab === 'waiting' ? 'Search name or email' : 'Search name or verification code'} className={`${SEARCH} ml-auto`} />
       </Toolbar>
 
-      {tab === 'ready' ? (
-        <TableCard loading={loading} empty={!readyShown.length} emptyText="No one is waiting. Students appear here once they finish their final exam.">
+      {tab === 'waiting' ? (
+        <TableCard loading={loading} empty={!waitingShown.length} emptyText="No one. Students appear here when they have passed the tests but still have lesson items to finish.">
           <table className="w-full min-w-[620px] text-sm">
             <thead className={THEAD}>
-              <tr><th className="px-5 py-2.5">Student</th><th className="px-3">Program</th><th className="px-3">Final exam</th><th className="px-3">Finished</th><th className="px-5" /></tr>
+              <tr><th className="px-5 py-2.5">Student</th><th className="px-3">Program</th><th className="px-3">Tests</th><th className="px-5 text-right">Lesson items done</th></tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {readyShown.map((r) => {
-                const key = `${r.student_id}_${r.program_id}`;
-                return (
-                  <tr key={key}>
-                    <td className="px-5 py-3"><div className="font-medium">{r.name}</div><div className="text-xs text-gray-500">{r.email}</div></td>
-                    <td className="px-3">{short(r.program_id)}</td>
-                    <td className="px-3 tabular-nums">{r.percentage != null ? `${Number(r.percentage).toFixed(0)}%` : '–'}</td>
-                    <td className="px-3 text-gray-500">{dateLong(r.completed_at)}</td>
-                    <td className="px-5 text-right"><button className={BTN} disabled={busy === key} onClick={() => issue(r)}>{busy === key ? 'Issuing…' : 'Issue'}</button></td>
-                  </tr>
-                );
-              })}
+              {waitingShown.map((r) => (
+                <tr key={`${r.student_id}_${r.program_id}`}>
+                  <td className="px-5 py-3"><div className="font-medium">{r.name}</div><div className="text-xs text-gray-500">{r.email}</div></td>
+                  <td className="px-3">{short(r.program_id)}</td>
+                  <td className="px-3 tabular-nums">Passed · {r.weighted_total != null ? `${Number(r.weighted_total).toFixed(0)}%` : '–'}</td>
+                  <td className="px-5 text-right tabular-nums">{r.lessons_total != null ? `${r.lessons_done} of ${r.lessons_total}` : '–'}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </TableCard>
@@ -112,7 +95,7 @@ export default function CertificateManager() {
         <TableCard loading={loading} empty={!issuedShown.length} emptyText="No certificates.">
           <table className="w-full min-w-[680px] text-sm">
             <thead className={THEAD}>
-              <tr><th className="px-5 py-2.5">Student</th><th className="px-3">Program</th><th className="px-3">Score</th><th className="px-3">Issued</th><th className="px-3">Verification</th><th className="px-5" /></tr>
+              <tr><th className="px-5 py-2.5">Student</th><th className="px-3">Program</th><th className="px-3">Score</th><th className="px-3">Issued</th><th className="px-5">Verification code</th></tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {issuedShown.map((c) => (
@@ -121,8 +104,7 @@ export default function CertificateManager() {
                   <td className="px-3">{short(c.program_id)}</td>
                   <td className="px-3 tabular-nums">{c.weighted_total != null ? `${Number(c.weighted_total).toFixed(1)}%` : '–'}</td>
                   <td className="px-3 text-gray-500">{dateLong(c.issued_at)}</td>
-                  <td className="px-3 font-mono text-xs text-gray-500">{c.verification_code}</td>
-                  <td className="px-5 text-right"><button className={BTN_SM} onClick={() => setPreview(c)}>Preview</button></td>
+                  <td className="px-5 font-mono text-xs text-gray-500">{c.verification_code}</td>
                 </tr>
               ))}
             </tbody>
@@ -130,11 +112,6 @@ export default function CertificateManager() {
         </TableCard>
       )}
 
-      {preview && (
-        <Modal wide="xl" title={preview.student_name} sub={`${short(preview.program_id)} certificate`} onClose={() => setPreview(null)}>
-          <div className="overflow-x-auto"><CertificateTemplate certificate={preview} /></div>
-        </Modal>
-      )}
     </>
   );
 }
