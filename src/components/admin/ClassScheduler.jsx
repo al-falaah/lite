@@ -310,7 +310,7 @@ function StudentTimetable({ student: p, hasTable, assigned, teacherList, onChang
           <div className="mt-4 flex flex-wrap gap-2">
             <button className={BTN_2} disabled={!pending.length} onClick={() => setModal({ kind: 'weekly' })}>Change weekly times</button>
             <button className={BTN_2} disabled={!weekNo} onClick={() => setModal({ kind: 'makeup' })}>Add makeup class</button>
-            <button className={`${BTN_2} ml-auto text-red-700 hover:bg-red-50`} onClick={() => setModal({ kind: 'reset' })}>Reset timetable</button>
+            <button className={`${BTN_2} ml-auto text-red-700 hover:bg-red-50`} onClick={() => setModal({ kind: 'reset' })}>Reset</button>
           </div>
         </>
       )}
@@ -543,34 +543,64 @@ function MakeupModal({ student, program, week, onClose, onDone }) {
 // Delete every class in this student's timetable for the program, so a new
 // one can be set up from week 1. Needs the student's first name typed in.
 function ResetModal({ student, program, rows, weekNo, onClose, onDone }) {
+  const [mode, setMode] = useState('week'); // week | all
+  const lastWeek = weekNo || Math.max(1, ...rows.map((r) => r.overall_week || 1));
+  const [from, setFrom] = useState(Math.max(1, lastWeek - 1));
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const first = student.full_name.trim().split(/\s+/)[0];
   const ok = typed.trim().toLowerCase() === first.toLowerCase();
+  const all = mode === 'all';
   const regular = rows.filter((r) => r.class_type !== 'makeup');
-  const done = regular.filter((r) => r.status === 'completed').length;
-  const upcoming = rows.filter((r) => !isFinished(r)).length;
-  const withNotes = rows.filter((r) => r.notes).length;
+  const affected = all ? regular : regular.filter((r) => r.overall_week >= from);
+  const done = affected.filter((r) => isFinished(r)).length;
+  const milestones = PROGRAMS[program]?.milestones || [];
+  const keep = all ? 0 : milestones.filter((m) => m.weekEnd < from).length;
+  const lostTests = milestones.slice(keep).map((m) => m.name);
 
   const reset = async () => {
     setBusy(true);
-    const { error } = await supabase.from('class_schedules').delete().eq('student_id', student.id).eq('program', program);
+    const { data, error } = await supabase.rpc('reset_student_progress', {
+      p_student: student.id, p_program: program, p_from_week: all ? 1 : from, p_keep_milestones: keep, p_timetable: all,
+    });
+    if (error) { setBusy(false); toast.error(error.message || 'Could not reset'); return; }
+    const audio = data?.audio || [];
+    if (audio.length) await supabase.storage.from('recitations').remove(audio);
     setBusy(false);
-    if (error) { toast.error('Could not reset the timetable'); return; }
-    toast.success(`Timetable reset. Set up a new one for ${first}.`);
+    toast.success(all ? `${first} is reset. Set up a new timetable.` : `${first} starts again from week ${from}.`);
     onDone();
   };
 
+  const weekOptions = Array.from({ length: lastWeek }, (_, i) => ({ value: i + 1, label: `Week ${i + 1}` }));
   return (
-    <Modal title="Reset timetable" sub={`${student.full_name} · ${PROGRAMS[program]?.name || program}`} onClose={onClose}
-      footer={<><button className={BTN_2} onClick={onClose}>Keep the timetable</button><button className={BTN_DANGER} disabled={!ok || busy} onClick={reset}>{busy ? 'Resetting…' : 'Reset timetable'}</button></>}>
+    <Modal title="Reset" sub={`${student.full_name} · ${PROGRAMS[program]?.name || program}`} onClose={onClose}
+      footer={<><button className={BTN_2} onClick={onClose}>Cancel</button><button className={BTN_DANGER} disabled={!ok || busy} onClick={reset}>{busy ? 'Resetting…' : all ? 'Reset everything' : `Reset to week ${from}`}</button></>}>
+      <Segmented value={mode} onChange={setMode} ariaLabel="What to reset"
+        options={[{ value: 'week', label: 'From a week' }, { value: 'all', label: 'Everything' }]} />
+      {!all && (
+        <label className="block">
+          <span className={LABEL}>Start again from</span>
+          <SelectMenu value={from} onChange={setFrom} options={weekOptions} ariaLabel="Week" />
+        </label>
+      )}
       <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-red-900">
         <p className="font-medium">This cannot be undone.</p>
         <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
-          <li>All {rows.length} classes in this timetable are deleted: {done} done, {upcoming} still to come.</li>
-          <li>The student's place in the course{weekNo ? ` (week ${weekNo})` : ''} is lost. A new timetable starts at week 1.</li>
-          {withNotes > 0 && <li>Notes on {withNotes} class{withNotes > 1 ? 'es' : ''} are deleted with them.</li>}
-          <li>No email is sent. The teacher and student see the change in their calendars.</li>
+          {all ? (
+            <>
+              <li>All {rows.length} classes in the timetable are deleted. Set up a new timetable afterwards.</li>
+              <li>All progress in this program is deleted: lessons read, quizzes and drills, milestone tests and the final exam, recitations and their audio, results and any certificate.</li>
+              <li>{first} will be as if newly enrolled.</li>
+            </>
+          ) : (
+            <>
+              <li>Week {from} onward goes back to not done ({done} class{done === 1 ? '' : 'es'} marked done now). Class times stay the same; week {from} becomes this week.</li>
+              <li>Lessons, quizzes and recitations from week {from} onward are deleted, with their audio.</li>
+              {lostTests.length > 0 && <li>Milestone tests deleted: {lostTests.join(', ')}; and the final exam. Earlier milestone scores are kept.</li>}
+              <li>Any certificate for this program is withdrawn.</li>
+            </>
+          )}
+          <li>No email is sent.</li>
         </ul>
       </div>
       <label className="block">
