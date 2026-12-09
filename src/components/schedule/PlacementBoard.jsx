@@ -6,6 +6,8 @@ import {
   CELL, DAY_NAMES, DAY_SHORT, NZ, allIn, anyIn, availCells, cellsOf, classMinute, inZone, minuteLabel, prefCells, prefsOf, slotsLabel,
 } from '../../services/availability';
 import { createTimetable } from '../../services/timetable';
+import { nzAt, sendClassNotice } from '../../services/classNotice';
+import NoticeFields from './NoticeFields';
 import { Modal, Pill } from '../staff/ui';
 import { BTN, BTN_2, CARD, INPUT, LABEL } from '../staff/styles';
 
@@ -378,11 +380,13 @@ function WeekGrid({ info, pref, program, len, main, shortAt, onPick, onJoin }) {
 
 function ConfirmModal({ chosen, program, info, main, shortAt, len, checks, groupAt, assigned, onClose, onDone }) {
   const [link, setLink] = useState(info.teacher.meeting_link || groupAt?.students.find((s) => s.meeting_link)?.meeting_link || '');
+  const [notice, setNotice] = useState({ send: true, note: '' });
   const [busy, setBusy] = useState(false);
   const weeks = PROGRAMS[program]?.duration?.weeks;
   const create = async () => {
     setBusy(true);
     let made = 0;
+    const placed = [];
     try {
       for (const c of chosen) {
         const { assignError } = await createTimetable({
@@ -391,16 +395,28 @@ function ConfirmModal({ chosen, program, info, main, shortAt, len, checks, group
         });
         if (assignError) toast.warning(`${c.student.full_name}: timetable made, but the teacher could not be assigned`);
         made += 1;
+        placed.push(c.student.id);
       }
       toast.success(made > 1 ? `${made} students placed with ${info.teacher.full_name}` : `${chosen[0].student.full_name} placed with ${info.teacher.full_name}`);
+      email(placed);
       onDone();
     } catch (e) {
       console.error(e);
       toast.error(e.message || 'Could not create the timetable');
-      if (made) onDone();
+      if (made) { email(placed); onDone(); }
     } finally {
       setBusy(false);
     }
+  };
+  const email = (ids) => {
+    if (!notice.send || !ids.length) return;
+    sendClassNotice({
+      kind: 'placed', studentIds: ids, program, teacherId: info.teacher.id, link, note: notice.note,
+      items: [
+        { label: 'Main class', at: nzAt(new Date(), toDay(main), toTime(main % 1440), { future: true }), minutes: len, weekly: true },
+        { label: 'Short class', at: nzAt(new Date(), toDay(shortAt), toTime(shortAt % 1440), { future: true }), minutes: SHORT, weekly: true },
+      ],
+    });
   };
   const row = (label, at, minutes) => (
     <div className="flex items-baseline justify-between gap-3 py-2">
@@ -433,6 +449,7 @@ function ConfirmModal({ chosen, program, info, main, shortAt, len, checks, group
         <p className="rounded-md bg-green-50 p-3 text-xs text-green-900">Both classes are within the teacher’s hours and the preferred times, with no clashes.</p>
       )}
       {chosen.some((c) => !c.prefs.slots.length) && <Pill tone="amber">No preferred times on record</Pill>}
+      <NoticeFields value={notice} onChange={setNotice} who={`${chosen.length > 1 ? 'the students' : 'the student'} and ${info.teacher.full_name}`} />
     </Modal>
   );
 }

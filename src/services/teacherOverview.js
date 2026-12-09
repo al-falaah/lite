@@ -6,7 +6,7 @@
 
 import { supabase } from './supabase';
 import { PROGRAMS } from '../config/programs';
-import { classDatesByWeek, datedSchedules, dueDate, isDone } from './courseItems';
+import { classDatesByWeek, datedSchedules, dueDate, isDone, isFinished } from './courseItems';
 
 const DAY = 86400000;
 export const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -107,7 +107,7 @@ export async function loadTeacherOverview(assignments, now = new Date()) {
   rows.forEach((a) => {
     const sid = a.student.id;
     const mine = schedules.filter((s) => s.student_id === sid && s.program === a.program);
-    const pending = mine.filter((s) => s.status !== 'completed' && s.start).sort((x, y) => x.start - y.start);
+    const pending = mine.filter((s) => !isFinished(s) && s.start).sort((x, y) => x.start - y.start);
     const next = pending.find((s) => s.start.getTime() + 60 * 60000 >= now.getTime()) || null;
     const week = pending.length ? Math.min(...pending.map((s) => s.overall_week)) : null;
     const dates = classDatesByWeek(mine, a.program, now);

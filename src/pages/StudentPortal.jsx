@@ -20,7 +20,7 @@ import ErrorBoundary from '../components/common/ErrorBoundary';
 import StudentLessons from '../components/student/StudentLessons';
 import StudentAssessment from '../components/student/StudentAssessment';
 import useCourseItems from '../hooks/useCourseItems';
-import { classDatesByWeek, dueSoon } from '../services/courseItems';
+import { classDatesByWeek, dueSoon, isFinished } from '../services/courseItems';
 import StudentReferrals from '../components/student/StudentReferrals';
 import { isAdult } from '../services/referrals';
 import * as M from '../design/mashq';
@@ -73,7 +73,7 @@ const getProgramContextInfo = (enrollment, schedules) => {
   const weeksPerYear = Math.ceil(totalWeeks / totalYears);
   let currentWeek = 1;
   for (const schedule of programSchedules) {
-    if (schedule.status !== 'completed') {
+    if (!isFinished(schedule)) {
       currentWeek = ((schedule.academic_year || 1) - 1) * weeksPerYear + schedule.week_number;
       break;
     }
@@ -579,7 +579,7 @@ const StudentPortal = () => {
         if (!weekClasses || weekClasses.length === 0) {
           return { year, week: weekNum, weeksPerYear, totalWeeks, totalYears, programSchedules };
         }
-        if (!weekClasses.every(c => c.status === 'completed')) {
+        if (!weekClasses.every(isFinished)) {
           return { year, week: weekNum, weeksPerYear, totalWeeks, totalYears, programSchedules };
         }
       }
@@ -1008,7 +1008,7 @@ const StudentPortal = () => {
                   for (let weekNum = 1; weekNum <= weeksPerYear; weekNum++) {
                     const weekClasses = weekMap[`${year}-${weekNum}`];
                     if (!weekClasses || weekClasses.length === 0) return { year, week: weekNum };
-                    if (!weekClasses.every(c => c.status === 'completed')) return { year, week: weekNum };
+                    if (!weekClasses.every(isFinished)) return { year, week: weekNum };
                   }
                 }
                 return { year: totalYears, week: weeksPerYear };
@@ -1136,7 +1136,7 @@ const StudentPortal = () => {
                                   )}
                                 </div>
                                 <span className={`text-xs font-medium ${completed ? 'text-[var(--mq-accent)]' : 'text-[var(--mq-ink-faint)]'}`}>
-                                  {completed ? 'Completed' : 'Scheduled'}
+                                  {completed ? 'Completed' : cls.status === 'cancelled' ? 'Cancelled' : 'Scheduled'}
                                 </span>
                               </div>
                               {cls.meeting_link && cls.status === 'scheduled' && (

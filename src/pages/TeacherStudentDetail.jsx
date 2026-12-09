@@ -10,6 +10,7 @@ import OralTestGrading from '../components/admin/OralTestGrading';
 import RecitationAssignments from '../components/admin/RecitationAssignments';
 import StaffShell from '../components/layout/StaffShell';
 import { Select } from '../components/common/Picker';
+import { isFinished } from '../services/courseItems';
 
 /**
  * Teacher's student-detail page.
@@ -62,7 +63,7 @@ function getActiveWeek(schedules, programConfig) {
     for (let week = 1; week <= weeksPerYear; week++) {
       const cls = weekMap[`${year}-${week}`];
       if (!cls || cls.length === 0) return { year, week };
-      if (!cls.every(c => c.status === 'completed')) return { year, week };
+      if (!cls.every(isFinished)) return { year, week };
     }
   }
   return { year: totalYears, week: weeksPerYear };
@@ -315,6 +316,7 @@ export default function TeacherStudentDetail() {
                     const dayLabel = cls.day_of_week ?? '';
                     const timeLabel = formatTime(cls.class_time);
                     const completed = cls.status === 'completed';
+                    const cancelled = cls.status === 'cancelled';
                     return (
                       <div key={cls.id} className="py-3 first:pt-0 last:pb-0">
                         <div className="flex items-baseline justify-between gap-3">
@@ -327,12 +329,12 @@ export default function TeacherStudentDetail() {
                               {dayLabel}{timeLabel ? ` · ${timeLabel}` : ''}
                             </p>
                           </div>
-                          <span className={`text-xs font-medium ${completed ? 'text-wine-700' : 'text-slate-500'}`}>
-                            {completed ? 'Completed' : 'Scheduled'}
+                          <span className={`text-xs font-medium ${completed ? 'text-wine-700' : cancelled ? 'text-red-700' : 'text-slate-500'}`}>
+                            {completed ? 'Completed' : cancelled ? 'Cancelled' : 'Scheduled'}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 mt-2">
-                          {cls.meeting_link && (
+                          {cls.meeting_link && !cancelled && (
                             <a
                               href={formatMeetingLink(cls.meeting_link)}
                               target="_blank"
@@ -342,7 +344,7 @@ export default function TeacherStudentDetail() {
                               Join class
                             </a>
                           )}
-                          {!completed && (
+                          {!completed && !cancelled && (
                             <button
                               onClick={() => handleMarkComplete(cls.id)}
                               disabled={saving}
