@@ -85,7 +85,6 @@ export default function StudentLessons({
   activeProgram, // portal's program switcher (controls this view when set)
   autoResume = false,
   resumeSignal = 0,
-  recitationSignal = 0, // bump to open the teacher's recitation
   onReaderChange,
   previewProgram,
   previewChapterId,
@@ -108,9 +107,8 @@ export default function StudentLessons({
   const { loading, error, courses, items, weekTitles, progress, reload, setProgress } =
     useCourseItems(program, { studentId: student ? studentId : null, courseIds: previewCourseIds });
 
-  const [openId, setOpenId] = useState(null); // item id, or 'teacher-rec'
+  const [openId, setOpenId] = useState(null); // item id
   const [openWeeks, setOpenWeeks] = useState({});
-  const [teacherRec, setTeacherRec] = useState(null);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(t); }, []);
@@ -121,19 +119,6 @@ export default function StudentLessons({
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [reload]);
-
-  // A recitation the teacher sent outside the weeks (not tied to an item).
-  useEffect(() => {
-    if (!student || !program) { setTeacherRec(null); return; }
-    supabase.from('recitations')
-      .select('id, passage, status, feedback_seen_at, created_at')
-      .eq('student_id', studentId).eq('program_id', program).is('lesson_item_id', null)
-      .order('created_at', { ascending: false }).limit(1)
-      .then(({ data }) => {
-        const r = data?.[0];
-        setTeacherRec(r && (r.status !== 'reviewed' || !r.feedback_seen_at) ? r : null);
-      });
-  }, [student, studentId, program, progress]);
 
   const dates = useMemo(() => classDatesByWeek(schedules, program), [schedules, program]);
   const currentWeek = currentWeekByProgram?.[program] || null;
@@ -169,9 +154,7 @@ export default function StudentLessons({
 
   const openItem = (id) => {
     setOpenId(id);
-    if (id !== 'teacher-rec') {
-      try { localStorage.setItem(`lessonResume:${program}`, id); } catch { /* ignore */ }
-    }
+    try { localStorage.setItem(`lessonResume:${program}`, id); } catch { /* ignore */ }
   };
   const closeReader = () => { setOpenId(null); onPreviewClose?.(); };
 
@@ -193,12 +176,6 @@ export default function StudentLessons({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumeSignal, loading, items]);
 
-  const handledRecitation = useRef(0);
-  useEffect(() => {
-    if (!recitationSignal || recitationSignal === handledRecitation.current) return;
-    handledRecitation.current = recitationSignal;
-    setOpenId('teacher-rec');
-  }, [recitationSignal]);
 
   const handledPreview = useRef(null);
   useEffect(() => {
@@ -211,9 +188,7 @@ export default function StudentLessons({
   }
 
   if (openId) {
-    const item = openId === 'teacher-rec'
-      ? { id: 'teacher-rec', item_type: 'recitation', title: 'Recitation from your teacher', standalone: true }
-      : items.find((i) => i.id === openId);
+    const item = items.find((i) => i.id === openId);
     if (item) {
       return (
         <Reader
@@ -285,11 +260,10 @@ export default function StudentLessons({
             )}
           </div>
 
-          {student && (due.length > 0 || teacherRec) && (
+          {student && due.length > 0 && (
             <div className="mt-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <span className="font-medium">Due soon: </span>
               {[
-                ...(teacherRec ? [<button key="tr" onClick={() => openItem('teacher-rec')} className="underline-offset-2 hover:underline">Recitation from your teacher ({teacherRec.status === 'reviewed' ? 'feedback ready' : teacherRec.passage})</button>] : []),
                 ...due.map(({ item, date }) => (
                   <button key={item.id} onClick={() => openItem(item.id)} className={`underline-offset-2 hover:underline ${date < now ? 'text-red-700' : ''}`} dir="auto">
                     {item.title} ({date < now ? 'overdue, ' : ''}{fmtDue(date)})
@@ -607,9 +581,6 @@ function QuizBody({ item, progress, student, onOpen }) {
 }
 
 function ItemBody({ item, progress, student, studentId, program, teacherId, onImage, onChanged, onOpen }) {
-  if (item.standalone) {
-    return <RecitationPractice studentId={studentId} programId={program} teacherId={teacherId} allowChoose={false} onSubmitted={onChanged} />;
-  }
   switch (item.item_type) {
     case 'video': {
       const url = getYouTubeEmbedUrl(item.video_url);

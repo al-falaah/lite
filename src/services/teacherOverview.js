@@ -139,11 +139,19 @@ export async function loadTeacherOverview(assignments, now = new Date()) {
 }
 
 /** Recitations for a teacher: waiting to grade, and recently graded. */
+// "Week 3 task · al-Fātiḥah 1–7" for a week's recitation task.
+export const recordingLabel = (r) =>
+  (r?.item?.week_number ? `Week ${r.item.week_number} task · ${r.passage}` : r?.passage || 'Recording');
+
+// Recordings sent by the teacher's students: week tasks (and, later, test
+// readings). Includes ones sent before a teacher was set (teacher_id null);
+// row-level security limits those to the teacher's assigned students.
 export async function loadTeacherRecitations(teacherId) {
   const { data } = await supabase
     .from('recitations')
-    .select('id, student_id, program_id, passage, status, grade, submitted_at, reviewed_at, student:students(id, full_name)')
-    .eq('teacher_id', teacherId)
+    .select('id, student_id, program_id, passage, status, grade, submitted_at, reviewed_at, student:students(id, full_name), item:lesson_item_id(title, week_number)')
+    .or(`teacher_id.eq.${teacherId},teacher_id.is.null`)
+    .not('lesson_item_id', 'is', null)
     .in('status', ['submitted', 'reviewed'])
     .order('submitted_at', { ascending: false })
     .limit(60);

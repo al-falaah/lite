@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, CalendarDays, Mic, Video } from 'lucide-react';
+import { ArrowRight, CalendarDays, Video } from 'lucide-react';
 import { PROGRAMS } from '../../config/programs';
 import { datedSchedules, fmtDue } from '../../services/courseItems';
 
@@ -47,7 +47,7 @@ const joinUrl = (link) => (link.startsWith('http') ? link : `https://${link}`);
 
 /**
  * Student home: what is next and where they stand.
- * Next class (with Join), continue lessons, recitation waiting, progress.
+ * Next class (with Join), continue lessons, progress.
  */
 export default function StudentHome({
   firstName,
@@ -56,12 +56,10 @@ export default function StudentHome({
   schedules,
   mastery, // { pct, hasTest }
   attendance, // { completed, total, pct }
-  recitationPrompt,
   dueItems = [], // [{ item, date }] unfinished items due soon
   onOpenItem, // (itemId) => void
   onContinue,
   onOpenClasses,
-  onOpenRecitation,
   compact = false, // phone layout
   onSwitch, // phone: change program (shown with 2+ programs)
 }) {
@@ -119,19 +117,7 @@ export default function StudentHome({
 
         <p className="px-4 pb-1.5 pt-5 text-[11px] font-semibold uppercase tracking-wider text-[var(--mq-ink-faint)]">Due this week</p>
         <ul className="divide-y divide-[var(--mq-rule)] border-y border-[var(--mq-rule)] bg-white">
-          {recitationPrompt && (
-            <li>
-              <button onClick={onOpenRecitation} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-[var(--mq-paper-tint)] mashq-focus">
-                <Mic className="h-5 w-5 flex-none text-[var(--mq-accent)]" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] text-[var(--mq-ink)]">{recitationPrompt.kind === 'reviewed' ? 'Your recitation was reviewed' : 'Recitation from your teacher'}</span>
-                  <span className="block text-xs text-[var(--mq-ink-faint)]">{recitationPrompt.kind === 'reviewed' ? 'See your grade and feedback' : 'Record it and send it'}</span>
-                </span>
-                <ArrowRight className="h-4 w-4 flex-none text-gray-300" />
-              </button>
-            </li>
-          )}
-          {dueItems.length === 0 && !recitationPrompt && (
+          {dueItems.length === 0 && (
             <li className="px-4 py-3 text-sm text-[var(--mq-ink-faint)]">Nothing due in the next 7 days.</li>
           )}
           {dueItems.slice(0, 6).map(({ item, date }) => {
@@ -237,7 +223,7 @@ export default function StudentHome({
         </section>
 
         {/* Due this week */}
-        <section className={`${CARD} p-5 ${recitationPrompt ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
+        <section className={`${CARD} p-5 lg:col-span-3`}>
           <div className="flex items-start justify-between gap-4">
             <p className={CAPTION}>Due this week</p>
             {onContinue && (
@@ -268,21 +254,6 @@ export default function StudentHome({
           )}
         </section>
 
-        {/* Recitation from the teacher */}
-        {recitationPrompt && (
-          <section className={`${CARD} p-5`}>
-            <p className={CAPTION}>Recitation</p>
-            <p className="mt-1 font-medium text-[var(--mq-ink)]">
-              {recitationPrompt.kind === 'reviewed' ? 'Your teacher has reviewed your reading' : 'A passage is waiting for you'}
-            </p>
-            <p className="mt-0.5 text-sm text-[var(--mq-ink-faint)]">
-              {recitationPrompt.kind === 'reviewed' ? 'See your grade and feedback.' : 'Record it and send it to your teacher.'}
-            </p>
-            <button onClick={onOpenRecitation} className={`${BTN_PRIMARY} mt-4`}>
-              <Mic className="h-4 w-4" /> {recitationPrompt.kind === 'reviewed' ? 'See feedback' : 'Open recitation'}
-            </button>
-          </section>
-        )}
       </div>
     </div>
   );

@@ -5,7 +5,8 @@ import { PROGRAMS } from '../../../config/programs';
 import { ClassLinkCard, SubscribeModal } from '../../schedule/ClassCalendar';
 import TeacherHours from '../../schedule/TeacherHours';
 import TeacherLessons from '../TeacherLessons';
-import RecitationAssignments from '../../admin/RecitationAssignments';
+import RecordingReview from '../RecordingReview';
+import { recordingLabel } from '../../../services/teacherOverview';
 import AdabGuide from '../../common/AdabGuide';
 import PhoneScreen, { Caption, Group, Row } from '../../student/phone/PhoneScreen';
 import { InstallPage } from '../../student/phone/PhoneMe';
@@ -113,13 +114,13 @@ export function GradeScreen({ rec, waiting, teacherId, onOpen, onBack }) {
   const next = waiting.find((r) => r.id !== rec.id);
   return (
     <PhoneScreen title={rec.student?.full_name || 'Student'} onBack={onBack}>
-      <p className="px-4 pt-3 text-xs text-gray-500">{short(rec.program_id)} · {rec.passage}</p>
-      <div className="p-4"><RecitationAssignments key={rec.id} student={{ id: rec.student_id, ...rec.student }} program={rec.program_id} teacherId={teacherId} /></div>
+      <p className="px-4 pt-3 text-xs text-gray-500">{short(rec.program_id)} · {recordingLabel(rec)}</p>
+      <div className="p-4"><RecordingReview key={rec.id} recId={rec.id} teacherId={teacherId} showTitle={false} /></div>
       {!stillWaiting && (
         <div className="sticky bottom-0 border-t border-gray-200 bg-white px-4 py-3">
           {next ? (
             <button onClick={() => onOpen(next)} className="w-full rounded-lg bg-wine-700 py-2.5 text-sm font-semibold text-white">
-              Next: {next.student?.full_name} · {next.passage} →
+              Next: {next.student?.full_name} · {recordingLabel(next)} →
             </button>
           ) : (
             <button onClick={onBack} className="w-full rounded-lg border border-gray-300 py-2.5 text-sm font-medium">All graded. Back to the list</button>
