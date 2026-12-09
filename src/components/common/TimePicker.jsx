@@ -30,6 +30,7 @@ export default function TimePicker({ value, onChange, step = 30, from = 6 * 60, 
   const menu = useRef(null);
   const list = useRef(null);
   const input = useRef(null);
+  const scrolled = useRef(false); // opened at the chosen time already
 
   const times = useMemo(() => {
     const out = [];
@@ -61,7 +62,9 @@ export default function TimePicker({ value, onChange, step = 30, from = 6 * 60, 
   // when there is more room above.
   useLayoutEffect(() => {
     if (!open) return undefined;
-    const place = () => {
+    const place = (e) => {
+      // Scrolling the list itself does not move the menu.
+      if (e && menu.current?.contains(e.target)) return;
       const r = ref.current?.getBoundingClientRect();
       if (!r) return;
       const below = window.innerHeight - r.bottom - 8;
@@ -80,13 +83,16 @@ export default function TimePicker({ value, onChange, step = 30, from = 6 * 60, 
     return () => { window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); };
   }, [open]);
 
-  // Open scrolled to the chosen (or typed) time.
+  // Open scrolled to the chosen time once; after that, only typing moves the
+  // list, so the user can scroll freely.
   useEffect(() => {
-    if (!open || !near) return;
-    list.current?.querySelector(`[data-t="${near}"]`)?.scrollIntoView({ block: typed ? 'nearest' : 'center' });
+    if (!open || !near || !list.current) return;
+    if (!typed && scrolled.current) return;
+    list.current.querySelector(`[data-t="${near}"]`)?.scrollIntoView({ block: typed ? 'nearest' : 'center' });
+    scrolled.current = true;
   }, [open, near, typed, pos]);
 
-  const show = () => { setText(''); setOpen(true); setTimeout(() => input.current?.focus(), 0); };
+  const show = () => { setText(''); scrolled.current = false; setOpen(true); setTimeout(() => input.current?.focus(), 0); };
   const choose = (t) => { if (t) onChange(t); setOpen(false); };
   const jump = (p) => {
     const first = times.find((t) => toMinutes(t) >= p.from);
