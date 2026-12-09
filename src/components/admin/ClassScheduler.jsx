@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { supabase, teachers, teacherAssignments } from '../../services/supabase';
+import { supabase, teachers } from '../../services/supabase';
 import { PROGRAMS } from '../../config/programs';
 import { Segmented, SelectMenu } from '../common/Picker';
 import { datedSchedules, weeksPerYear } from '../../services/courseItems';
+import { createTimetable } from '../../services/timetable';
+import PlacementBoard from '../schedule/PlacementBoard';
+import { slotsLabel } from '../../services/availability';
 import { PageHead, TableCard, Pill, Modal } from '../staff/ui';
 import { BTN, BTN_2, BTN_SM, CARD, INPUT, LABEL, SEARCH, THEAD } from '../staff/styles';
 
@@ -45,7 +48,8 @@ export default function ClassScheduler() {
   const [assigned, setAssigned] = useState({}); // `${student}:${program}` -> assignment
   const [teacherList, setTeacherList] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('needs');
+  const [view, setView] = useState('place');
+  const [tab, setTab] = useState('all');
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(null); // student id
   const [week, setWeek] = useState(null); // this week's classes for everyone
@@ -53,7 +57,7 @@ export default function ClassScheduler() {
   const load = useCallback(async () => {
     const [s, first, a, t] = await Promise.all([
       supabase.from('students')
-        .select('id, full_name, email, student_id, status, timezone, preferred_days, preferred_times, availability_notes, enrollments(id, program, status, preferred_days, preferred_times, timezone, availability_notes)')
+        .select('id, full_name, email, student_id, status, gender, timezone, preferred_slots, preferred_days, preferred_times, availability_notes, enrollments(id, program, status, created_at, preferred_days, preferred_times, timezone, availability_notes)')
         .eq('status', 'enrolled').order('full_name'),
       // One row per timetable: the first main class.
       supabase.from('class_schedules').select('student_id, program').eq('academic_year', 1).eq('week_number', 1).eq('class_type', 'main'),
@@ -71,6 +75,7 @@ export default function ClassScheduler() {
 
   const needs = useCallback((p) => p.enrollments.some((e) => !hasTable.has(`${p.id}:${e.program}`)), [hasTable]);
   const needCount = people.filter(needs).length;
+  const waitingCount = people.reduce((n, p) => n + p.enrollments.filter((e) => !hasTable.has(`${p.id}:${e.program}`)).length, 0);
   const list = people.filter((p) => (tab === 'needs' ? needs(p) : true))
     .filter((p) => { const t = q.trim().toLowerCase(); return !t || p.full_name?.toLowerCase().includes(t) || p.email?.toLowerCase().includes(t); });
 
@@ -101,8 +106,15 @@ export default function ClassScheduler() {
 
   return (
     <>
-      <PageHead title="Scheduling" sub="Weekly class times for each student. Teachers and students see them in their portals." />
+      <PageHead title="Scheduling" sub="Place new students with a teacher and weekly class times. Teachers and students see them in their portals and calendars.">
+        <Segmented size="sm" value={view} onChange={setView} ariaLabel="View"
+          options={[{ value: 'place', label: `Place students · ${waitingCount}` }, { value: 'manage', label: 'Timetables' }]} />
+      </PageHead>
 
+      {view === 'place' ? (loading ? <p className="mt-6 text-sm text-gray-500">Loading…</p> : (
+        <PlacementBoard people={people} hasTable={hasTable} assigned={assigned} teacherList={teacherList}
+          onPlaced={async () => { await refresh(); loadWeek(); }} onReschedule={() => setView('manage')} />
+      )) : (
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
         <div className={`${CARD} self-start overflow-hidden`}>
           <div className="space-y-2 border-b border-gray-100 p-3">
@@ -173,6 +185,7 @@ export default function ClassScheduler() {
           </TableCard>
         </div>
       </div>
+      )}
     </>
   );
 }
@@ -229,8 +242,14 @@ function StudentTimetable({ student: p, hasTable, assigned, teacherList, onChang
 
       {(avail.preferred_days?.length > 0 || avail.preferred_times?.length > 0 || avail.availability_notes) && (
         <div className="mt-4 space-y-1 rounded-md bg-gray-50 p-3 text-xs text-gray-600">
-          {avail.preferred_days?.length > 0 && <p><span className="font-medium text-gray-900">Days:</span> {avail.preferred_days.join(', ')}</p>}
-          {avail.preferred_times?.length > 0 && <p><span className="font-medium text-gray-900">Times:</span> {avail.preferred_times.map(slot).join('; ')}</p>}
+          {p.preferred_slots?.length > 0 ? (
+            <p><span className="font-medium text-gray-900">Prefers:</span> {slotsLabel(p.preferred_slots, { max: 28 })} ({p.timezone || 'Pacific/Auckland'} time)</p>
+          ) : (
+            <>
+              {avail.preferred_days?.length > 0 && <p><span className="font-medium text-gray-900">Days:</span> {avail.preferred_days.join(', ')}</p>}
+              {avail.preferred_times?.length > 0 && <p><span className="font-medium text-gray-900">Times:</span> {avail.preferred_times.map(slot).join('; ')}</p>}
+            </>
+          )}
           {avail.availability_notes && <p><span className="font-medium text-gray-900">Notes:</span> {avail.availability_notes}</p>}
         </div>
       )}
@@ -297,26 +316,12 @@ function CreateForm({ student, program, assignment, teacherList, onDone }) {
     if (!f.mainDay || !f.mainTime || !f.shortDay || !f.shortTime) { toast.error('Choose days and times for both classes'); return; }
     setBusy(true);
     try {
-      const { data: existing } = await supabase.from('class_schedules').select('id').eq('student_id', student.id).eq('program', program).limit(1);
-      if (existing?.length) throw new Error('A timetable already exists for this program');
-      const rows = [];
-      for (let y = 1; y <= years; y += 1) {
-        for (let w = 1; w <= perYear; w += 1) {
-          const base = { student_id: student.id, program, academic_year: y, week_number: w, meeting_link: f.link || null, status: 'scheduled' };
-          rows.push({ ...base, class_type: 'main', day_of_week: f.mainDay, class_time: f.mainTime });
-          rows.push({ ...base, class_type: 'short', day_of_week: f.shortDay, class_time: f.shortTime });
-        }
-      }
-      for (let i = 0; i < rows.length; i += 100) {
-        const { error } = await supabase.from('class_schedules').insert(rows.slice(i, i + 100));
-        if (error) throw error;
-      }
-      if (f.teacher && f.teacher !== assignment?.teacher_id) {
-        if (assignment) await teacherAssignments.remove(assignment.id);
-        const { error } = await teacherAssignments.assign(f.teacher, student.id, program, assignment ? 'Reassigned from another teacher' : null);
-        if (error) toast.warning('Timetable created, but the teacher could not be assigned');
-      }
-      toast.success(`Timetable created: ${rows.length} classes`);
+      const { count, assignError } = await createTimetable({
+        studentId: student.id, program, teacherId: f.teacher, link: f.link, assignment,
+        main: { day: f.mainDay, time: f.mainTime }, short: { day: f.shortDay, time: f.shortTime },
+      });
+      if (assignError) toast.warning('Timetable created, but the teacher could not be assigned');
+      toast.success(`Timetable created: ${count} classes`);
       onDone();
     } catch (e) {
       console.error(e);

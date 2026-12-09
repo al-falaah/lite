@@ -5,6 +5,7 @@ import { applications, supabaseUrl, supabaseAnonKey } from '../../services/supab
 import { useAuth } from '../../context/AuthContext';
 import { Segmented } from '../common/Picker';
 import { PROGRAMS } from '../../config/programs';
+import { slotsLabel } from '../../services/availability';
 
 // Registrar: applications table with the selected application in a side panel.
 // Approving creates the student record and emails payment instructions
@@ -198,7 +199,13 @@ function Panel({ app, userId, onClose, onDone }) {
               </div>
             ))}
           </dl>
-          {app.preferred_times?.length > 0 && (
+          {app.preferred_slots?.length > 0 ? (
+            <div>
+              <p className="mb-1.5 font-medium">Preferred times</p>
+              <p className="text-gray-700">{slotsLabel(app.preferred_slots, { max: 28 })}</p>
+              <p className="text-xs text-gray-500">In {app.timezone || 'Pacific/Auckland'} time</p>
+            </div>
+          ) : app.preferred_times?.length > 0 && (
             <div>
               <p className="mb-1.5 font-medium">Preferred times</p>
               <ul className="space-y-1 text-gray-700">{app.preferred_times.map((t, i) => <li key={i}>{slot(t)}</li>)}</ul>
