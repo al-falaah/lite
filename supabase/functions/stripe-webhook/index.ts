@@ -230,7 +230,23 @@ serve(async (req) => {
         }
       }
 
-      const { data: enrollmentData, error: enrollmentError } = await supabaseClient
+      // Never two active enrolments in one program: if there is one already
+      // (e.g. two checkouts paid), record this payment against it.
+      const { data: existingEnrollment } = await supabaseClient
+        .from('enrollments')
+        .select('*')
+        .eq('student_id', studentId)
+        .eq('program', program)
+        .eq('status', 'active')
+        .limit(1)
+        .maybeSingle()
+      if (existingEnrollment) {
+        console.error(`Student ${studentId} already has an active ${program} enrolment (${existingEnrollment.id}); recording session ${session.id} against it. Check for a double payment.`)
+      }
+
+      const { data: enrollmentData, error: enrollmentError } = existingEnrollment
+        ? { data: existingEnrollment, error: null }
+        : await supabaseClient
         .from('enrollments')
         .insert({
           student_id: studentId,

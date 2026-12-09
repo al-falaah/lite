@@ -3,11 +3,14 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import Stripe from 'https://esm.sh/stripe@14.21.0'
 import { PROGRAMS, PROGRAM_IDS, getProgram, isValidProgram } from '../_shared/programs.ts'
+import { authorize } from '../_shared/auth.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -43,6 +46,32 @@ serve(async (req) => {
         JSON.stringify({ error: `No student found for: ${email}` }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
+    }
+
+    const currentProgram = program || PROGRAM_IDS.ESSENTIALS
+    if (!isValidProgram(currentProgram)) {
+      return json({ error: `Invalid program: ${currentProgram}` }, 400)
+    }
+
+    // A student who already has an account pays while signed in as
+    // themselves, so nobody can start a payment in their name.
+    if (student.auth_user_id) {
+      const auth = await authorize(req, { user: true })
+      if (!auth.ok || auth.caller.kind !== 'user' || auth.caller.id !== student.auth_user_id) {
+        return json({ error: 'Sign in to your student account to pay for a program.' }, 403)
+      }
+    }
+
+    // Not twice: refuse if already enrolled in this program.
+    const { data: current } = await supabaseClient
+      .from('enrollments')
+      .select('id')
+      .eq('student_id', student.id)
+      .eq('program', currentProgram)
+      .eq('status', 'active')
+      .limit(1)
+    if (current?.length) {
+      return json({ error: `You are already enrolled in ${getProgram(currentProgram)?.name || currentProgram}.` }, 409)
     }
 
     const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
@@ -86,15 +115,6 @@ serve(async (req) => {
     }
 
     const appUrl = Deno.env.get('APP_URL') || 'https://tftmadrasah.nz'
-    const currentProgram = program || PROGRAM_IDS.ESSENTIALS
-
-    // Validate program
-    if (!isValidProgram(currentProgram)) {
-      return new Response(
-        JSON.stringify({ error: `Invalid program: ${currentProgram}` }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
 
     // Get program config
     const programConfig = getProgram(currentProgram)!
