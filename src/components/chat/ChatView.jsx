@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ArrowLeft, Send } from 'lucide-react';
 import { PROGRAMS } from '../../config/programs';
+import useBackClose from '../../hooks/useBackClose';
 import { deleteMessage, loadMessages, loadThreads, markRead, pairKey, sendMessage, subscribeMessages } from '../../services/chat';
 
 // Chat between a student and their teacher. Conversation list on the left,
@@ -29,7 +30,9 @@ const listTime = (s) => {
 };
 const DELETE_MS = 5 * 60 * 1000;
 
-export default function ChatView({ side, openStudentId = null, onRead, className = 'h-[calc(100vh-11rem)] min-h-[420px]' }) {
+// phoneFull: on a phone the open conversation covers the whole screen
+// (tab bar included) and the back gesture returns to the list.
+export default function ChatView({ side, openStudentId = null, onRead, phoneFull = false, onThreadChange, className = 'h-[calc(100vh-11rem)] min-h-[420px]' }) {
   const [threads, setThreads] = useState(null);
   const [openKey, setOpenKey] = useState(null);
   const [q, setQ] = useState('');
@@ -60,6 +63,17 @@ export default function ChatView({ side, openStudentId = null, onRead, className
   useEffect(() => subscribeMessages(() => refresh()), [refresh]);
 
   const open = threads?.find((t) => pairKey(t) === openKey) || null;
+  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && !window.matchMedia('(min-width: 768px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const on = () => setPhone(!mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  const full = phoneFull && phone && !!open;
+  useBackClose(full, () => setOpenKey(null));
+  useEffect(() => { onThreadChange?.(full); }, [full, onThreadChange]);
+  useEffect(() => () => onThreadChange?.(false), [onThreadChange]);
   const shown = (threads || []).filter((t) => !q.trim() || t.other_name?.toLowerCase().includes(q.trim().toLowerCase()));
   const who = side === 'teacher' ? 'students' : 'teachers';
 
@@ -102,7 +116,7 @@ export default function ChatView({ side, openStudentId = null, onRead, className
       </aside>
 
       {open ? (
-        <Conversation key={openKey} thread={open} side={side} onBack={() => setOpenKey(null)}
+        <Conversation key={openKey} thread={open} side={side} full={full} onBack={() => setOpenKey(null)}
           onChanged={refresh} onRead={() => { refresh(); onRead?.(); }} />
       ) : (
         <div className="hidden flex-1 items-center justify-center text-gray-400 lg:flex">Choose a conversation</div>
@@ -111,7 +125,7 @@ export default function ChatView({ side, openStudentId = null, onRead, className
   );
 }
 
-function Conversation({ thread, side, onBack, onChanged, onRead }) {
+function Conversation({ thread, side, full, onBack, onChanged, onRead }) {
   const [messages, setMessages] = useState(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -177,9 +191,10 @@ function Conversation({ thread, side, onBack, onChanged, onRead }) {
 
   let lastDay = '';
   return (
-    <section className="flex min-w-0 flex-1 flex-col">
+    <section className={full ? 'fixed inset-x-0 top-0 z-50 flex h-[100dvh] flex-col bg-white' : 'flex min-w-0 flex-1 flex-col'}
+      style={full ? { paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' } : undefined}>
       <header className="flex items-center gap-3 border-b border-gray-200 px-4 py-3">
-        <button onClick={onBack} className="-ml-1 rounded p-1 text-gray-500 hover:bg-gray-100 lg:hidden" aria-label="Back to conversations"><ArrowLeft className="h-4 w-4" /></button>
+        <button onClick={onBack} className="-ml-1 rounded p-1 text-gray-500 hover:bg-gray-100 lg:hidden" aria-label="Back to conversations"><ArrowLeft className={full ? 'h-5 w-5' : 'h-4 w-4'} /></button>
         <div className="min-w-0">
           <p className="truncate font-semibold">{thread.other_name}</p>
           <p className="text-xs text-gray-500">{side === 'student' ? 'Your teacher · ' : ''}{(thread.programs || []).map(short).join(', ')}</p>

@@ -62,6 +62,8 @@ export default function StudentHome({
   onContinue,
   onOpenClasses,
   onOpenRecitation,
+  compact = false, // phone layout
+  onSwitch, // phone: change program (shown with 2+ programs)
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -79,6 +81,87 @@ export default function StudentHome({
   const cd = next ? countdown(next.start, next.minutes, now) : null;
 
   const pct = mastery?.pct ?? 0;
+
+  // Phone: next class, then this week's work as ruled rows. Nothing else.
+  if (compact) {
+    return (
+      <div className="-mx-4 sm:-mx-6">
+        <div className="px-4">
+          <p className="text-sm text-[var(--mq-ink-faint)]">Assalāmu ʿalaykum</p>
+          <h1 className="text-2xl font-semibold leading-tight tracking-tight text-[var(--mq-ink)]">{firstName || 'Student'}</h1>
+          {contextInfo && (
+            <p className="mt-1 text-sm text-[var(--mq-ink-faint)]">
+              {contextInfo.programName} · Week {contextInfo.currentWeek} of {contextInfo.totalWeeks}
+              {onSwitch && <button onClick={onSwitch} className="ml-2 font-medium text-[var(--mq-accent)] mashq-focus">Switch</button>}
+            </p>
+          )}
+        </div>
+
+        <p className="px-4 pb-1.5 pt-5 text-[11px] font-semibold uppercase tracking-wider text-[var(--mq-ink-faint)]">Next class</p>
+        <div className="mx-4 rounded-xl border border-[var(--mq-rule)] bg-white p-4">
+          {next ? (
+            <>
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-[15px] font-semibold text-[var(--mq-ink)]">{dayLabel(next.start, now)}, {timeLabel(next.start)}</p>
+                {cd && <span className={`flex-none text-xs font-medium ${cd.live ? 'text-green-700' : 'text-[var(--mq-ink-faint)]'}`}>{cd.text}</span>}
+              </div>
+              <p className="text-sm text-[var(--mq-ink-faint)]">{classLabel(next)} · {next.minutes >= 60 ? `${next.minutes / 60} hour${next.minutes > 60 ? 's' : ''}` : `${next.minutes} min`}</p>
+              {next.meeting_link && (
+                <a href={joinUrl(next.meeting_link)} target="_blank" rel="noopener noreferrer" className={`${BTN_PRIMARY} mt-3 w-full rounded-lg py-2.5`}>
+                  <Video className="h-4 w-4" /> Join class
+                </a>
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-[var(--mq-ink-soft)]">No upcoming class yet. Your teacher will add it.</p>
+          )}
+        </div>
+
+        <p className="px-4 pb-1.5 pt-5 text-[11px] font-semibold uppercase tracking-wider text-[var(--mq-ink-faint)]">Due this week</p>
+        <ul className="divide-y divide-[var(--mq-rule)] border-y border-[var(--mq-rule)] bg-white">
+          {recitationPrompt && (
+            <li>
+              <button onClick={onOpenRecitation} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-[var(--mq-paper-tint)] mashq-focus">
+                <Mic className="h-5 w-5 flex-none text-[var(--mq-accent)]" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] text-[var(--mq-ink)]">{recitationPrompt.kind === 'reviewed' ? 'Your recitation was reviewed' : 'Recitation from your teacher'}</span>
+                  <span className="block text-xs text-[var(--mq-ink-faint)]">{recitationPrompt.kind === 'reviewed' ? 'See your grade and feedback' : 'Record it and send it'}</span>
+                </span>
+                <ArrowRight className="h-4 w-4 flex-none text-gray-300" />
+              </button>
+            </li>
+          )}
+          {dueItems.length === 0 && !recitationPrompt && (
+            <li className="px-4 py-3 text-sm text-[var(--mq-ink-faint)]">Nothing due in the next 7 days.</li>
+          )}
+          {dueItems.slice(0, 6).map(({ item, date }) => {
+            const overdue = date < new Date(now);
+            return (
+              <li key={item.id}>
+                <button onClick={() => onOpenItem?.(item.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-[var(--mq-paper-tint)] mashq-focus">
+                  <span className="h-5 w-5 flex-none rounded-full border-[1.5px] border-gray-300" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] text-[var(--mq-ink)]" dir="auto">{item.title}</span>
+                    <span className={`block text-xs ${overdue ? 'font-medium text-red-700' : 'text-[var(--mq-ink-faint)]'}`}>
+                      {item.week_number ? `Week ${item.week_number} · ` : ''}{overdue ? 'Overdue · ' : 'Due '}{fmtDue(date)}
+                    </span>
+                  </span>
+                  <ArrowRight className="h-4 w-4 flex-none text-gray-300" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {onContinue && (
+          <div className="px-4 pt-4">
+            <button onClick={onContinue} className="inline-flex items-center gap-1 text-sm font-medium text-[var(--mq-accent)] mashq-focus">
+              Continue lessons <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

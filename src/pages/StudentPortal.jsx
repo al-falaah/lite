@@ -27,6 +27,10 @@ import StudentReferrals from '../components/student/StudentReferrals';
 import { isAdult } from '../services/referrals';
 import * as M from '../design/mashq';
 import StudentHome from '../components/student/StudentHome';
+import PhoneClasses from '../components/student/phone/PhoneClasses';
+import PhoneScreen from '../components/student/phone/PhoneScreen';
+import { MeList, SettingsPage, ProgramsPage, CertificatesPage, InstallPage } from '../components/student/phone/PhoneMe';
+import useKeyboardOpen from '../hooks/useKeyboardOpen';
 import Brand from '../components/common/Brand';
 import { RequestProgramModal, RequestList } from '../components/student/ProgramRequests';
 import { openRequests } from '../utils/programRequests';
@@ -182,6 +186,9 @@ const StudentPortal = () => {
   const [programRequests, setProgramRequests] = useState([]);
   const [showRequest, setShowRequest] = useState(false);
   const [showAdab, setShowAdab] = useState(false);
+  // Phone: a full-screen page opened from Me (settings, programs, …)
+  const [phonePage, setPhonePage] = useState(null);
+  const [chatThreadOpen, setChatThreadOpen] = useState(false);
   const [settingsLoading, setSettingsLoading] = useState(false);
   const [settingsFormData, setSettingsFormData] = useState({
     full_name: '',
@@ -453,7 +460,8 @@ const StudentPortal = () => {
       full_name: student.full_name || '',
       phone: student.phone || '',
     });
-    setShowSettingsModal(true);
+    if (isDesktop) setShowSettingsModal(true);
+    else setPhonePage('settings');
   };
 
   const handleUpdateProfile = async () => {
@@ -487,8 +495,9 @@ const StudentPortal = () => {
       };
       setStudent(updatedStudent);
 
-      toast.success('Profile updated successfully!');
+      toast.success('Profile updated');
       setShowSettingsModal(false);
+      setPhonePage(null);
       setSettingsLoading(false);
     } catch (err) {
       console.error('Error updating profile:', err);
@@ -604,6 +613,14 @@ const StudentPortal = () => {
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
+  const keyboardOpen = useKeyboardOpen();
+
+  // Phone has a Me tab and keeps Refer under it; desktop has neither change.
+  useEffect(() => {
+    if (isDesktop && activeTab === 'me') setActiveTab('home');
+    if (isDesktop) setPhonePage(null);
+    if (!isDesktop && activeTab === 'referrals') { setActiveTab('me'); setPhonePage('referrals'); }
+  }, [isDesktop, activeTab]);
 
   if (shouldRedirect) {
     return <Navigate to="/login" replace />;
@@ -634,6 +651,20 @@ const StudentPortal = () => {
     // Referral program: hidden until the student turns 18.
     ...(isAdult(student?.date_of_birth) ? [{ id: 'referrals', label: 'Refer', icon: Gift }] : []),
   ];
+
+  // Phone: five tabs. Tests live inside Lessons; Refer, settings and the
+  // rest live under Me.
+  const PHONE_TABS = [
+    { id: 'home', label: 'Home', icon: Home },
+    { id: 'classes', label: 'Classes', icon: CalendarDays },
+    { id: 'lessons', label: 'Lessons', icon: BookMarked, also: ['assessment'] },
+    { id: 'messages', label: 'Chat', icon: MessageCircle, badge: chatUnread.count },
+    { id: 'me', label: 'Me', icon: User, also: ['referrals'] },
+  ];
+  const phoneTab = PHONE_TABS.find((t) => t.id === activeTab || t.also?.includes(activeTab)) || PHONE_TABS[0];
+  const showTabBar = !isDesktop && !immersive && !keyboardOpen && !phonePage && !chatThreadOpen;
+  const activeEnrollments = enrollments.filter((e) => e.status === 'active');
+  const homeEnrollment = activeEnrollments.find((e) => e.program === activeProgram) || activeEnrollments[0];
 
   return (
     <div className={`${M.MASHQ_ROOT} min-h-screen`}>
@@ -693,7 +724,6 @@ const StudentPortal = () => {
             )}
           </div>
         );
-        const currentTab = TABS.find(t => t.id === activeTab) || TABS[0];
         if (immersive) return null;
         return isDesktop ? (
           /* Desktop sidebar */
@@ -723,25 +753,22 @@ const StudentPortal = () => {
             </div>
           </aside>
         ) : (
-          /* Phone top bar */
-          <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-[var(--mq-rule)] bg-white px-4">
-            <Link to="/" className="flex items-center gap-2.5 mashq-focus">
-              <img src="/favicon-wine.svg" alt="The FastTrack Madrasah" className="h-7 w-7" />
-              <span className="text-sm font-semibold text-[var(--mq-ink)]">{currentTab.label}</span>
-            </Link>
-            <span className="flex items-center gap-1">
-              <button onClick={() => setShowAdab(true)} aria-label="Ādāb al-Ṭālib: student etiquette" title="Ādāb al-Ṭālib" className="rounded-md p-2 text-[var(--mq-ink-soft)] hover:bg-[var(--mq-paper-tint)] mashq-focus">
+          /* Phone top bar: the screen's name; Ādāb on Home */
+          <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-[var(--mq-rule)] bg-white px-4"
+            style={{ paddingTop: 'env(safe-area-inset-top, 0px)', height: 'calc(3.5rem + env(safe-area-inset-top, 0px))' }}>
+            <h1 className="text-[17px] font-semibold text-[var(--mq-ink)]">{phoneTab.label}</h1>
+            {phoneTab.id === 'home' && (
+              <button onClick={() => setShowAdab(true)} aria-label="Ādāb al-Ṭālib: student etiquette" title="Ādāb al-Ṭālib" className="-mr-2 rounded-md p-2 text-[var(--mq-accent)] hover:bg-[var(--mq-paper-tint)] mashq-focus">
                 <ScrollText className="h-5 w-5" />
               </button>
-              {accountMenu(false)}
-            </span>
+            )}
           </header>
         );
       })()}
 
       <div className={!immersive && isDesktop ? 'pl-64' : ''}>
       {/* Program switcher — only when enrolled in more than one program */}
-      {!immersive && enrollments.length > 1 && (
+      {!immersive && isDesktop && enrollments.length > 1 && (
         <div className="border-b border-[var(--mq-rule)] bg-white">
           <div className={`${M.CONTAINER} py-2.5 flex items-center gap-3 overflow-x-auto`}>
             <span className="flex-shrink-0 text-sm text-[var(--mq-ink-faint)]">Program</span>
@@ -834,13 +861,15 @@ const StudentPortal = () => {
                     onContinue={enrollment && contextInfo ? () => { setActiveTab('lessons'); setResumeSignal(n => n + 1); } : null}
                     onOpenClasses={() => setActiveTab('classes')}
                     onOpenRecitation={() => { setActiveTab('lessons'); setRecitationSignal(n => n + 1); }}
+                    compact={!isDesktop}
+                    onSwitch={enrollments.length > 1 ? () => setPhonePage('programs') : undefined}
                   />
                 </div>
               );
             })()}
 
             {/* Certificates — shown only once earned; sealed leaves of the sheet */}
-            {certificates.length > 0 && (
+            {isDesktop && certificates.length > 0 && (
               <Sheet className="mb-6">
                 <div className="flex items-baseline justify-between mb-4">
                   <SpecLabel>Certificates earned</SpecLabel>
@@ -868,8 +897,8 @@ const StudentPortal = () => {
               </Sheet>
             )}
 
-            {/* Install app — a marginal note on the sheet */}
-            <Sheet>
+            {/* Install app — a marginal note on the sheet (phone: under Me) */}
+            {isDesktop && <Sheet>
               <div className="flex items-baseline justify-between mb-3">
                 <div>
                   <h2 className="font-sans font-semibold text-[var(--mq-ink)]">Get the mobile app</h2>
@@ -886,11 +915,22 @@ const StudentPortal = () => {
                   <dd className="text-[var(--mq-ink)] mt-1.5">Chrome → <span className="text-[var(--mq-ink-soft)]">⋮ menu</span> → <strong className="font-semibold">Install app</strong></dd>
                 </div>
               </dl>
-            </Sheet>
+            </Sheet>}
           </div>
 
           {/* === CLASSES TAB === */}
           <div className={activeTab !== 'classes' ? 'hidden' : ''}>
+            {!isDesktop ? (
+              homeEnrollment ? (
+                <PhoneClasses
+                  schedules={schedules}
+                  program={homeEnrollment.program}
+                  summary={(() => { const c = getProgramContextInfo(homeEnrollment, schedules); return c ? `${c.programName} · Week ${c.currentWeek} of ${c.totalWeeks}` : null; })()}
+                />
+              ) : (
+                <p className="py-10 text-center text-sm text-[var(--mq-ink-faint)]">Your classes appear here once you are enrolled.</p>
+              )
+            ) : (<>
             <div className="flex items-baseline justify-between mb-5">
               <div>
                 <SpecLabel>Timetable</SpecLabel>
@@ -1141,7 +1181,18 @@ const StudentPortal = () => {
               );
             })}
             </div>
+            </>)}
           </div>
+
+          {/* Phone: Lessons and Tests share one tab */}
+          {!isDesktop && (activeTab === 'lessons' || activeTab === 'assessment') && (
+            <div className="-mt-2 flex rounded-lg bg-[var(--mq-paper-tint)] p-0.5 text-sm" role="radiogroup" aria-label="Lessons or tests">
+              {[['lessons', 'Weekly work'], ['assessment', 'Tests']].map(([v, l]) => (
+                <button key={v} type="button" role="radio" aria-checked={activeTab === v} onClick={() => setActiveTab(v)}
+                  className={`flex-1 rounded-md py-1.5 mashq-focus ${activeTab === v ? 'bg-white font-semibold text-[var(--mq-ink)] shadow-sm' : 'text-[var(--mq-ink-soft)]'}`}>{l}</button>
+              ))}
+            </div>
+          )}
 
           {/* === LESSONS TAB === */}
           <div className={activeTab !== 'lessons' ? 'hidden' : ''}>
@@ -1175,7 +1226,7 @@ const StudentPortal = () => {
               const activeWeek = enrollment ? getActiveWeekForEnrollment(enrollment) : null;
               return (
                 <div className="mx-auto max-w-4xl">
-                  <div className="mb-6">
+                  <div className={isDesktop ? 'mb-6' : 'hidden'}>
                     <h1 className="text-xl sm:text-2xl font-semibold text-[var(--mq-ink)] tracking-[-0.01em]">Assessment</h1>
                     <p className="text-sm text-[var(--mq-ink-faint)] mt-1">
                       {enrollment && active.length > 1 ? `${getProgramName(enrollment.program)} · ` : ''}Milestone tests, final exam, lesson quizzes and certificate.
@@ -1198,21 +1249,40 @@ const StudentPortal = () => {
 
           {/* === CHAT TAB === */}
           <div className={activeTab !== 'messages' ? 'hidden' : ''}>
-            <div className="mb-5">
-              <h1 className="text-xl sm:text-2xl font-semibold text-[var(--mq-ink)] tracking-[-0.01em]">Chat</h1>
-              <p className="text-sm text-[var(--mq-ink-faint)] mt-1">Messages with your teacher.</p>
-            </div>
-            {activeTab === 'messages' && <ChatView side="student" onRead={chatUnread.refresh} className="h-[calc(100dvh-15rem)] min-h-[380px] lg:h-[calc(100vh-12rem)]" />}
+            {isDesktop && (
+              <div className="mb-5">
+                <h1 className="text-xl sm:text-2xl font-semibold text-[var(--mq-ink)] tracking-[-0.01em]">Chat</h1>
+                <p className="text-sm text-[var(--mq-ink-faint)] mt-1">Messages with your teacher.</p>
+              </div>
+            )}
+            {activeTab === 'messages' && (
+              <ChatView side="student" onRead={chatUnread.refresh} phoneFull onThreadChange={setChatThreadOpen}
+                className={isDesktop ? 'h-[calc(100vh-12rem)] min-h-[380px]' : '-mx-4 -mt-6 !rounded-none !border-0 h-auto'} />
+            )}
           </div>
 
           {/* === REFERRALS TAB === */}
-          <div className={activeTab !== 'referrals' ? 'hidden' : ''}>
+          <div className={activeTab !== 'referrals' || !isDesktop ? 'hidden' : ''}>
             <div className="mb-5">
               <h1 className="text-xl sm:text-2xl font-semibold text-[var(--mq-ink)] tracking-[-0.01em]">Referrals</h1>
               <p className="text-sm text-[var(--mq-ink-faint)] mt-1">Your code, your referrals and what you are owed.</p>
             </div>
-            {activeTab === 'referrals' && isAdult(student?.date_of_birth) && <StudentReferrals />}
+            {activeTab === 'referrals' && isDesktop && isAdult(student?.date_of_birth) && <StudentReferrals />}
           </div>
+
+          {/* === ME (phone) === */}
+          {!isDesktop && activeTab === 'me' && (
+            <MeList
+              student={student}
+              programLabel={activeEnrollments.length > 1 ? `${activeEnrollments.length}` : (homeEnrollment ? (PROGRAMS[homeEnrollment.program]?.shortName || getProgramName(homeEnrollment.program)) : null)}
+              certCount={certificates.length}
+              adult={isAdult(student?.date_of_birth)}
+              onOpen={(page) => (page === 'settings' ? handleOpenSettings() : setPhonePage(page))}
+              onClassTimes={() => setShowClassTimes(true)}
+              onAdab={() => setShowAdab(true)}
+              onLogout={handleLogout}
+            />
+          )}
         </div>
         )}
       </div>
@@ -1221,12 +1291,12 @@ const StudentPortal = () => {
 
       {/* Phone bottom tabs */}
       <div
-        className={`fixed bottom-0 left-0 right-0 bg-white border-t border-[var(--mq-rule)] z-40 ${immersive || isDesktop ? 'hidden' : ''}`}
+        className={`fixed bottom-0 left-0 right-0 bg-white border-t border-[var(--mq-rule)] z-40 ${showTabBar ? '' : 'hidden'}`}
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         <div className="flex justify-around items-stretch px-1">
-          {TABS.map((tab) => {
-            const on = activeTab === tab.id;
+          {PHONE_TABS.map((tab) => {
+            const on = phoneTab.id === tab.id;
             return (
               <button
                 key={tab.id}
@@ -1242,6 +1312,24 @@ const StudentPortal = () => {
           })}
         </div>
       </div>
+
+      {/* Phone: full-screen pages opened from Me */}
+      {!isDesktop && phonePage === 'settings' && (
+        <SettingsPage student={student} form={settingsFormData} setForm={setSettingsFormData} saving={settingsLoading}
+          onSave={handleUpdateProfile} onBack={() => setPhonePage(null)} onBilling={handleBillingPortal} billingBusy={processingPayment} />
+      )}
+      {!isDesktop && phonePage === 'programs' && (
+        <ProgramsPage enrollments={enrollments} activeProgram={homeEnrollment?.program} onSwitch={setActiveProgram}
+          requests={openRequests(programRequests, enrollments.map((e) => e.program))} email={student?.email}
+          canAsk={!isEnrolledInAllPrograms()} onAsk={() => { setPhonePage(null); setShowRequest(true); }} onBack={() => setPhonePage(null)} />
+      )}
+      {!isDesktop && phonePage === 'certificates' && <CertificatesPage certificates={certificates} onBack={() => setPhonePage(null)} />}
+      {!isDesktop && phonePage === 'install' && <InstallPage onBack={() => setPhonePage(null)} />}
+      {!isDesktop && phonePage === 'referrals' && isAdult(student?.date_of_birth) && (
+        <PhoneScreen title="Refer a friend" onBack={() => { setPhonePage(null); setActiveTab('me'); }}>
+          <div className="px-4 pt-4"><StudentReferrals /></div>
+        </PhoneScreen>
+      )}
 
       {/* Settings modal */}
       {showAdab && <AdabGuide who="student" onClose={() => setShowAdab(false)} />}
