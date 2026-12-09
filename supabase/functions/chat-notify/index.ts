@@ -29,7 +29,7 @@ serve(async () => {
         button('Open the chat', link),
         signoff(),
       ].join(''),
-      footerNote: 'You get one email when a message has been unread for 15 minutes.',
+      footerNote: 'You get at most one email a day for each conversation.',
     });
     let r;
     try {
