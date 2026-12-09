@@ -216,6 +216,18 @@ serve(async (req) => {
 
     const session = await stripe.checkout.sessions.create(sessionConfig)
 
+    // Record the session: the webhook enrols only for sessions made here.
+    const { error: recordError } = await supabaseClient.from('stripe_checkouts').insert({
+      session_id: session.id,
+      student_id: student.id,
+      program: currentProgram,
+      plan_type: planType,
+    })
+    if (recordError) {
+      console.error('Could not record checkout session:', recordError)
+      throw new Error('Could not start the payment. Please try again.')
+    }
+
     return new Response(
       JSON.stringify({
         success: true,

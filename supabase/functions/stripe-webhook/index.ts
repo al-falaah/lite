@@ -8,6 +8,10 @@ const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
   apiVersion: '2023-10-16',
 })
 
+// Checkout sessions created before this time were not recorded in
+// stripe_checkouts (they expire after 24 hours).
+const LEGACY_CHECKOUT_CUTOFF = Date.UTC(2026, 11, 10, 0, 0)
+
 serve(async (req) => {
   const signature = req.headers.get('stripe-signature')
 
@@ -19,10 +23,13 @@ serve(async (req) => {
     const body = await req.text()
     const webhookSecret = Deno.env.get('STRIPE_WEBHOOK_SECRET')
 
-    // Verify webhook signature (using async method for Deno)
-    const event = webhookSecret
-      ? await stripe.webhooks.constructEventAsync(body, signature, webhookSecret)
-      : JSON.parse(body)
+    // Verify the Stripe signature. Without the secret, refuse everything:
+    // an unsigned body could claim any payment.
+    if (!webhookSecret) {
+      console.error('STRIPE_WEBHOOK_SECRET is not set; refusing webhook')
+      return new Response('Webhook secret not configured', { status: 500 })
+    }
+    const event = await stripe.webhooks.constructEventAsync(body, signature, webhookSecret)
 
     console.log('Webhook event:', event.type, event.id)
 
@@ -55,9 +62,28 @@ serve(async (req) => {
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object
 
-      const studentId = session.metadata.student_id
-      const planType = session.metadata.plan_type
-      const program = session.metadata.program || PROGRAM_IDS.ESSENTIALS // Get program from metadata
+      // Only checkouts made by create-stripe-checkout count. A session made any
+      // other way (e.g. an old or unknown function, with any amount or student)
+      // is acknowledged and ignored. Sessions from before this check went live
+      // were not recorded, so they are still accepted.
+      const { data: recorded } = await supabaseClient
+        .from('stripe_checkouts')
+        .select('student_id, program, plan_type')
+        .eq('session_id', session.id)
+        .maybeSingle()
+      const legacy = !recorded && session.created * 1000 < LEGACY_CHECKOUT_CUTOFF
+      if (!recorded && !legacy) {
+        console.error('Ignoring checkout session not made by create-stripe-checkout:', session.id)
+        return new Response(JSON.stringify({ received: true, ignored: 'unknown checkout session' }), { status: 200 })
+      }
+      if (session.payment_status !== 'paid' && session.payment_status !== 'no_payment_required') {
+        console.log(`Checkout ${session.id} not paid yet (${session.payment_status}); waiting`)
+        return new Response(JSON.stringify({ received: true }), { status: 200 })
+      }
+
+      const studentId = recorded?.student_id ?? session.metadata.student_id
+      const planType = recorded?.plan_type ?? session.metadata.plan_type
+      const program = recorded?.program ?? session.metadata.program ?? PROGRAM_IDS.ESSENTIALS
 
       console.log(`Payment successful for student ${studentId}, plan: ${planType}, program: ${program}`)
 
