@@ -6,6 +6,7 @@ import { Segmented, SelectMenu } from '../common/Picker';
 import { datedSchedules, isFinished, weeksPerYear } from '../../services/courseItems';
 import { nzAt, sendClassNotice } from '../../services/classNotice';
 import NoticeFields from '../schedule/NoticeFields';
+import TimePicker from '../common/TimePicker';
 import { createTimetable } from '../../services/timetable';
 import PlacementBoard from '../schedule/PlacementBoard';
 import { slotsLabel } from '../../services/availability';
@@ -42,7 +43,11 @@ function mondayOf(d) {
   return m;
 }
 const TYPE = { main: 'main', short: 'short', makeup: 'makeup' };
-const TIME = 'w-32 shrink-0 rounded-md border border-gray-300 bg-white px-2 py-1 text-sm focus:border-wine-600 focus:outline-none';
+// Times already used in this timetable, offered as one-tap choices.
+const usedTimes = (rows) => {
+  const t = [...new Set((rows || []).map((r) => hhmm(r.class_time)).filter(Boolean))].sort().slice(0, 6);
+  return t.length ? t : undefined;
+};
 
 export default function ClassScheduler() {
   const [people, setPeople] = useState([]); // enrolled students with enrollments
@@ -360,14 +365,14 @@ function CreateForm({ student, program, assignment, teacherList, onDone }) {
           <span className={LABEL}>Main class ({isLong ? '2 hrs' : '1 hr'})</span>
           <div className="flex gap-2">
             <SelectMenu size="sm" value={f.mainDay} onChange={set('mainDay')} placeholder="Day" options={DAY_OPTIONS} className="flex-1" />
-            <input type="time" className={TIME} value={f.mainTime} onChange={set('mainTime')} />
+            <TimePicker step={15} value={f.mainTime} onChange={set('mainTime')} ariaLabel="Main class time" size="md" />
           </div>
         </div>
         <div>
           <span className={LABEL}>Short class (30 min)</span>
           <div className="flex gap-2">
             <SelectMenu size="sm" value={f.shortDay} onChange={set('shortDay')} placeholder="Day" options={DAY_OPTIONS} className="flex-1" />
-            <input type="time" className={TIME} value={f.shortTime} onChange={set('shortTime')} />
+            <TimePicker step={15} value={f.shortTime} onChange={set('shortTime')} ariaLabel="Short class time" size="md" />
           </div>
         </div>
       </div>
@@ -426,7 +431,7 @@ function MoveModal({ row, pending, student, program, onClose, onDone }) {
         <span className={LABEL}>Day</span>
         <DayPicker value={day} onChange={setDay} />
       </div>
-      <label className="block"><span className={LABEL}>Time (NZ)</span><input type="time" className={TIME} value={time} onChange={(e) => setTime(e.target.value)} /></label>
+      <div><span className={LABEL}>Time (NZ)</span><TimePicker step={15} value={time} onChange={setTime} ariaLabel="Time (NZ)" suggestions={usedTimes(pending)} /></div>
       {following.length > 1 && (
         <div>
           <span className={LABEL}>Apply to</span>
@@ -487,12 +492,12 @@ function WeeklyModal({ pending, student, program, onClose, onDone }) {
       footer={<><button className={BTN_2} onClick={onClose}>Cancel</button><button className={BTN} disabled={busy} onClick={save}>Save</button></>}>
       {m && (
         <div><span className={LABEL}>Main class</span>
-          <div className="space-y-2"><DayPicker value={f.mainDay} onChange={set('mainDay')} /><input type="time" className={TIME} value={f.mainTime} onChange={set('mainTime')} /></div>
+          <div className="space-y-2"><DayPicker value={f.mainDay} onChange={set('mainDay')} /><TimePicker step={15} value={f.mainTime} onChange={set('mainTime')} ariaLabel="Main class time" suggestions={usedTimes(pending)} /></div>
         </div>
       )}
       {s && (
         <div><span className={LABEL}>Short class</span>
-          <div className="space-y-2"><DayPicker value={f.shortDay} onChange={set('shortDay')} /><input type="time" className={TIME} value={f.shortTime} onChange={set('shortTime')} /></div>
+          <div className="space-y-2"><DayPicker value={f.shortDay} onChange={set('shortDay')} /><TimePicker step={15} value={f.shortTime} onChange={set('shortTime')} ariaLabel="Short class time" suggestions={usedTimes(pending)} /></div>
         </div>
       )}
       <label className="block"><span className={LABEL}>Class link</span><input className={INPUT} value={f.link} onChange={set('link')} /></label>
@@ -525,7 +530,7 @@ function MakeupModal({ student, program, week, onClose, onDone }) {
     <Modal title="Add makeup class" sub={`30 minutes, in week ${week.overall_week}.`} onClose={onClose}
       footer={<><button className={BTN_2} onClick={onClose}>Cancel</button><button className={BTN} disabled={busy || !day || !time} onClick={save}>Add</button></>}>
       <DayPicker value={day} onChange={setDay} />
-      <input type="time" className={TIME} value={time} onChange={(e) => setTime(e.target.value)} />
+      <div><span className={LABEL}>Time (NZ)</span><TimePicker step={15} value={time} onChange={setTime} ariaLabel="Time (NZ)" size="md" /></div>
       <NoticeFields value={notice} onChange={setNotice} />
     </Modal>
   );
