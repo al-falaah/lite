@@ -71,7 +71,7 @@ export async function loadTeacherOverview(assignments, now = new Date()) {
     if (!weeks.length || !plan.all.length) { itemsByProgram[p] = []; return; }
     const { data } = await supabase
       .from('lesson_chapters')
-      .select('id, course_id, week_number, title, item_type, due_rule, position, chapter_number')
+      .select('id, course_id, week_number, title, item_type, due_rule, position, chapter_number, created_at')
       .in('course_id', plan.all).eq('is_published', true).in('week_number', weeks);
     itemsByProgram[p] = data || [];
   }));
