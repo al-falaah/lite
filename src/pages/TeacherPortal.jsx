@@ -13,7 +13,8 @@ import StaffShell from '../components/layout/StaffShell';
 import TeacherLessons from '../components/teacher/TeacherLessons';
 import { Segmented } from '../components/common/Picker';
 import { PROGRAMS } from '../config/programs';
-import { loadTeacherOverview, loadTeacherRecitations } from '../services/teacherOverview';
+import { loadTeacherOverview, loadTeacherRecitations, recordingLabel } from '../services/teacherOverview';
+import RecordingReview from '../components/teacher/RecordingReview';
 import { fmtDue, isFinished } from '../services/courseItems';
 import ClassCalendar, { ClassLinkCard, SubscribeButton } from '../components/schedule/ClassCalendar';
 import TeacherHours from '../components/schedule/TeacherHours';
@@ -256,7 +257,7 @@ export default function TeacherPortal() {
           phone={phone}
         />
       )}
-      {tab === 'recitations' && <Recitations recs={recs} onOpenStudent={openStudent} phone={phone} teacherId={teacher.id} />}
+      {tab === 'recitations' && <Recitations recs={recs} phone={phone} teacherId={teacher.id} />}
       {tab === 'me' && phone && (
         <TeacherMe
           teacher={teacher}
@@ -690,7 +691,7 @@ function nextLabel(s) {
 
 const GRADE = { excellent: 'Excellent', good: 'Good', fair: 'Fair', needs_improvement: 'Needs work' };
 
-function Recitations({ recs, onOpenStudent, phone, teacherId }) {
+function Recitations({ recs, phone, teacherId }) {
   const [grading, setGrading] = useState(null);
   if (phone) {
     const CAP = 'px-4 pb-1.5 pt-5 text-[11px] font-semibold uppercase tracking-wider text-gray-500';
@@ -701,7 +702,7 @@ function Recitations({ recs, onOpenStudent, phone, teacherId }) {
           <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-wine-50 text-xs font-semibold text-wine-700">{initials(r.student?.full_name)}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px]">{r.student?.full_name || 'Student'}</span>
-            <span className="block truncate text-xs text-gray-500">{short(r.program_id)} · {r.passage}</span>
+            <span className="block truncate text-xs text-gray-500">{short(r.program_id)} · {recordingLabel(r)}</span>
           </span>
           {right}
         </button>
@@ -721,7 +722,7 @@ function Recitations({ recs, onOpenStudent, phone, teacherId }) {
         <p className={CAP}>Recently graded</p>
         <ul className="divide-y divide-gray-200 border-y border-gray-200 bg-white">
           {recs.graded.length === 0 ? <li className="px-4 py-3 text-sm text-gray-500">None yet.</li>
-            : recs.graded.map((r) => <PRow key={r.id} r={r} onClick={() => onOpenStudent(r.student_id, r.program_id)} right={<span className="flex-none text-xs text-gray-500">{GRADE[r.grade] || 'Graded'}</span>} />)}
+            : recs.graded.map((r) => <PRow key={r.id} r={r} onClick={() => setGrading(r)} right={<span className="flex-none text-xs text-gray-500">{GRADE[r.grade] || 'Graded'}</span>} />)}
         </ul>
         {grading && <GradeScreen rec={grading} waiting={waiting} teacherId={teacherId} onOpen={setGrading} onBack={() => setGrading(null)} />}
       </div>
@@ -729,10 +730,10 @@ function Recitations({ recs, onOpenStudent, phone, teacherId }) {
   }
   const Row = ({ r, right }) => (
     <li>
-      <button onClick={() => onOpenStudent(r.student_id, r.program_id)} className="flex w-full items-center gap-4 px-5 py-3 text-left hover:bg-gray-50">
+      <button onClick={() => setGrading(r)} className="flex w-full items-center gap-4 px-5 py-3 text-left hover:bg-gray-50">
         <div className="min-w-0 flex-1">
           <div className="truncate font-medium">{r.student?.full_name || 'Student'}</div>
-          <div className="truncate text-xs text-gray-500">{short(r.program_id)} · {r.passage}</div>
+          <div className="truncate text-xs text-gray-500">{short(r.program_id)} · {recordingLabel(r)}</div>
         </div>
         {right}
       </button>
@@ -740,7 +741,7 @@ function Recitations({ recs, onOpenStudent, phone, teacherId }) {
   );
   return (
     <>
-      <PageTitle title="Recitations" sub="Open a student to listen and grade." />
+      <PageTitle title="Recitations" sub="Recordings from weekly tasks. Open one to listen and grade." />
       <section className={`${CARD} mt-6`}>
         <h2 className="border-b border-gray-100 px-5 py-3.5 font-medium">Waiting ({recs.waiting.length})</h2>
         {!recs.loaded ? <p className="px-5 py-6 text-sm text-gray-500">Loading…</p>
@@ -763,6 +764,12 @@ function Recitations({ recs, onOpenStudent, phone, teacherId }) {
           </ul>
         )}
       </section>
+      {grading && (
+        <Dialog title={grading.student?.full_name || 'Student'} sub={`${short(grading.program_id)} · ${recordingLabel(grading)}`} onClose={() => setGrading(null)}
+          footer={<button onClick={() => setGrading(null)} className={BTN}>Close</button>}>
+          <RecordingReview recId={grading.id} teacherId={teacherId} showTitle={false} />
+        </Dialog>
+      )}
     </>
   );
 }

@@ -8,7 +8,7 @@ import { students, classSchedules, teachers, teacherAssignments } from '../servi
 import { useAuth } from '../context/AuthContext';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
 import OralTestGrading from '../components/admin/OralTestGrading';
-import RecitationAssignments from '../components/admin/RecitationAssignments'
+import { StudentRecordings } from '../components/teacher/RecordingReview';
 import StudentItems from '../components/teacher/StudentItems';
 import StaffShell from '../components/layout/StaffShell';
 import { Select } from '../components/common/Picker';
@@ -477,13 +477,9 @@ export default function TeacherStudentDetail() {
         {isActive && program && teacher && (
           <section className={hide('recitation')}>
             <div className="flex items-baseline justify-between gap-3 mb-3">
-              <h2 className="text-base font-semibold text-slate-900">Recitation practice</h2>
+              <h2 className="text-base font-semibold text-slate-900">Recordings</h2>
             </div>
-            <RecitationAssignments
-              student={student}
-              program={program}
-              teacherId={teacher.id}
-            />
+            <StudentRecordings studentId={student.id} program={program} teacherId={teacher.id} />
           </section>
         )}
       </div>

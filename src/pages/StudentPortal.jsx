@@ -142,7 +142,6 @@ const StudentPortal = () => {
   // "mastery" the hero glyph shows — graded standing, not just attendance.
   const [testMasteryByProgram, setTestMasteryByProgram] = useState({});
   const [certificates, setCertificates] = useState([]);
-  const [recitationPrompt, setRecitationPrompt] = useState(null); // {kind:'reviewed'|'assigned'} | null
   const [processingPayment, setProcessingPayment] = useState(null);
   const [assignedTeachers, setAssignedTeachers] = useState({});
 
@@ -173,8 +172,6 @@ const StudentPortal = () => {
   // Bumped by Home's "Continue learning" — tells StudentLessons to open the
   // student's resume point. The Lessons tab itself is browse-first.
   const [resumeSignal, setResumeSignal] = useState(0);
-  // Bumped by Home's recitation card: opens the teacher's recitation.
-  const [recitationSignal, setRecitationSignal] = useState(0);
 
   // Multi-enrollment program scoping: track the active program for Classes/Lessons/Results tabs
   const [activeProgram, setActiveProgram] = useState(null); // Set on mount to first active enrollment
@@ -375,23 +372,6 @@ const StudentPortal = () => {
         console.error('Test standing fetch failed (non-fatal):', e);
       }
 
-      // Reading-practice status (drives the Home prompt): does the student have
-      // a reviewed practice waiting to be seen, or one assigned to record?
-      try {
-        const { data: recs } = await supabase
-          .from('recitations')
-          .select('status, program_id, feedback_seen_at, reviewed_at, created_at')
-          .eq('student_id', studentId)
-          .in('status', ['assigned', 'reviewed'])
-          .is('lesson_item_id', null) // week recitation tasks show in "Due this week"
-          .order('created_at', { ascending: false });
-        const reviewed = (recs || []).find(r => r.status === 'reviewed' && !r.feedback_seen_at);
-        const assigned = (recs || []).find(r => r.status === 'assigned');
-        setRecitationPrompt(reviewed ? { kind: 'reviewed' } : assigned ? { kind: 'assigned' } : null);
-      } catch (e) {
-        console.error('Recitation status fetch failed (non-fatal):', e);
-      }
-
       // Load assigned teachers
       const { data: teacherAssignments, error: teacherError } = await supabase
         .from('teacher_student_assignments')
@@ -517,7 +497,6 @@ const StudentPortal = () => {
       setSchedules([]);
       setTestMasteryByProgram({});
       setCertificates([]);
-      setRecitationPrompt(null);
       navigate('/login', { replace: true });
     }
   };
@@ -850,7 +829,6 @@ const StudentPortal = () => {
                     schedules={schedules}
                     mastery={enrollment ? masteryByProgram[enrollment.program] : null}
                     attendance={enrollment ? classProgressByProgram[enrollment.program] : null}
-                    recitationPrompt={recitationPrompt}
                     dueItems={homeDue}
                     onOpenItem={(id) => {
                       try { localStorage.setItem(`lessonResume:${homeProgram}`, id); } catch { /* ignore */ }
@@ -860,7 +838,6 @@ const StudentPortal = () => {
                     }}
                     onContinue={enrollment && contextInfo ? () => { setActiveTab('lessons'); setResumeSignal(n => n + 1); } : null}
                     onOpenClasses={() => setActiveTab('classes')}
-                    onOpenRecitation={() => { setActiveTab('lessons'); setRecitationSignal(n => n + 1); }}
                     compact={!isDesktop}
                     onSwitch={enrollments.length > 1 ? () => setPhonePage('programs') : undefined}
                   />
@@ -1204,7 +1181,6 @@ const StudentPortal = () => {
                 teacherIdByProgram={Object.fromEntries(Object.entries(assignedTeachers).map(([p, t]) => [p, t?.id]))}
                 autoResume
                 resumeSignal={resumeSignal}
-                recitationSignal={recitationSignal}
                 activeProgram={activeProgram}
                 onReaderChange={setReaderOpen}
                 currentWeekByProgram={Object.fromEntries(
