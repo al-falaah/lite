@@ -94,7 +94,7 @@ export default function ClassScheduler() {
   const loadWeek = useCallback(async () => {
     const ids = [...new Set([...hasTable].map((k) => k.split(':')[0]))].filter((id) => people.some((p) => p.id === id));
     const reads = await Promise.all(ids.map((id) => supabase.from('class_schedules')
-      .select('id, student_id, program, class_time, class_type, day_of_week, week_number, academic_year, status, completed_at, scheduled_date')
+      .select('id, student_id, program, class_time, class_type, day_of_week, week_number, academic_year, status, completed_at')
       .eq('student_id', id)));
     const now = new Date();
     const mon = mondayOf(now);

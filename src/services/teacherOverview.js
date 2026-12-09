@@ -44,8 +44,11 @@ export async function loadTeacherOverview(assignments, now = new Date()) {
   // One read per student keeps each under the 1000-row limit (EASI has 208 rows).
   const reads = await Promise.all(studentIds.map((id) => supabase
     .from('class_schedules')
-    .select('id, student_id, program, class_time, class_type, day_of_week, week_number, academic_year, status, completed_at, scheduled_date, meeting_link')
+    .select('id, student_id, program, class_time, class_type, day_of_week, week_number, academic_year, status, completed_at, meeting_link')
     .eq('student_id', id)));
+  // A failed read must not look like "no timetable".
+  const failed = reads.find((r) => r.error);
+  if (failed) throw failed.error;
   const schedules = datedSchedules(reads.flatMap((r) => r.data || []), now);
   const near = schedules.filter((s) => s.start && Math.abs(s.start - now) < 35 * DAY);
 
