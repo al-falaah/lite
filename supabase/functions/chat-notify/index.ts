@@ -17,9 +17,8 @@ serve(async () => {
     return new Response(JSON.stringify({ error: error.message }), { status: 500 });
   }
 
-  let sent = 0;
-  for (const n of data || []) {
-    if (!n.to_email) continue;
+  // Send in parallel; a failed send is handed back so the next run retries it.
+  const results = await Promise.all((data || []).filter((n) => n.to_email).map(async (n) => {
     const link = n.recipient === 'teacher' ? `${SITE}/teacher?tab=messages` : `${SITE}/student?tab=messages`;
     const html = renderEmail({
       preheader: `New message from ${n.from_name}`,
@@ -32,9 +31,19 @@ serve(async () => {
       ].join(''),
       footerNote: 'You get one email when a message has been unread for 15 minutes.',
     });
-    const r = await sendEmail({ to: n.to_email, subject: `New message from ${n.from_name}`, html });
-    if (r.success) sent++;
-    else console.error('chat-notify email failed:', r.error);
-  }
-  return new Response(JSON.stringify({ sent }), { headers: { 'Content-Type': 'application/json' } });
+    let r;
+    try {
+      r = await sendEmail({ to: n.to_email, subject: `New message from ${n.from_name}`, html });
+    } catch (e) {
+      r = { success: false, error: String(e) };
+    }
+    if (r.success) return true;
+    console.error('chat-notify email failed:', r.error);
+    const { error: e2 } = await db.rpc('unclaim_chat_notification', { p_student: n.student_id, p_teacher: n.teacher_id, p_recipient: n.recipient });
+    if (e2) console.error('unclaim failed:', e2);
+    return false;
+  }));
+  const sent = results.filter(Boolean).length;
+  const failed = results.length - sent;
+  return new Response(JSON.stringify({ sent, failed }), { headers: { 'Content-Type': 'application/json' } });
 });
