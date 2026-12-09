@@ -11,7 +11,7 @@ import { createTimetable } from '../../services/timetable';
 import PlacementBoard from '../schedule/PlacementBoard';
 import { slotsLabel } from '../../services/availability';
 import { PageHead, TableCard, Pill, Modal } from '../staff/ui';
-import { BTN, BTN_2, BTN_SM, CARD, INPUT, LABEL, SEARCH, THEAD } from '../staff/styles';
+import { BTN, BTN_2, BTN_DANGER, BTN_SM, CARD, INPUT, LABEL, SEARCH, THEAD } from '../staff/styles';
 
 // Registrar: weekly class times per student and program.
 // Left: enrolled students, those without a timetable first. Right: the
@@ -200,7 +200,7 @@ export default function ClassScheduler() {
 function StudentTimetable({ student: p, hasTable, assigned, teacherList, onChanged }) {
   const [program, setProgram] = useState(p.enrollments[0].program);
   const [rows, setRows] = useState(null);
-  const [modal, setModal] = useState(null); // { kind: 'move' | 'weekly' | 'makeup', row? }
+  const [modal, setModal] = useState(null); // { kind: 'move' | 'cancel' | 'weekly' | 'makeup' | 'reset', row? }
   const key = `${p.id}:${program}`;
   const exists = hasTable.has(key);
   const enrolment = p.enrollments.find((e) => e.program === program);
@@ -310,6 +310,7 @@ function StudentTimetable({ student: p, hasTable, assigned, teacherList, onChang
           <div className="mt-4 flex flex-wrap gap-2">
             <button className={BTN_2} disabled={!pending.length} onClick={() => setModal({ kind: 'weekly' })}>Change weekly times</button>
             <button className={BTN_2} disabled={!weekNo} onClick={() => setModal({ kind: 'makeup' })}>Add makeup class</button>
+            <button className={`${BTN_2} ml-auto text-red-700 hover:bg-red-50`} onClick={() => setModal({ kind: 'reset' })}>Reset timetable</button>
           </div>
         </>
       )}
@@ -317,6 +318,7 @@ function StudentTimetable({ student: p, hasTable, assigned, teacherList, onChang
       {modal?.kind === 'move' && <MoveModal row={modal.row} pending={pending} student={p} program={program} onClose={() => setModal(null)} onDone={after} />}
       {modal?.kind === 'cancel' && <CancelModal row={modal.row} student={p} program={program} onClose={() => setModal(null)} onDone={after} />}
       {modal?.kind === 'weekly' && <WeeklyModal pending={pending} student={p} program={program} onClose={() => setModal(null)} onDone={after} />}
+      {modal?.kind === 'reset' && <ResetModal student={p} program={program} rows={rows || []} weekNo={weekNo} onClose={() => setModal(null)} onDone={after} />}
       {modal?.kind === 'makeup' && <MakeupModal student={p} program={program} week={thisWeek[0]} onClose={() => setModal(null)} onDone={after} />}
     </div>
   );
@@ -538,6 +540,47 @@ function MakeupModal({ student, program, week, onClose, onDone }) {
 
 // Cancel one class. It stays on the calendar at its time, marked cancelled,
 // and no longer holds the program week back.
+// Delete every class in this student's timetable for the program, so a new
+// one can be set up from week 1. Needs the student's first name typed in.
+function ResetModal({ student, program, rows, weekNo, onClose, onDone }) {
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const first = student.full_name.trim().split(/\s+/)[0];
+  const ok = typed.trim().toLowerCase() === first.toLowerCase();
+  const regular = rows.filter((r) => r.class_type !== 'makeup');
+  const done = regular.filter((r) => r.status === 'completed').length;
+  const upcoming = rows.filter((r) => !isFinished(r)).length;
+  const withNotes = rows.filter((r) => r.notes).length;
+
+  const reset = async () => {
+    setBusy(true);
+    const { error } = await supabase.from('class_schedules').delete().eq('student_id', student.id).eq('program', program);
+    setBusy(false);
+    if (error) { toast.error('Could not reset the timetable'); return; }
+    toast.success(`Timetable reset. Set up a new one for ${first}.`);
+    onDone();
+  };
+
+  return (
+    <Modal title="Reset timetable" sub={`${student.full_name} · ${PROGRAMS[program]?.name || program}`} onClose={onClose}
+      footer={<><button className={BTN_2} onClick={onClose}>Keep the timetable</button><button className={BTN_DANGER} disabled={!ok || busy} onClick={reset}>{busy ? 'Resetting…' : 'Reset timetable'}</button></>}>
+      <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-red-900">
+        <p className="font-medium">This cannot be undone.</p>
+        <ul className="mt-1.5 list-disc space-y-0.5 pl-5">
+          <li>All {rows.length} classes in this timetable are deleted: {done} done, {upcoming} still to come.</li>
+          <li>The student's place in the course{weekNo ? ` (week ${weekNo})` : ''} is lost. A new timetable starts at week 1.</li>
+          {withNotes > 0 && <li>Notes on {withNotes} class{withNotes > 1 ? 'es' : ''} are deleted with them.</li>}
+          <li>No email is sent. The teacher and student see the change in their calendars.</li>
+        </ul>
+      </div>
+      <label className="block">
+        <span className={LABEL}>Type <b className="text-gray-900">{first}</b> to confirm</span>
+        <input className={INPUT} value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />
+      </label>
+    </Modal>
+  );
+}
+
 function CancelModal({ row, student, program, onClose, onDone }) {
   const [notice, setNotice] = useState(NOTICE);
   const [busy, setBusy] = useState(false);
