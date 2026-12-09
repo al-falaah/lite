@@ -1,4 +1,5 @@
-import { Children, isValidElement, useEffect, useRef, useState } from 'react';
+import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 
 // Controls that replace the browser's native <select>.
@@ -48,6 +49,8 @@ export function SelectMenu({ value, onChange, options, placeholder = 'Choose', c
   const [q, setQ] = useState('');
   const ref = useRef(null);
   const list = useRef(null);
+  const menu = useRef(null);
+  const [pos, setPos] = useState(null);
   const current = options.find((o) => o.value === value);
   const canSearch = searchable ?? options.length > SEARCH_AT;
   const t = fold(q);
@@ -55,10 +58,39 @@ export function SelectMenu({ value, onChange, options, placeholder = 'Choose', c
 
   useEffect(() => {
     if (!open) return undefined;
-    const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const onDown = (e) => {
+      if (ref.current?.contains(e.target) || menu.current?.contains(e.target)) return;
+      setOpen(false);
+    };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
+
+  // The list is drawn on top of the page (not inside the trigger's box), so
+  // windows and scrolling panels cannot cut it off. It opens upwards when
+  // there is more room above, and follows the trigger on scroll.
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const place = () => {
+      const r = ref.current?.getBoundingClientRect();
+      if (!r) return;
+      const below = window.innerHeight - r.bottom - 8;
+      const above = r.top - 8;
+      const up = below < 260 && above > below;
+      setPos({
+        left: align === 'right' ? undefined : Math.max(8, r.left),
+        right: align === 'right' ? Math.max(8, window.innerWidth - r.right) : undefined,
+        top: up ? undefined : r.bottom + 4,
+        bottom: up ? window.innerHeight - r.top + 4 : undefined,
+        minWidth: r.width,
+        maxHeight: Math.max(140, Math.min(320, (up ? above : below) - (canSearch ? 48 : 4))),
+      });
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => { window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place); };
+  }, [open, align, canSearch]);
 
   // Keep the highlighted row in view (long lists, keyboard use).
   useEffect(() => {
@@ -100,8 +132,10 @@ export function SelectMenu({ value, onChange, options, placeholder = 'Choose', c
         <span className={current ? 'truncate text-gray-900' : 'truncate text-gray-400'}>{current?.label || placeholder}</span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
-      {open && (
-        <div className={`absolute z-50 mt-1 min-w-full max-w-[calc(100vw-2rem)] overflow-hidden rounded-md border border-gray-200 bg-white text-sm shadow-lg ${align === 'right' ? 'right-0' : 'left-0'}`}>
+      {open && pos && createPortal(
+        <div ref={menu}
+          style={{ position: 'fixed', left: pos.left, right: pos.right, top: pos.top, bottom: pos.bottom, minWidth: pos.minWidth }}
+          className="z-[70] max-w-[calc(100vw-1rem)] overflow-hidden rounded-md border border-gray-200 bg-white text-sm shadow-lg">
           {canSearch && (
             <div className="border-b border-gray-100 p-1.5">
               <input
@@ -114,7 +148,7 @@ export function SelectMenu({ value, onChange, options, placeholder = 'Choose', c
               />
             </div>
           )}
-          <ul ref={list} role="listbox" className="max-h-64 overflow-auto py-1">
+          <ul ref={list} role="listbox" className="overflow-auto py-1" style={{ maxHeight: pos.maxHeight }}>
             {!shown.length && <li className="px-3 py-2 text-gray-400">No match</li>}
             {shown.map((o, i) => {
               const on = o.value === value;
@@ -140,7 +174,8 @@ export function SelectMenu({ value, onChange, options, placeholder = 'Choose', c
               ];
             })}
           </ul>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

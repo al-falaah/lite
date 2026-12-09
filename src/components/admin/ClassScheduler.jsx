@@ -294,7 +294,7 @@ function StudentTimetable({ student: p, hasTable, assigned, teacherList, onChang
         </>
       )}
 
-      {modal?.kind === 'move' && <MoveModal row={modal.row} onClose={() => setModal(null)} onDone={after} />}
+      {modal?.kind === 'move' && <MoveModal row={modal.row} pending={pending} onClose={() => setModal(null)} onDone={after} />}
       {modal?.kind === 'weekly' && <WeeklyModal pending={pending} onClose={() => setModal(null)} onDone={after} />}
       {modal?.kind === 'makeup' && <MakeupModal student={p} program={program} week={thisWeek[0]} onClose={() => setModal(null)} onDone={after} />}
     </div>
@@ -363,27 +363,55 @@ function CreateForm({ student, program, assignment, teacherList, onDone }) {
   );
 }
 
-function MoveModal({ row, onClose, onDone }) {
+// Days as buttons, so every choice is visible at once.
+function DayPicker({ value, onChange }) {
+  return (
+    <Segmented size="sm" value={value} onChange={onChange} ariaLabel="Day" className="w-full [&>button]:flex-1"
+      options={DAYS.map((d) => ({ value: d, label: d.slice(0, 3) }))} />
+  );
+}
+
+// Move one class, or this class and every later one of the same kind
+// (like "this event" / "this and following events" in a calendar app).
+function MoveModal({ row, pending, onClose, onDone }) {
   const [day, setDay] = useState(row.day_of_week || '');
   const [time, setTime] = useState(hhmm(row.class_time));
   const [link, setLink] = useState(row.meeting_link || '');
+  const [scope, setScope] = useState('one');
   const [busy, setBusy] = useState(false);
+  const following = row.class_type === 'makeup' ? [row]
+    : pending.filter((r) => r.class_type === row.class_type && r.overall_week >= row.overall_week);
   const save = async () => {
     setBusy(true);
-    const { error } = await supabase.from('class_schedules').update({ day_of_week: day, class_time: time, meeting_link: link || null }).eq('id', row.id);
+    const ids = scope === 'one' ? [row.id] : following.map((r) => r.id);
+    const { error } = await supabase.from('class_schedules').update({ day_of_week: day, class_time: time, meeting_link: link || null }).in('id', ids);
     setBusy(false);
     if (error) { toast.error('Could not move the class'); return; }
-    toast.success('Class moved');
+    toast.success(ids.length > 1 ? `${ids.length} classes moved` : 'Class moved');
     onDone();
   };
   return (
-    <Modal title={`Move week ${row.overall_week} ${row.class_type} class`} sub="Only this class changes." onClose={onClose}
-      footer={<><button className={BTN_2} onClick={onClose}>Cancel</button><button className={BTN} disabled={busy || !day || !time} onClick={save}>Save</button></>}>
-      <div className="flex gap-2">
-        <SelectMenu value={day} onChange={setDay} options={DAY_OPTIONS} className="flex-1" />
-        <input type="time" className={TIME} value={time} onChange={(e) => setTime(e.target.value)} />
+    <Modal title={`Move week ${row.overall_week} ${row.class_type} class`} sub={`Now ${row.day_of_week} ${time12(row.class_time)}${row.start ? ` · ${when(row.start)}` : ''}`} onClose={onClose}
+      footer={<><button className={BTN_2} onClick={onClose}>Cancel</button><button className={BTN} disabled={busy || !day || !time} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></>}>
+      <div>
+        <span className={LABEL}>Day</span>
+        <DayPicker value={day} onChange={setDay} />
       </div>
-      <label className="block"><span className={LABEL}>Meeting link</span><input className={INPUT} value={link} onChange={(e) => setLink(e.target.value)} /></label>
+      <label className="block"><span className={LABEL}>Time (NZ)</span><input type="time" className={TIME} value={time} onChange={(e) => setTime(e.target.value)} /></label>
+      {following.length > 1 && (
+        <div>
+          <span className={LABEL}>Apply to</span>
+          <div className="space-y-1.5">
+            {[['one', 'This class only'], ['following', `This and following ${row.class_type} classes (${following.length}, weeks ${row.overall_week}–${Math.max(...following.map((r) => r.overall_week))})`]].map(([v, label]) => (
+              <label key={v} className={`flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2 ${scope === v ? 'border-wine-700 bg-wine-50/60' : 'border-gray-200 hover:bg-gray-50'}`}>
+                <input type="radio" name="scope" checked={scope === v} onChange={() => setScope(v)} className="accent-wine-700" />
+                {label}
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+      <label className="block"><span className={LABEL}>Class link</span><input className={INPUT} value={link} onChange={(e) => setLink(e.target.value)} /></label>
     </Modal>
   );
 }
@@ -417,16 +445,16 @@ function WeeklyModal({ pending, onClose, onDone }) {
     }
   };
   return (
-    <Modal title="Change weekly times" sub={`Applies to the ${pending.length} classes not yet done.`} onClose={onClose}
+    <Modal title="Change weekly times" sub={`Every class not yet done (${pending.length}). To move from a later week, use Move on that class.`} onClose={onClose}
       footer={<><button className={BTN_2} onClick={onClose}>Cancel</button><button className={BTN} disabled={busy} onClick={save}>Save</button></>}>
       {m && (
         <div><span className={LABEL}>Main class</span>
-          <div className="flex gap-2"><SelectMenu value={f.mainDay} onChange={set('mainDay')} options={DAY_OPTIONS} className="flex-1" /><input type="time" className={TIME} value={f.mainTime} onChange={set('mainTime')} /></div>
+          <div className="space-y-2"><DayPicker value={f.mainDay} onChange={set('mainDay')} /><input type="time" className={TIME} value={f.mainTime} onChange={set('mainTime')} /></div>
         </div>
       )}
       {s && (
         <div><span className={LABEL}>Short class</span>
-          <div className="flex gap-2"><SelectMenu value={f.shortDay} onChange={set('shortDay')} options={DAY_OPTIONS} className="flex-1" /><input type="time" className={TIME} value={f.shortTime} onChange={set('shortTime')} /></div>
+          <div className="space-y-2"><DayPicker value={f.shortDay} onChange={set('shortDay')} /><input type="time" className={TIME} value={f.shortTime} onChange={set('shortTime')} /></div>
         </div>
       )}
       <label className="block"><span className={LABEL}>Meeting link</span><input className={INPUT} value={f.link} onChange={set('link')} /></label>
@@ -452,10 +480,8 @@ function MakeupModal({ student, program, week, onClose, onDone }) {
   return (
     <Modal title="Add makeup class" sub={`30 minutes, in week ${week.overall_week}.`} onClose={onClose}
       footer={<><button className={BTN_2} onClick={onClose}>Cancel</button><button className={BTN} disabled={busy || !day || !time} onClick={save}>Add</button></>}>
-      <div className="flex gap-2">
-        <SelectMenu value={day} onChange={setDay} placeholder="Day" options={DAY_OPTIONS} className="flex-1" />
-        <input type="time" className={TIME} value={time} onChange={(e) => setTime(e.target.value)} />
-      </div>
+      <DayPicker value={day} onChange={setDay} />
+      <input type="time" className={TIME} value={time} onChange={(e) => setTime(e.target.value)} />
     </Modal>
   );
 }
