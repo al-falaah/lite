@@ -27,6 +27,8 @@ import StudentReferrals from '../components/student/StudentReferrals';
 import { isAdult } from '../services/referrals';
 import * as M from '../design/mashq';
 import StudentHome from '../components/student/StudentHome';
+import { RequestProgramModal, RequestList } from '../components/student/ProgramRequests';
+import { openRequests } from '../utils/programRequests';
 import { Sheet, SpecLabel } from '../components/student/mashq/Sheet';
 import {
   CONTEXT_STRIP,
@@ -176,6 +178,8 @@ const StudentPortal = () => {
   // Settings modal state
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showClassTimes, setShowClassTimes] = useState(false);
+  const [programRequests, setProgramRequests] = useState([]);
+  const [showRequest, setShowRequest] = useState(false);
   const [settingsLoading, setSettingsLoading] = useState(false);
   const [settingsFormData, setSettingsFormData] = useState({
     full_name: '',
@@ -250,6 +254,15 @@ const StudentPortal = () => {
     restoreSession();
   }, []);
 
+  const loadProgramRequests = async (studentId) => {
+    const { data } = await supabase
+      .from('applications')
+      .select('id, program, status, submitted_at, created_at, reviewed_at, rejection_reason')
+      .eq('student_id', studentId)
+      .order('created_at', { ascending: false });
+    setProgramRequests(data || []);
+  };
+
   const loadStudentData = async (studentId) => {
     console.log('Loading student data for ID:', studentId);
     setLoadError(false);
@@ -268,6 +281,7 @@ const StudentPortal = () => {
       }
       console.log('Enrollments loaded:', enrollmentsData?.length || 0);
       setEnrollments(enrollmentsData || []);
+      loadProgramRequests(studentId);
 
       // Set activeProgram to the first enrollment's program (for multi-enrollment scoping)
       if (enrollmentsData?.length > 0) {
@@ -778,12 +792,14 @@ const StudentPortal = () => {
                 <p className="mt-1.5 text-sm text-[var(--mq-ink-soft)] max-w-sm mx-auto">
                   Once you're enrolled, your classes, lessons, and progress take their place on the sheet.
                 </p>
-                <Link
-                  to={`/enroll-additional${student?.email ? `?email=${encodeURIComponent(student.email)}` : ''}`}
-                  className={`${M.BTN_PRIMARY} mt-5`}
-                >
-                  Browse programs
-                </Link>
+                {openRequests(programRequests, []).length > 0 && (
+                  <div className="mx-auto mt-6 max-w-md text-left">
+                    <RequestList requests={openRequests(programRequests, [])} email={student?.email} />
+                  </div>
+                )}
+                <button onClick={() => setShowRequest(true)} className={`${M.BTN_PRIMARY} mt-5`}>
+                  Ask for a program
+                </button>
               </Sheet>
             ) : (() => {
               const active = enrollments.filter(e => e.status === 'active');
@@ -876,17 +892,17 @@ const StudentPortal = () => {
                 <SpecLabel>Timetable</SpecLabel>
                 <h1 className="mt-1 text-xl sm:text-2xl font-semibold text-[var(--mq-ink)] tracking-[-0.01em]">Your classes</h1>
               </div>
-              {!isEnrolledInAllPrograms() && student?.email && (
-                <Link
-                  to={`/enroll-additional?email=${encodeURIComponent(student.email)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+              {!isEnrolledInAllPrograms() && student && (
+                <button
+                  onClick={() => setShowRequest(true)}
                   className="text-sm font-medium text-[var(--mq-accent)] hover:text-[var(--mq-accent-deep)] transition-colors mashq-focus"
                 >
-                  + Add another program
-                </Link>
+                  Ask for another program
+                </button>
               )}
             </div>
+
+            <RequestList requests={openRequests(programRequests, enrollments.map((e) => e.program))} email={student?.email} />
 
             <div className="space-y-5">
             {enrollments.length === 0 && (
@@ -1224,6 +1240,14 @@ const StudentPortal = () => {
       </div>
 
       {/* Settings modal */}
+      {showRequest && student && (
+        <RequestProgramModal
+          enrolledPrograms={enrollments.map((e) => e.program)}
+          requests={programRequests}
+          onClose={() => setShowRequest(false)}
+          onSent={() => { setShowRequest(false); loadProgramRequests(student.id); }}
+        />
+      )}
       {showClassTimes && student && (
         <ClassTimesModal student={student} onClose={() => setShowClassTimes(false)} onSaved={(v) => setStudent((s) => ({ ...s, ...v }))} />
       )}

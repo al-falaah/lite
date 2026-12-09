@@ -62,6 +62,18 @@ serve(async (req) => {
       }
     }
 
+    // Only for a program the registrar has approved for this person.
+    const { data: approved } = await supabaseClient
+      .from('applications')
+      .select('id')
+      .eq('email', student.email)
+      .eq('program', currentProgram)
+      .eq('status', 'approved')
+      .limit(1)
+    if (!approved?.length) {
+      return json({ error: `No approved application for ${getProgram(currentProgram)?.name || currentProgram}. Ask for the program from your student portal first.` }, 403)
+    }
+
     // Not twice: refuse if already enrolled in this program.
     const { data: current } = await supabaseClient
       .from('enrollments')

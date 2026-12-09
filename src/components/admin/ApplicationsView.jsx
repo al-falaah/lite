@@ -31,15 +31,30 @@ const DAY = 86400000;
 const daysSince = (s) => (s ? Math.floor((Date.now() - new Date(s)) / DAY) : null);
 const shortDate = (s) => new Date(s).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short' });
 
-// Student status for each application (approved ones have a pending_payment
-// student until they pay).
+// Payment state for each application. New applicants have a pending_payment
+// student record until they pay. A current student asking for another
+// program (student_id set) has paid once they have an active enrolment in it.
 async function withPayment(rows) {
-  const ids = rows.filter((a) => a.status === 'approved').map((a) => a.id);
-  if (!ids.length) return rows;
-  const { data } = await supabase.from('students').select('application_id, status').in('application_id', ids);
-  const by = Object.fromEntries((data || []).map((s) => [s.application_id, s.status]));
-  return rows.map((a) => ({ ...a, studentStatus: by[a.id] || null }));
+  const fresh = rows.filter((a) => a.status === 'approved' && !a.student_id).map((a) => a.id);
+  const currentIds = [...new Set(rows.filter((a) => a.student_id).map((a) => a.student_id))];
+  const [{ data: byApp }, { data: studs }, { data: enrols }] = await Promise.all([
+    fresh.length ? supabase.from('students').select('application_id, status').in('application_id', fresh) : { data: [] },
+    currentIds.length ? supabase.from('students').select('id, student_id').in('id', currentIds) : { data: [] },
+    currentIds.length ? supabase.from('enrollments').select('student_id, program, status').in('student_id', currentIds) : { data: [] },
+  ]);
+  const statusOf = Object.fromEntries((byApp || []).map((s) => [s.application_id, s.status]));
+  const numberOf = Object.fromEntries((studs || []).map((s) => [s.id, s.student_id]));
+  return rows.map((a) => {
+    if (!a.student_id) return { ...a, studentStatus: statusOf[a.id] || null };
+    const active = (enrols || []).filter((e) => e.student_id === a.student_id && e.status === 'active').map((e) => e.program);
+    return {
+      ...a,
+      current: { number: numberOf[a.student_id] || null, programs: active },
+      studentStatus: a.status === 'approved' ? (active.includes(a.program) ? 'enrolled' : 'pending_payment') : null,
+    };
+  });
 }
+
 const short = (p) => PROGRAMS[p]?.shortName || p;
 
 const received = (s) => {
@@ -129,7 +144,7 @@ export default function ApplicationsView() {
               {list.map((a) => (
                 <tr key={a.id} onClick={() => setSelected(a)} className={`cursor-pointer ${selected?.id === a.id ? 'bg-wine-50/60' : 'hover:bg-gray-50'}`}>
                   <td className="px-5 py-3">
-                    <div className="font-medium">{a.full_name}</div>
+                    <div className="font-medium">{a.full_name}{a.student_id && <span className="ml-2 text-xs font-normal text-gray-500">current student</span>}</div>
                     <div className="text-xs text-gray-500">{a.email}</div>
                   </td>
                   <td className="px-3">{short(a.program)}</td>
@@ -227,6 +242,10 @@ function Panel({ app, userId, onClose, onDone }) {
 
   const yn = (v) => (v ? 'Yes' : 'No');
   const rows = [
+    ...(app.current ? [
+      ['Student', `Current student${app.current.number ? ` · ID ${app.current.number}` : ''}`],
+      ['Enrolled in', app.current.programs.length ? app.current.programs.map(short).join(', ') : 'Nothing active'],
+    ] : []),
     ['Email', app.email],
     ['Phone', app.phone],
     ['Gender', app.gender],
@@ -245,7 +264,7 @@ function Panel({ app, userId, onClose, onDone }) {
       <aside className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-gray-200 bg-white shadow-xl">
         <div className="flex items-start justify-between gap-3 border-b border-gray-200 px-6 py-5">
           <div className="min-w-0">
-            <p className="text-xs font-medium text-gray-500">Application · {short(app.program)} · <span className="capitalize">{app.status}</span></p>
+            <p className="text-xs font-medium text-gray-500">{app.student_id ? 'Request for another program' : 'Application'} · {short(app.program)} · <span className="capitalize">{app.status}</span></p>
             <h2 className="mt-0.5 truncate text-lg font-semibold">{app.full_name}</h2>
           </div>
           <button onClick={onClose} aria-label="Close" className="-mr-1.5 rounded p-1.5 text-gray-400 hover:text-gray-700"><X className="h-5 w-5" /></button>

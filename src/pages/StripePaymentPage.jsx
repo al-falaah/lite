@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpen, CreditCard, Calendar, DollarSign, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { supabaseUrl, supabaseAnonKey } from '../services/supabase';
+import { supabase, supabaseUrl, supabaseAnonKey } from '../services/supabase';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
@@ -72,13 +72,15 @@ const StripePaymentPage = () => {
     setSelectedPlan(planType);
 
     try {
-      // Create Stripe checkout session
+      // Signed-in students send their session; account holders must.
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token || supabaseAnonKey;
       const response = await fetch(
         `${supabaseUrl}/functions/v1/create-stripe-checkout`,
         {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${supabaseAnonKey}`,
+            Authorization: `Bearer ${token}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
@@ -97,6 +99,12 @@ const StripePaymentPage = () => {
         setLoading(false);
         setSelectedPlan('');
         window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (response.status === 403 && /sign in/i.test(result.error || '')) {
+        toast.error(result.error, { action: { label: 'Sign in', onClick: () => { window.location.href = '/login'; } } });
+        setLoading(false);
+        setSelectedPlan('');
         return;
       }
       if (!response.ok) {
