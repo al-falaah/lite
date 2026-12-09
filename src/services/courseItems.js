@@ -166,13 +166,15 @@ function ruleDate(item, dates) {
 }
 
 /**
- * When an item is due. An item added after that date (to a week already
- * past) is due at the end of the week it was added, not overdue at once.
+ * When an item is due. An item published after that date (to a week
+ * already past) is due at the end of the week it was published, not overdue
+ * at once.
  */
 export function dueDate(item, dates) {
   const d = ruleDate(item, dates);
-  if (d && item?.created_at) {
-    const added = new Date(item.created_at);
+  const when = item?.published_at || item?.created_at;
+  if (d && when) {
+    const added = new Date(when);
     if (added > d) return endOfSunday(added);
   }
   return d;

@@ -32,7 +32,7 @@ const FIELDS = ['title', 'content', 'content_type', 'video_url', 'week_number', 
  * Side panel to edit one item of a course week. Text lessons and quizzes get a
  * wide panel; the rest a narrow one.
  */
-export default function ItemEditor({ item, course, weekCount, onSaved, onDeleted, onClose }) {
+export default function ItemEditor({ item, course, weekCount, onSaved, onDeleted, onClose, confirmPublish }) {
   const [draft, setDraft] = useState(item);
   const hasNote = item.item_type === 'video' || item.item_type === 'recitation';
   const [note, setNote] = useState(hasNote ? htmlToNote(item.content) : '');
@@ -61,6 +61,10 @@ export default function ItemEditor({ item, course, weekCount, onSaved, onDeleted
   const save = async () => {
     if (!current.title?.trim()) { toast.error('Give the item a title'); return; }
     if (item.item_type === 'recitation' && !current.recitation_sura) { toast.error('Choose the passage'); return; }
+    if (current.is_published && !item.is_published && confirmPublish) {
+      const go = await confirmPublish({ ...item, ...current, title: current.title.trim() });
+      if (!go) return;
+    }
     setSaving(true);
     const row = {
       title: current.title.trim(),
