@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import Brand from '../common/Brand';
 
 // Sidebar layout for every staff area: teacher, registrar, academic dean and
 // director. Each role sees only its own sections. Desktop: fixed sidebar.
@@ -109,12 +110,9 @@ export default function StaffShell({ children, wide = false, role: roleProp, nam
 
   const nav = (
     <>
-      <Link to="/" className="flex items-center gap-2.5 px-5 py-4">
-        <img src="/favicon-wine.svg" alt="" className="h-8 w-8" />
-        <div className="leading-tight">
-          <div className="text-sm font-semibold text-gray-900">The FastTrack Madrasah</div>
-          <div className="text-xs text-gray-500">{ROLE_LABEL[role]}</div>
-        </div>
+      <Link to="/" className="block px-5 py-4" aria-label="The FastTrack Madrasah, home">
+        <Brand />
+        <div className="mt-1.5 pl-10 text-xs text-gray-500">{ROLE_LABEL[role]}</div>
       </Link>
       <nav className="flex-1 space-y-3 overflow-y-auto px-3 pb-4 text-sm">
         {groups.map((g, gi) => (

@@ -1,22 +1,13 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Menu, X, Heart } from 'lucide-react';
 import DonateLink from '../common/DonateLink';
 import { NAV } from './nav';
+import Brand from '../common/Brand';
 
+export { Brand };
 
-export function Brand({ light = false }) {
-  const ink = light ? 'text-white' : 'text-gray-900';
-  return (
-    <span className="flex items-center gap-2">
-      <img src={light ? '/favicon-white.svg' : '/favicon-wine.svg'} alt="" className="h-8 w-8" />
-      <span className={`flex flex-col leading-none -space-y-1 ${ink}`}>
-        <span className="text-sm font-brand font-semibold" style={{ letterSpacing: '0.0005em' }}>The FastTrack</span>
-        <span className="text-sm font-brand font-semibold" style={{ letterSpacing: '0.28em' }}>Madrasah</span>
-      </span>
-    </span>
-  );
-}
 
 // Site-wide header for the public pages (PublicLayout).
 export default function SiteHeader() {
@@ -64,8 +55,10 @@ export default function SiteHeader() {
         </div>
       </div>
 
-      {open && (
-        <div className="lg:hidden fixed inset-x-0 top-16 bottom-0 bg-white overflow-y-auto border-t border-gray-200">
+      {/* In a portal: the header's backdrop blur would trap a fixed panel
+          inside the 64px header, leaving it with no height. */}
+      {open && createPortal(
+        <div className="lg:hidden fixed inset-x-0 top-16 bottom-0 z-50 bg-white overflow-y-auto border-t border-gray-200">
           <nav className="px-4 py-3" aria-label="Main">
             {NAV.map((n) => (
               <NavLink
@@ -85,7 +78,8 @@ export default function SiteHeader() {
             <Link to="/apply" className="rounded-lg bg-wine-700 px-4 py-3 text-center text-sm font-medium text-white">Apply</Link>
             <Link to="/login" className="rounded-lg border border-gray-300 px-4 py-3 text-center text-sm font-medium text-gray-900">Sign in</Link>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </header>
   );

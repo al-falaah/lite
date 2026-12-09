@@ -5,6 +5,7 @@ import { Book, ChevronRight, BookOpen } from 'lucide-react';
 import DiagonalSeam from '../components/common/DiagonalSeam';
 import { supabase } from '../services/supabase';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
+import Brand from '../components/common/Brand';
 
 const Resources = () => {
   const [courses, setCourses] = useState([]);
@@ -226,12 +227,8 @@ const Resources = () => {
       <nav className="bg-white border-b border-gray-200 sticky top-0 z-50">
         <div className="max-w-5xl mx-auto px-6">
           <div className="flex justify-between items-center h-14">
-            <Link to="/" className="flex items-center gap-2.5 hover:opacity-70 transition-opacity">
-              <img src="/favicon-wine.svg" alt="The FastTrack Madrasah" className="h-7 w-7" />
-              <div className="flex flex-col justify-center leading-tight">
-                <span className="text-sm font-brand font-semibold text-gray-900" style={{letterSpacing: "0.005em"}}>The FastTrack</span>
-                <span className="text-sm font-brand font-semibold text-gray-900" style={{letterSpacing: "0.28em"}}>Madrasah</span>
-              </div>
+            <Link to="/" aria-label="The FastTrack Madrasah, home" className="hover:opacity-70 transition-opacity">
+              <Brand />
             </Link>
             <Link
               to="/"

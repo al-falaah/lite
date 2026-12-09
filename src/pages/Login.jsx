@@ -4,6 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { supabase } from '../services/supabase';
 import { toast } from 'sonner';
 import { Loader2, Mail, Lock, Eye, EyeOff, Home } from 'lucide-react';
+import Brand from '../components/common/Brand';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -153,12 +154,8 @@ export default function Login() {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-2 mb-6 group">
-            <img src="/favicon-wine.svg" alt="TFT Madrasah" className="h-10 w-10" />
-            <div className="flex flex-col leading-none -space-y-1">
-              <span className="text-base font-bold text-gray-900" style={{letterSpacing: "0.0005em"}}>The FastTrack</span>
-              <span className="text-base font-bold text-gray-900" style={{letterSpacing: "0.28em"}}>Madrasah</span>
-            </div>
+          <Link to="/" className="inline-flex mb-6" aria-label="The FastTrack Madrasah, home">
+            <Brand size="md" />
           </Link>
           <h1 className="text-2xl font-bold text-gray-900 mb-1">Sign In</h1>
           <p className="text-gray-600 text-sm">For students, teachers, and staff</p>

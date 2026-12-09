@@ -11,6 +11,7 @@ import usePricing from '../hooks/usePricing';
 import SubsidizedPrice from '../components/common/SubsidizedPrice';
 import CoverFeeOption from '../components/common/CoverFeeOption';
 import { feeToCoverCents, dollars } from '../utils/stripeFees';
+import Brand from '../components/common/Brand';
 
 const StripePaymentPage = () => {
   const [searchParams] = useSearchParams();
@@ -129,16 +130,8 @@ const StripePaymentPage = () => {
       <nav className="bg-white/80 backdrop-blur-sm border-b border-gray-200 sticky top-0 z-50">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
-            <Link to="/" className="flex items-center gap-2.5 group">
-              <img
-                src="/favicon-wine.svg"
-                alt="The FastTrack Madrasah"
-                className="h-9 w-9 transition-transform group-hover:scale-105"
-              />
-              <div className="flex flex-col leading-tight -space-y-0.5">
-                <span className="text-base font-semibold text-gray-900" style={{letterSpacing: "0.0005em"}}>The FastTrack</span>
-                <span className="text-base font-semibold text-wine-600" style={{letterSpacing: "0.28em"}}>Madrasah</span>
-              </div>
+            <Link to="/" aria-label="The FastTrack Madrasah, home">
+              <Brand />
             </Link>
             <Link to="/" className="text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors">
               Back to Home

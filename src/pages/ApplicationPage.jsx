@@ -16,6 +16,7 @@ import Input from '../components/common/Input';
 import Textarea from '../components/common/Textarea';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
 import usePricing from '../hooks/usePricing';
+import Brand from '../components/common/Brand';
 
 const LEVELS = [{ value: 'basic', label: 'Basic' }, { value: 'intermediate', label: 'Intermediate' }, { value: 'advanced', label: 'Advanced' }];
 
@@ -360,9 +361,8 @@ const ApplicationPage = () => {
             <ChevronLeft className="h-4 w-4" />
             Back
           </Link>
-          <Link to="/" className="flex items-center gap-2">
-            <img src="/favicon-wine.svg" alt="The FastTrack Madrasah" className="h-6 w-6" />
-            <span className="text-sm font-semibold text-gray-900 hidden sm:inline">The FastTrack Madrasah</span>
+          <Link to="/" aria-label="The FastTrack Madrasah, home">
+            <Brand size="xs" />
           </Link>
           <div className="text-sm text-gray-500">
             Step {currentStep} of {steps.length}

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import Brand from './common/Brand';
 
 export default function SplashScreen({ onFinish }) {
   const [phase, setPhase] = useState('enter'); // enter → brand → tagline → hold → exit
@@ -36,9 +37,7 @@ export default function SplashScreen({ onFinish }) {
           phase === 'enter' ? 'opacity-0 translate-y-2' : 'opacity-100 translate-y-0'
         }`}
       >
-        <p className="text-lg font-brand font-semibold text-gray-900 tracking-wide" style={{ letterSpacing: '0.02em' }}>
-          The FastTrack Madrasah
-        </p>
+        <Brand size="lg" icon={false} />
       </div>
 
       {/* Tagline */}

@@ -3,6 +3,7 @@ import DonateLink from '../common/DonateLink';
 import { Home, ArrowLeft, Heart, LayoutGrid } from 'lucide-react';
 import SupportCard from './SupportCard';
 import { toolFor } from './toolRegistry';
+import Brand from '../common/Brand';
 
 function ToolsLayout() {
   const location = useLocation();
@@ -35,16 +36,8 @@ function ToolsLayout() {
             {tool && (
               <p className="sm:hidden min-w-0 truncate text-[17px] font-semibold text-gray-900">{tool.name}</p>
             )}
-            <Link to="/tools" className={`${tool ? 'hidden sm:flex' : 'flex'} items-center gap-2 hover:opacity-80 transition-opacity`}>
-              <img
-                src="/favicon-wine.svg"
-                alt="The FastTrack Logo"
-                className="h-8 w-8"
-              />
-              <div className="flex flex-col leading-none -space-y-1">
-                <span className="text-xs sm:text-sm font-brand font-semibold text-gray-900" style={{letterSpacing: "0.0005em"}}>The FastTrack</span>
-                <span className="text-xs sm:text-sm font-brand font-semibold text-gray-900" style={{letterSpacing: "0.28em"}}>Madrasah</span>
-              </div>
+            <Link to="/tools" aria-label="The FastTrack Madrasah tools" className={`${tool ? 'hidden sm:flex' : 'flex'} items-center hover:opacity-80 transition-opacity`}>
+              <Brand />
             </Link>
             </div>
             <div className="hidden sm:flex items-center gap-3 sm:gap-4">
