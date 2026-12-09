@@ -5,6 +5,7 @@ import { PROGRAMS } from '../../config/programs';
 import useCourseItems from '../../hooks/useCourseItems';
 import { QUIZ_ATTEMPTS, QUIZ_PASS_PCT } from '../../services/courseItems';
 import CertificateTemplate from './CertificateTemplate';
+import { myOralTests } from '../../services/oralTests';
 
 // Assessment tab: milestone tests and final exam (count towards the result),
 // lesson quizzes (practice, 3 attempts, 80%) and the certificate, for one program.
@@ -56,17 +57,18 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
       setFailed(false);
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      const [s, r, a, c] = await Promise.all([
+      const [s, r, a, c, o] = await Promise.all([
         supabase.from('program_test_settings').select('*').eq('program_id', programId).maybeSingle(),
         supabase.from('student_program_results').select('*').eq('student_id', user.id).eq('program_id', programId).maybeSingle(),
         supabase.from('test_attempts').select('id, type, milestone_index, percentage, status, is_oral, answers, oral_notes, completed_at')
           .eq('student_id', user.id).eq('program_id', programId).in('status', ['completed', 'timed_out']).order('completed_at', { ascending: false }),
         // Issues the certificate if every lesson item is done and the tests are passed.
         supabase.rpc('claim_certificate', { p_program: programId }),
+        myOralTests(programId).catch(() => []),
       ]);
       const err = s.error || r.error || a.error;
       if (err) { console.error('Could not load assessment:', err); if (live) setFailed(true); return; }
-      if (live) setData({ settings: s.data, results: r.data, attempts: a.data || [], certificate: c.data?.certificate || null, progress: c.data || null });
+      if (live) setData({ settings: s.data, results: r.data, attempts: a.data || [], certificate: c.data?.certificate || null, progress: c.data || null, oral: o || [] });
     })();
     return () => { live = false; };
   }, [programId, key]);
@@ -89,7 +91,15 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
   }
   if (!data) return <p className="py-10 text-center text-sm text-gray-500">Loading…</p>;
 
-  const { settings, results, attempts, certificate, progress: certProgress } = data;
+  const { settings, results, attempts, certificate, progress: certProgress, oral } = data;
+  // An oral test started or waiting for the teacher (not yet in test_attempts).
+  const openOral = (t, i) => oral.find((x) => x.type === t && (t === 'final_exam' || x.milestone_index === i) && x.status !== 'graded');
+  const oralLink = (t, i) => `/student/oral/${programId}/${t}${t === 'milestone' ? `/${i}` : ''}`;
+  const oralAction = (t, i, label) => {
+    const o = openOral(t, i);
+    if (o?.status === 'submitted') return <Link to={oralLink(t, i)} className="text-xs font-medium text-amber-700 underline">Waiting for teacher · see answers</Link>;
+    return <Link to={oralLink(t, i)} className={BTN}>{o ? 'Continue' : label}</Link>;
+  };
   const modes = settings?.milestone_test_modes || {};
   const passMark = settings?.pass_mark || 50;
   const mWeight = settings?.milestone_test_weight || 50;
@@ -135,9 +145,11 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
       </td></tr>
     );
   };
-  const breakdownLink = (a) => (a?.is_oral && a?.answers?.rubric?.length
-    ? <> · <button onClick={() => setOpen((o) => ({ ...o, [a.id]: !o[a.id] }))} className="text-wine-700 underline">{open[a.id] ? 'hide breakdown' : 'see breakdown'}</button></>
-    : null);
+  const breakdownLink = (a) => (a?.answers?.oral_test_attempt_id
+    ? <> · <Link to={`${oralLink(a.type, a.milestone_index)}?id=${a.answers.oral_test_attempt_id}`} className="text-wine-700 underline">see answers and feedback</Link></>
+    : a?.is_oral && a?.answers?.rubric?.length
+      ? <> · <button onClick={() => setOpen((o) => ({ ...o, [a.id]: !o[a.id] }))} className="text-wine-700 underline">{open[a.id] ? 'hide breakdown' : 'see breakdown'}</button></>
+      : null);
 
   const startQuiz = (id) => window.open(`/student/quiz/${id}`, '_blank');
 
@@ -167,13 +179,13 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
                   <tr key={i} className={unlocked && !done ? 'bg-amber-50/40' : ''}>
                     <td className="px-5 py-3">
                       <p className={`font-medium ${unlocked || done ? '' : 'text-gray-500'}`}>Milestone {i + 1} · {m.name}</p>
-                      <p className="text-xs text-gray-500">{oral ? 'Oral' : 'Online'}{done && a.completed_at ? ` · taken ${day(a.completed_at)}` : ''}{done && breakdownLink(a)}</p>
+                      <p className="text-xs text-gray-500">{oral ? 'Recitation · read and record' : 'Theory'}{done && a.completed_at ? ` · taken ${day(a.completed_at)}` : ''}{done && breakdownLink(a)}</p>
                     </td>
                     <td className="px-3 text-gray-600">Week {m.weekEnd}</td>
                     <td className={`px-3 tabular-nums ${done ? 'font-medium' : 'text-gray-400'}`}>{done ? pct(a.percentage) : '–'}</td>
                     <td className="px-5 text-right">
                       {done ? <Pill tone="green">Done</Pill>
-                        : unlocked ? (oral ? <span className="text-xs text-amber-700">Your teacher will test you</span>
+                        : unlocked ? (oral ? oralAction('milestone', i, 'Take test')
                           : <Link to={`/student/test/${programId}/milestone/${i}`} className={BTN}>Take test</Link>)
                         : <span className="text-xs text-gray-500">{wait === 1 ? 'Opens next week' : `Opens in ${wait} weeks`}</span>}
                     </td>
@@ -184,14 +196,14 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
               <tr className={examOpen && !bestExam ? 'bg-amber-50/40' : ''}>
                 <td className="px-5 py-3">
                   <p className={`font-medium ${examOpen || bestExam ? '' : 'text-gray-500'}`}>Final exam</p>
-                  <p className="text-xs text-gray-500">{examOral ? 'Oral' : 'Online'}{maxExams > 1 ? ` · ${maxExams - 1 === 1 ? 'one retake' : `${maxExams - 1} retakes`} allowed` : ''}{bestExam?.completed_at ? ` · taken ${day(bestExam.completed_at)}` : ''}{bestExam && breakdownLink(bestExam)}</p>
+                  <p className="text-xs text-gray-500">{examOral ? 'Recitation · read and record' : 'Theory'}{maxExams > 1 ? ` · ${maxExams - 1 === 1 ? 'one retake' : `${maxExams - 1} retakes`} allowed` : ''}{bestExam?.completed_at ? ` · taken ${day(bestExam.completed_at)}` : ''}{bestExam && breakdownLink(bestExam)}</p>
                 </td>
                 <td className="px-3 text-gray-600">After milestones</td>
                 <td className={`px-3 tabular-nums ${bestExam ? 'font-medium' : 'text-gray-400'}`}>{pct(bestExam?.percentage)}</td>
                 <td className="px-5 text-right">
-                  {canRetake && !examOral ? <Link to={`/student/test/${programId}/final_exam`} className={BTN}>Retake</Link>
+                  {canRetake ? (examOral ? oralAction('final_exam', null, 'Retake') : <Link to={`/student/test/${programId}/final_exam`} className={BTN}>Retake</Link>)
                     : bestExam ? <Pill tone={results?.status === 'failed' ? 'red' : 'green'}>{results?.status === 'failed' ? 'Not passed' : 'Done'}</Pill>
-                    : examOpen ? (examOral ? <span className="text-xs text-amber-700">Your teacher will test you</span>
+                    : examOpen ? (examOral ? oralAction('final_exam', null, 'Start exam')
                       : <Link to={`/student/test/${programId}/final_exam`} className={BTN}>Start exam</Link>)
                     : <span className="text-xs text-gray-500">Locked</span>}
                 </td>

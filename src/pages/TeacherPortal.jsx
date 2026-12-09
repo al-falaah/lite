@@ -493,7 +493,7 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
                 return (
                   <li key={r.id}>
                     <button onClick={() => onOpenStudent(r.student_id, r.program_id)} className="flex w-full justify-between gap-3 text-left hover:text-wine-700">
-                      <span className="truncate">{r.student?.full_name} · {r.passage}</span>
+                      <span className="truncate">{r.student?.full_name} · {recordingLabel(r)}</span>
                       <span className={days >= 4 ? 'text-red-700' : 'text-gray-500'}>{ago(r.submitted_at)}</span>
                     </button>
                   </li>
@@ -675,7 +675,7 @@ function Students({ assigned, removed, overview, recs, loading, onOpenStudent, o
           </table>
         </div>
       )}
-      <p className="mt-3 text-xs text-gray-500">Open a student for their timetable, recitations and oral tests.</p>
+      <p className="mt-3 text-xs text-gray-500">Open a student for their timetable, recitations and tests.</p>
     </>
   );
 }
@@ -690,6 +690,7 @@ function nextLabel(s) {
 }
 
 const GRADE = { excellent: 'Excellent', good: 'Good', fair: 'Fair', needs_improvement: 'Needs work' };
+const gradeText = (r) => (r.kind === 'oral' ? `${Math.round(r.percentage)}%` : GRADE[r.grade] || 'Graded');
 
 function Recitations({ recs, phone, teacherId }) {
   const [grading, setGrading] = useState(null);
@@ -722,7 +723,7 @@ function Recitations({ recs, phone, teacherId }) {
         <p className={CAP}>Recently graded</p>
         <ul className="divide-y divide-gray-200 border-y border-gray-200 bg-white">
           {recs.graded.length === 0 ? <li className="px-4 py-3 text-sm text-gray-500">None yet.</li>
-            : recs.graded.map((r) => <PRow key={r.id} r={r} onClick={() => setGrading(r)} right={<span className="flex-none text-xs text-gray-500">{GRADE[r.grade] || 'Graded'}</span>} />)}
+            : recs.graded.map((r) => <PRow key={r.id} r={r} onClick={() => setGrading(r)} right={<span className="flex-none text-xs text-gray-500">{gradeText(r)}</span>} />)}
         </ul>
         {grading && <GradeScreen rec={grading} waiting={waiting} teacherId={teacherId} onOpen={setGrading} onBack={() => setGrading(null)} />}
       </div>
@@ -741,7 +742,7 @@ function Recitations({ recs, phone, teacherId }) {
   );
   return (
     <>
-      <PageTitle title="Recitations" sub="Recordings from weekly tasks. Open one to listen and grade." />
+      <PageTitle title="Recitations" sub="Recordings from weekly tasks and recitation tests. Open one to listen and grade." />
       <section className={`${CARD} mt-6`}>
         <h2 className="border-b border-gray-100 px-5 py-3.5 font-medium">Waiting ({recs.waiting.length})</h2>
         {!recs.loaded ? <p className="px-5 py-6 text-sm text-gray-500">Loading…</p>
@@ -759,7 +760,7 @@ function Recitations({ recs, phone, teacherId }) {
         {recs.graded.length === 0 ? <p className="px-5 py-6 text-sm text-gray-500">None yet.</p> : (
           <ul className="divide-y divide-gray-100 text-sm">
             {recs.graded.map((r) => (
-              <Row key={r.id} r={r} right={<span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">{GRADE[r.grade] || 'Graded'}</span>} />
+              <Row key={r.id} r={r} right={<span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">{gradeText(r)}</span>} />
             ))}
           </ul>
         )}
@@ -767,7 +768,7 @@ function Recitations({ recs, phone, teacherId }) {
       {grading && (
         <Dialog title={grading.student?.full_name || 'Student'} sub={`${short(grading.program_id)} · ${recordingLabel(grading)}`} onClose={() => setGrading(null)}
           footer={<button onClick={() => setGrading(null)} className={BTN}>Close</button>}>
-          <RecordingReview recId={grading.id} teacherId={teacherId} showTitle={false} />
+          <RecordingReview recId={grading.id} kind={grading.kind} teacherId={teacherId} showTitle={false} />
         </Dialog>
       )}
     </>

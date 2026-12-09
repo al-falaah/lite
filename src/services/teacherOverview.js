@@ -5,6 +5,7 @@
 // them into dates (see courseItems).
 
 import { supabase } from './supabase';
+import { loadOralForGrading, testName } from './oralTests';
 import { PROGRAMS } from '../config/programs';
 import { classDatesByWeek, datedSchedules, dueDate, isDone, isFinished } from './courseItems';
 
@@ -140,11 +141,12 @@ export async function loadTeacherOverview(assignments, now = new Date()) {
 
 /** Recitations for a teacher: waiting to grade, and recently graded. */
 // "Week 3 task · al-Fātiḥah 1–7" for a week's recitation task.
+// Oral tests: "Milestone 2 test · 5 readings".
 export const recordingLabel = (r) =>
-  (r?.item?.week_number ? `Week ${r.item.week_number} task · ${r.passage}` : r?.passage || 'Recording');
+  (r?.kind === 'oral' ? `${testName(r.type, r.milestone_index)} · ${r.answer_count} readings`
+    : r?.item?.week_number ? `Week ${r.item.week_number} task · ${r.passage}` : r?.passage || 'Recording');
 
-// Recordings sent by the teacher's students: week tasks (and, later, test
-// readings). Includes ones sent before a teacher was set (teacher_id null);
+// Recordings sent by the teacher's students: week tasks and oral tests. Includes ones sent before a teacher was set (teacher_id null);
 // row-level security limits those to the teacher's assigned students.
 export async function loadTeacherRecitations(teacherId) {
   const { data } = await supabase
@@ -155,7 +157,7 @@ export async function loadTeacherRecitations(teacherId) {
     .in('status', ['submitted', 'reviewed'])
     .order('submitted_at', { ascending: false })
     .limit(60);
-  const all = data || [];
+  const all = [...(data || []), ...(await loadOralForGrading())];
   return {
     waiting: all.filter((r) => r.status === 'submitted').sort((a, b) => new Date(a.submitted_at) - new Date(b.submitted_at)),
     graded: all.filter((r) => r.status === 'reviewed').slice(0, 20),

@@ -1,13 +1,73 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from '../../services/supabase';
 import { toast } from 'sonner';
 import { PROGRAMS } from '../../config/programs';
 import { Segmented } from '../common/Picker';
 
-const MODES = [{ value: 'online', label: 'Online' }, { value: 'oral', label: 'Oral' }];
+// Stored values stay 'online' (theory) and 'oral' (recitation).
+const MODES = [{ value: 'online', label: 'Theory' }, { value: 'oral', label: 'Recitation' }];
+const ORAL_DEFAULT = { topics: [], pool: 20, answer: 5 };
+const num = (v, lo, hi) => Math.min(hi, Math.max(lo, parseInt(v, 10) || lo));
+
+/** One oral test: which tajweed topics, how many numbers in the pool, how many to answer. */
+function OralSetup({ label, config, topics, approved, onChange }) {
+  const cfg = { ...ORAL_DEFAULT, ...(config || {}) };
+  const chosen = cfg.topics.length ? cfg.topics : topics.map((t) => t.id);
+  const inPool = chosen.reduce((s, id) => s + (approved[id] || 0), 0);
+  const toggle = (id) => {
+    const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id];
+    onChange({ ...cfg, topics: next.length === topics.length ? [] : next });
+  };
+  return (
+    <div className="rounded-lg border border-gray-200 bg-white p-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="text-sm font-medium">{label}</p>
+        <label className="flex items-center gap-1.5 text-xs text-gray-600">Student answers
+          <input type="number" min="1" max={cfg.pool} value={cfg.answer} onChange={(e) => onChange({ ...cfg, answer: num(e.target.value, 1, cfg.pool) })}
+            className="w-14 rounded-md border border-gray-300 px-2 py-1 text-sm" />
+        </label>
+        <label className="flex items-center gap-1.5 text-xs text-gray-600">chosen from
+          <input type="number" min="1" max="40" value={cfg.pool} onChange={(e) => { const pool = num(e.target.value, 1, 40); onChange({ ...cfg, pool, answer: Math.min(cfg.answer, pool) }); }}
+            className="w-14 rounded-md border border-gray-300 px-2 py-1 text-sm" /> numbers
+        </label>
+        <span className="text-xs text-gray-500">{cfg.answer * 10} marks: each number 5 reading + 5 tajweed</span>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {topics.map((t) => {
+          const on = chosen.includes(t.id);
+          return (
+            <button key={t.id} type="button" onClick={() => toggle(t.id)}
+              className={`rounded-md border px-2 py-1 text-xs ${on ? 'border-wine-400 bg-wine-50 text-wine-800' : 'border-gray-200 bg-white text-gray-500 hover:bg-gray-50'}`}>
+              <span dir="rtl" lang="ar" className="font-arabic text-sm">{t.name_ar}</span> ({t.translit}) <span className="tabular-nums text-gray-500">{approved[t.id] || 0}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className={`mt-2 text-xs ${inPool < cfg.pool * 2 ? 'text-amber-700' : 'text-gray-500'}`}>
+        {inPool} approved questions in these topics.{inPool < cfg.pool * 2 ? ' Approve more under Tajweed questions so each student gets a different draw.' : ''}
+      </p>
+    </div>
+  );
+}
 
 export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
   const [saving, setSaving] = useState(null); // program_id being saved
+  const [topics, setTopics] = useState([]);
+  const [approved, setApproved] = useState({});
+
+  useEffect(() => {
+    supabase.from('tajweed_topics').select('id, name_ar, translit, sort').order('sort').then(({ data }) => setTopics(data || []));
+    supabase.rpc('tajweed_bank_counts').then(({ data }) => {
+      const a = {};
+      (data || []).filter((r) => r.status === 'approved').forEach((r) => { a[r.topic_id] = Number(r.n); });
+      setApproved(a);
+    });
+  }, []);
+
+  const handleOralChange = (programId, key, cfg) => {
+    const setting = settings.find(s => s.program_id === programId);
+    handleChange(programId, 'oral_config', { ...(setting?.oral_config || {}), [key]: cfg });
+  };
 
   const handleChange = (programId, field, value) => {
     const updated = settings.map(s =>
@@ -56,6 +116,7 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
           show_wrong_answers: setting.show_wrong_answers,
           show_explanations: setting.show_explanations,
           milestone_test_modes: setting.milestone_test_modes || {},
+          oral_config: setting.oral_config || {},
         })
         .eq('program_id', programId);
 
@@ -267,10 +328,10 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
             {/* Test Mode per Milestone/Exam */}
             <div className="mt-5 rounded-md bg-gray-50 p-4">
               <p className="mb-3 text-sm font-medium flex items-center gap-1.5">
-                Online or oral
+                Theory or recitation
               </p>
               <p className="text-xs text-gray-500 mb-3">
-                Oral tests are graded by the teacher. Online tests are taken by the student on the platform.
+                Theory: questions on screen from the theory question bank, marked automatically. Recitation: the student reads and records passages and answers tajweed questions on them; the teacher marks the readings.
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
                 {program.milestones.map((milestone, idx) => {
@@ -288,6 +349,18 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
                   <Segmented size="sm" value={(setting.milestone_test_modes || {})['final_exam'] || 'online'} onChange={(v) => handleTestModeChange(setting.program_id, 'final_exam', v)} options={MODES} ariaLabel="Mode" />
                 </div>
               </div>
+              {[...program.milestones.map((m, i) => [String(i), `Milestone ${i + 1} · ${m.name}`]), ['final_exam', 'Final exam']]
+                .filter(([k]) => (setting.milestone_test_modes || {})[k] === 'oral').length > 0 && (
+                <div className="mt-4 space-y-2">
+                  <p className="text-sm font-medium">Recitation tests</p>
+                  {[...program.milestones.map((m, i) => [String(i), `Milestone ${i + 1} · ${m.name}`]), ['final_exam', 'Final exam']]
+                    .filter(([k]) => (setting.milestone_test_modes || {})[k] === 'oral')
+                    .map(([k, label]) => (
+                      <OralSetup key={k} label={label} config={(setting.oral_config || {})[k]} topics={topics} approved={approved}
+                        onChange={(cfg) => handleOralChange(setting.program_id, k, cfg)} />
+                    ))}
+                </div>
+              )}
             </div>
           </div>
         );

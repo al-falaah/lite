@@ -6,6 +6,7 @@ import VoiceNote from '../common/VoiceNote';
 import PassageView from '../recitation/PassageView';
 import useRecorder, { fmtTime, audioExt } from '../../hooks/useRecorder';
 import { recordingLabel } from '../../services/teacherOverview';
+import OralTestReview from '../oral/OralTestReview';
 
 const GRADE_OPTIONS = [
   { value: 'excellent', label: 'Excellent' },
@@ -25,7 +26,11 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-NZ', { weekday: '
  * the grade, note and voice note on that task. Grading deletes the
  * student's audio to save storage; the grade stays.
  */
-export default function RecordingReview({ recId, teacherId, onSent, showTitle = true }) {
+export default function RecordingReview({ kind, ...props }) {
+  return kind === 'oral' ? <OralTestReview attemptId={props.recId} onSent={props.onSent} /> : <WeeklyReview {...props} />;
+}
+
+function WeeklyReview({ recId, teacherId, onSent, showTitle = true }) {
   const [rec, setRec] = useState(null);
   const [studentUrl, setStudentUrl] = useState(null);
   const [teacherUrl, setTeacherUrl] = useState(null);

@@ -115,7 +115,7 @@ export function GradeScreen({ rec, waiting, teacherId, onOpen, onBack }) {
   return (
     <PhoneScreen title={rec.student?.full_name || 'Student'} onBack={onBack}>
       <p className="px-4 pt-3 text-xs text-gray-500">{short(rec.program_id)} · {recordingLabel(rec)}</p>
-      <div className="p-4"><RecordingReview key={rec.id} recId={rec.id} teacherId={teacherId} showTitle={false} /></div>
+      <div className="p-4"><RecordingReview key={rec.id} recId={rec.id} kind={rec.kind} teacherId={teacherId} showTitle={false} /></div>
       {!stillWaiting && (
         <div className="sticky bottom-0 border-t border-gray-200 bg-white px-4 py-3">
           {next ? (
