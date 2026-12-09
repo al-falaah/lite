@@ -10,6 +10,7 @@ import CourseList from '../components/admin/course/CourseList';
 import CourseBuilder from '../components/admin/course/CourseBuilder';
 import TestSettingsPanel from '../components/admin/TestSettingsPanel';
 import TestQuestionManager from '../components/admin/TestQuestionManager';
+import TajweedBankReview from '../components/admin/TajweedBankReview';
 import TestResultsDashboard from '../components/admin/TestResultsDashboard';
 import { LessonPlansPanel } from '../components/admin/LessonAdminExtras';
 
@@ -49,15 +50,15 @@ function Tests() {
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight">Tests</h1>
-      <p className="mt-1 text-sm text-gray-500">Milestone tests: the question bank and when each test opens.</p>
+      <p className="mt-1 text-sm text-gray-500">Milestone tests and final exams: written questions, the tajweed questions for oral tests, and settings.</p>
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <Segmented size="sm" value={view} onChange={setView} options={[{ value: 'questions', label: 'Question bank' }, { value: 'settings', label: 'Settings' }]} />
+        <Segmented size="sm" value={view} onChange={setView} options={[{ value: 'questions', label: 'Written questions' }, { value: 'bank', label: 'Tajweed questions' }, { value: 'settings', label: 'Settings' }]} />
         {view === 'questions' && <Segmented size="sm" value={program} onChange={setProgram} options={PROGRAM_OPTIONS} ariaLabel="Program" />}
       </div>
       <div className="mt-5">
-        {view === 'settings'
-          ? <TestSettingsPanel settings={settings} onSettingsUpdate={setSettings} />
-          : <TestQuestionManager selectedProgram={program} settings={settings} />}
+        {view === 'settings' ? <TestSettingsPanel settings={settings} onSettingsUpdate={setSettings} />
+          : view === 'bank' ? <TajweedBankReview />
+            : <TestQuestionManager selectedProgram={program} settings={settings} />}
       </div>
     </>
   );

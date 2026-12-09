@@ -151,8 +151,9 @@ const StudentPortal = () => {
     // back/forward navigation. A fresh entry (logging in and landing on
     // /student) always starts on Home, never a tab left over from before.
     try {
-      // Links from chat emails open the chat.
-      if (new URLSearchParams(window.location.search).get('tab') === 'messages') return 'messages';
+      // Links from chat emails open the chat; the oral test links back to Tests.
+      const asked = new URLSearchParams(window.location.search).get('tab');
+      if (asked === 'messages' || asked === 'assessment') return asked;
       const navType = performance.getEntriesByType?.('navigation')?.[0]?.type;
       const isRevisit = navType === 'reload' || navType === 'back_forward';
       if (!isRevisit) return 'home';

@@ -31,6 +31,7 @@ import AdminRoles from './pages/AdminRoles';
 import DirectorDashboard from './pages/DirectorDashboard';
 import ResearchAdmin from './pages/ResearchAdmin';
 import MilestoneTest from './pages/MilestoneTest';
+import OralTest from './pages/OralTest';
 import Login from './pages/Login';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
@@ -133,6 +134,7 @@ function AppRoutes() {
         <Route path="/payment-cancel" element={<PaymentCancelPage />} />
         <Route path="/student" element={<StudentPortal />} />
         <Route path="/student/test/:programId/:type/:milestoneIndex?" element={<MilestoneTest />} />
+        <Route path="/student/oral/:programId/:type/:milestoneIndex?" element={<OralTest />} />
         <Route path="/student/quiz/:quizId" element={<QuizPage />} />
         <Route path="/student/drill/:quizId" element={<DrillRedirect />} />
         <Route path="/enroll-additional" element={<Navigate to="/student" replace />} />

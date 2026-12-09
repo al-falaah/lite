@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { students, classSchedules, teachers, teacherAssignments } from '../services/supabase';
 import { useAuth } from '../context/AuthContext';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
-import OralTestGrading from '../components/admin/OralTestGrading';
+import { StudentOralTests } from '../components/oral/OralTestReview';
 import { StudentRecordings } from '../components/teacher/RecordingReview';
 import StudentItems from '../components/teacher/StudentItems';
 import StaffShell from '../components/layout/StaffShell';
@@ -457,19 +457,15 @@ export default function TeacherStudentDetail() {
           {program && student && <StudentItems student={student} program={program} schedules={schedules} />}
         </div>
 
-        {/* Oral test grading */}
+        {/* Oral tests: mark the readings */}
         {phone && sec === 'tests' && !(isActive && program) && <p className="text-sm text-slate-500">Not available: the enrolment is not active.</p>}
         {phone && sec === 'recitation' && !(isActive && program && teacher) && <p className="text-sm text-slate-500">Not available: the enrolment is not active.</p>}
         {isActive && program && (
           <section className={hide('tests')}>
             <div className="flex items-baseline justify-between gap-3 mb-3">
-              <h2 className="text-base font-semibold text-slate-900">Oral grading</h2>
+              <h2 className="text-base font-semibold text-slate-900">Oral tests</h2>
             </div>
-            <OralTestGrading
-              student={student}
-              program={program}
-              currentWeek={currentWeekNumber}
-            />
+            <StudentOralTests studentId={student.id} program={program} />
           </section>
         )}
 
