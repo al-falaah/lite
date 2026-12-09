@@ -4,11 +4,20 @@ import { Plus, X } from 'lucide-react';
 import { supabase } from '../../services/supabase';
 import { DAY_NAMES, zoneOptions } from '../../services/availability';
 import { SelectMenu } from '../common/Picker';
+import TimePicker from '../common/TimePicker';
+import { toMinutes } from '../../utils/time';
 import { BTN, BTN_SM, CARD, LABEL } from '../staff/styles';
 
 // A teacher's weekly hours, in their own time zone. asAdmin: an admin is
 // editing another teacher (time zone saved on the teachers row directly).
-const TIME = 'w-[7.75rem] rounded-md border border-gray-300 bg-white px-2 py-1 text-sm focus:border-wine-600 focus:outline-none';
+// "3 h", "1 h 30 min"
+const span = (a, b) => {
+  const n = (toMinutes(b) ?? 0) - (toMinutes(a) ?? 0);
+  if (n <= 0) return '';
+  const h = Math.floor(n / 60);
+  const m = n % 60;
+  return [h && `${h} h`, m && `${m} min`].filter(Boolean).join(' ');
+};
 const hhmm = (t) => String(t || '').slice(0, 5);
 
 export default function TeacherHours({ teacher, asAdmin = false, onSaved }) {
@@ -97,9 +106,10 @@ export default function TeacherHours({ teacher, asAdmin = false, onSaved }) {
                   {mine.length === 0 && <span className="text-gray-400">Not available</span>}
                   {mine.map((r) => (
                     <span key={r.i} className="inline-flex items-center gap-1 rounded-md bg-gray-50 py-0.5 pl-1 pr-0.5">
-                      <input type="time" step="1800" className={TIME} value={r.start} onChange={(e) => set(r.i, 'start', e.target.value)} aria-label={`${name} from`} />
+                      <TimePicker from={0} value={r.start} onChange={(v) => set(r.i, 'start', v)} ariaLabel={`${name} from`} />
                       <span className="text-gray-400">–</span>
-                      <input type="time" step="1800" className={TIME} value={r.end} onChange={(e) => set(r.i, 'end', e.target.value)} aria-label={`${name} to`} />
+                      <TimePicker from={0} value={r.end} onChange={(v) => set(r.i, 'end', v)} ariaLabel={`${name} to`} />
+                      {span(r.start, r.end) && <span className="px-1 text-xs text-gray-500">{span(r.start, r.end)}</span>}
                       <button onClick={() => setRanges((rs) => rs.filter((_, j) => j !== r.i))} className="rounded p-1 text-gray-400 hover:text-red-700" aria-label="Remove"><X className="h-3.5 w-3.5" /></button>
                     </span>
                   ))}
