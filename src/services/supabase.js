@@ -184,53 +184,7 @@ export const students = {
   },
 
   // Withdrawal management
-  withdraw: async (studentId, withdrawalData) => {
-    const { data, error } = await supabase
-      .from('students')
-      .update({
-        status: 'withdrawn',
-        withdrawal_date: withdrawalData.withdrawal_date || new Date().toISOString().split('T')[0],
-        withdrawal_reason: withdrawalData.withdrawal_reason,
-        withdrawal_type: withdrawalData.withdrawal_type || 'voluntary'
-      })
-      .eq('id', studentId)
-      .select()
-      .single();
-    return { data, error };
-  },
 
-  calculateRefund: async (studentId) => {
-    const { data, error } = await supabase.rpc('calculate_refund', {
-      p_student_id: studentId
-    });
-    return { data, error };
-  },
-
-  processRefund: async (studentId, refundAmount) => {
-    const { data, error } = await supabase
-      .from('students')
-      .update({
-        eligible_for_refund: true,
-        refund_amount: refundAmount,
-        refund_processed: false
-      })
-      .eq('id', studentId)
-      .select()
-      .single();
-    return { data, error };
-  },
-
-  markRefundProcessed: async (studentId) => {
-    const { data, error } = await supabase
-      .from('students')
-      .update({
-        refund_processed: true
-      })
-      .eq('id', studentId)
-      .select()
-      .single();
-    return { data, error };
-  }
 };
 
 // Application helpers
@@ -303,46 +257,6 @@ export const applications = {
     return Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
   },
 
-  createInvite: async (applicationId) => {
-    const token = applications.generateInviteToken();
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + 7); // Token expires in 7 days
-
-    const { data, error } = await supabase
-      .from('applications')
-      .update({
-        invite_token: token,
-        invite_sent_at: new Date().toISOString(),
-        invite_expires_at: expiresAt.toISOString()
-      })
-      .eq('id', applicationId)
-      .select()
-      .single();
-
-    return { data, error };
-  },
-
-  validateInviteToken: async (token) => {
-    const { data, error } = await supabase
-      .from('applications')
-      .select('*')
-      .eq('invite_token', token)
-      .eq('status', 'approved')
-      .is('account_created_at', null)
-      .single();
-
-    if (error) {
-      return { data: null, error };
-    }
-
-    // Check if token is expired
-    const expiresAt = new Date(data.invite_expires_at);
-    if (expiresAt < new Date()) {
-      return { data: null, error: { message: 'Invite token has expired' } };
-    }
-
-    return { data, error: null };
-  }
 };
 
 // Payment helpers
@@ -391,63 +305,6 @@ export const payments = {
       .insert(payment)
       .select()
       .single();
-    return { data, error };
-  }
-};
-
-// Lesson notes helpers
-export const lessonNotes = {
-  getByCohort: async (cohortId) => {
-    const { data, error } = await supabase
-      .from('lesson_notes')
-      .select('*')
-      .eq('cohort_id', cohortId)
-      .order('lesson_number', { ascending: true });
-    return { data, error };
-  },
-
-  create: async (lessonNote) => {
-    const { data, error } = await supabase
-      .from('lesson_notes')
-      .insert(lessonNote)
-      .select()
-      .single();
-    return { data, error };
-  },
-
-  delete: async (lessonId) => {
-    const { error } = await supabase
-      .from('lesson_notes')
-      .delete()
-      .eq('id', lessonId);
-    return { error };
-  }
-};
-
-// Attendance helpers
-export const attendance = {
-  mark: async (attendanceRecord) => {
-    const { data, error } = await supabase
-      .from('attendance')
-      .upsert(attendanceRecord, {
-        onConflict: 'student_id,date'
-      })
-      .select()
-      .single();
-    return { data, error };
-  },
-
-  getByStudent: async (studentId, startDate, endDate) => {
-    let query = supabase
-      .from('attendance')
-      .select('*')
-      .eq('student_id', studentId)
-      .order('date', { ascending: false });
-
-    if (startDate) query = query.gte('date', startDate);
-    if (endDate) query = query.lte('date', endDate);
-
-    const { data, error } = await query;
     return { data, error };
   }
 };
@@ -537,60 +394,6 @@ export const classSchedules = {
       .delete()
       .eq('id', scheduleId);
     return { error };
-  }
-};
-
-// Payment settings helpers (bank account details)
-export const paymentSettings = {
-  getActive: async () => {
-    const { data, error } = await supabase
-      .from('payment_settings')
-      .select('*')
-      .eq('is_active', true)
-      .single();
-    return { data, error };
-  },
-
-  update: async (settingsId, updates) => {
-    const { data, error } = await supabase
-      .from('payment_settings')
-      .update(updates)
-      .eq('id', settingsId)
-      .select()
-      .single();
-    return { data, error };
-  }
-};
-
-// Notifications helpers
-export const notifications = {
-  getByUser: async (userId) => {
-    const { data, error } = await supabase
-      .from('notifications')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false })
-      .limit(50);
-    return { data, error };
-  },
-
-  markAsRead: async (notificationId) => {
-    const { data, error } = await supabase
-      .from('notifications')
-      .update({ read: true, read_at: new Date().toISOString() })
-      .eq('id', notificationId)
-      .select()
-      .single();
-    return { data, error };
-  },
-
-  create: async (notification) => {
-    const { data, error } = await supabase
-      .from('notifications')
-      .insert(notification)
-      .select()
-      .single();
-    return { data, error };
   }
 };
 
