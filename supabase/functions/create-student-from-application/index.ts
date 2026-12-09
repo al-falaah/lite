@@ -90,6 +90,7 @@ serve(async (req) => {
           // Copy availability preferences from application
           preferred_days: application.preferred_days,
           preferred_times: application.preferred_times,
+          preferred_slots: application.preferred_slots,
           timezone: application.timezone || 'Pacific/Auckland',
           availability_notes: application.availability_notes
         })

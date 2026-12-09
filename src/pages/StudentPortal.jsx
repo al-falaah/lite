@@ -3,6 +3,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, Link, Navigate } from 'react-router-dom';
 import { supabase, supabaseUrl, supabaseAnonKey } from '../services/supabase';
 import { SubscribeButton } from '../components/schedule/ClassCalendar';
+import ClassTimesModal from '../components/schedule/ClassTimesModal';
 import { toast } from 'sonner';
 import { usePullToRefresh, PullIndicator } from '../hooks/usePullToRefresh.jsx';
 import {
@@ -174,6 +175,7 @@ const StudentPortal = () => {
 
   // Settings modal state
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showClassTimes, setShowClassTimes] = useState(false);
   const [settingsLoading, setSettingsLoading] = useState(false);
   const [settingsFormData, setSettingsFormData] = useState({
     full_name: '',
@@ -710,6 +712,10 @@ const StudentPortal = () => {
                 <button role="menuitem" onClick={() => { setAccountMenuOpen(false); handleOpenSettings(); }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-[var(--mq-ink)] hover:bg-[var(--mq-paper-tint)] mashq-focus">
                   <Settings className="h-4 w-4 text-[var(--mq-ink-faint)]" /> Settings
+                </button>
+                <button role="menuitem" onClick={() => { setAccountMenuOpen(false); setShowClassTimes(true); }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-[var(--mq-ink)] hover:bg-[var(--mq-paper-tint)] mashq-focus">
+                  <Clock className="h-4 w-4 text-[var(--mq-ink-faint)]" /> Class times
                 </button>
                 <a role="menuitem" href="https://wa.me/message" target="_blank" rel="noopener noreferrer" onClick={() => setAccountMenuOpen(false)}
                   className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-[var(--mq-ink)] hover:bg-[var(--mq-paper-tint)] mashq-focus">
@@ -1336,6 +1342,10 @@ const StudentPortal = () => {
       )}
 
       {/* Settings modal */}
+      {showClassTimes && student && (
+        <ClassTimesModal student={student} onClose={() => setShowClassTimes(false)} onSaved={(v) => setStudent((s) => ({ ...s, ...v }))} />
+      )}
+
       {showSettingsModal && (
         <div className={M.MODAL_SCRIM} onMouseDown={() => setShowSettingsModal(false)}>
           <div className={M.MODAL_PANEL} onMouseDown={(e) => e.stopPropagation()}>

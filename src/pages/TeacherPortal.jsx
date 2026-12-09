@@ -14,6 +14,7 @@ import { loadTeacherOverview, loadTeacherRecitations } from '../services/teacher
 import { fmtDue } from '../services/courseItems';
 import ClassCalendar, { ClassLinkCard, SubscribeButton } from '../components/schedule/ClassCalendar';
 import { TermsCalendar } from '../components/schedule/CalendarPage';
+import TeacherHours from '../components/schedule/TeacherHours';
 
 // Greet by given name, not by a leading honorific: "Dr Abdulquadri Alaka"
 // greets "Abdulquadri". Falls back to the full name.
@@ -269,7 +270,7 @@ export default function TeacherPortal() {
           </div>
         </>
       )}
-      {tab === 'calendar' && <TeacherCalendar teacher={teacher} onLink={(l) => setTeacher((t) => ({ ...t, meeting_link: l }))} />}
+      {tab === 'calendar' && <TeacherCalendar teacher={teacher} onLink={(l) => setTeacher((t) => ({ ...t, meeting_link: l }))} onTeacher={(v) => setTeacher((t) => ({ ...t, ...v }))} />}
 
       {emailTo && (
         <Dialog title="Send message" sub={`To ${emailTo.student.full_name} · ${short(emailTo.program)}`} onClose={() => setEmailTo(null)}
@@ -314,11 +315,11 @@ export default function TeacherPortal() {
   );
 }
 
-function TeacherCalendar({ teacher, onLink }) {
+function TeacherCalendar({ teacher, onLink, onTeacher }) {
   const [view, setView] = useState('classes');
   return (
     <>
-      <PageTitle title="Calendar" sub="Your classes this week and ahead." right={(
+      <PageTitle title="Calendar" sub="Your classes, class link and weekly hours." right={(
         <div className="flex flex-wrap items-center gap-2">
           <Segmented size="sm" value={view} onChange={setView} ariaLabel="View"
             options={[{ value: 'classes', label: 'My classes' }, { value: 'terms', label: 'Terms and holidays' }]} />
@@ -328,6 +329,7 @@ function TeacherCalendar({ teacher, onLink }) {
       {view === 'classes' ? (
         <div className="mt-6 space-y-5">
           <ClassLinkCard value={teacher.meeting_link} onSaved={onLink} />
+          <TeacherHours teacher={teacher} onSaved={onTeacher} />
           <ClassCalendar scope="teacher" />
         </div>
       ) : (

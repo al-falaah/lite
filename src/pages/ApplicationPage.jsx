@@ -5,7 +5,9 @@ import { toast } from 'sonner';
 import { ChevronLeft, CheckCircle, Clock, Globe } from 'lucide-react';
 import { Segmented } from '../components/common/Picker';
 import TimezoneSelect from 'react-timezone-select';
-import { formatInTimeZone, toDate } from 'date-fns-tz';
+import { formatInTimeZone } from 'date-fns-tz';
+import PreferredTimesGrid from '../components/schedule/PreferredTimesGrid';
+import { legacyFields } from '../services/availability';
 import { applications, supabase } from '../services/supabase';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
@@ -45,8 +47,7 @@ const ApplicationPage = () => {
     motivation: '', // Combined: why interested + goals
 
     // Step 3: Availability Preferences
-    preferredDays: [], // Array of selected days
-    preferredTimes: [], // Array of selected time slots with NZ time ranges
+    preferredSlots: [], // 'day:band' keys in the applicant's time zone, e.g. 'sat:morning'
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, // Auto-detect user's timezone
     availabilityNotes: '' // Additional notes about availability
   });
@@ -69,69 +70,11 @@ const ApplicationPage = () => {
     return () => clearInterval(interval);
   }, [formData.timezone]);
 
-  // Get time range in user's timezone using date-fns-tz
-  const getTimeRangeInUserTimezone = (nzStartHour, nzEndHour) => {
-    // Use current date to properly account for DST
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = today.getMonth();
-    const day = today.getDate();
-
-    // Create dates in NZ timezone
-    const nzStartStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}T${String(nzStartHour).padStart(2, '0')}:00:00`;
-    const nzEndStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}T${String(nzEndHour === 24 ? 0 : nzEndHour).padStart(2, '0')}:00:00`;
-
-    // Convert to user's timezone
-    const userStartTime = formatInTimeZone(
-      toDate(nzStartStr, { timeZone: 'Pacific/Auckland' }),
-      formData.timezone,
-      'h:mm a'
-    );
-
-    const userEndTime = formatInTimeZone(
-      toDate(nzEndStr, { timeZone: 'Pacific/Auckland' }),
-      formData.timezone,
-      'h:mm a'
-    );
-
-    // Check if date changes
-    const startDate = formatInTimeZone(
-      toDate(nzStartStr, { timeZone: 'Pacific/Auckland' }),
-      formData.timezone,
-      'yyyy-MM-dd'
-    );
-
-    const endDate = formatInTimeZone(
-      toDate(nzEndStr, { timeZone: 'Pacific/Auckland' }),
-      formData.timezone,
-      'yyyy-MM-dd'
-    );
-
-    if (startDate !== endDate) {
-      return `${userStartTime} - ${userEndTime} (next day)`;
-    }
-
-    return `${userStartTime} - ${userEndTime}`;
-  };
-
   const handleChange = (e) => {
     const value = e.target.type === 'radio' ? e.target.value : e.target.value;
     setFormData({
       ...formData,
       [e.target.name]: value
-    });
-  };
-
-  // Handle checkbox arrays (for days and times)
-  const handleCheckboxChange = (name, value) => {
-    const currentArray = formData[name];
-    const newArray = currentArray.includes(value)
-      ? currentArray.filter(item => item !== value)
-      : [...currentArray, value];
-
-    setFormData({
-      ...formData,
-      [name]: newArray
     });
   };
 
@@ -221,12 +164,8 @@ const ApplicationPage = () => {
         }
         break;
       case 3:
-        if (formData.preferredDays.length === 0) {
-          toast.error('Please select at least one preferred day for classes');
-          return false;
-        }
-        if (formData.preferredTimes.length === 0) {
-          toast.error('Please select at least one preferred time slot for classes');
+        if (formData.preferredSlots.length === 0) {
+          toast.error('Please choose at least one time that suits you for classes');
           return false;
         }
         break;
@@ -254,28 +193,8 @@ const ApplicationPage = () => {
     setLoading(true);
 
     try {
-      // Convert preferred times to include both NZ and user timezone info
-      const timeSlots = [
-        { value: 'Morning', nzStart: 6, nzEnd: 12 },
-        { value: 'Afternoon', nzStart: 12, nzEnd: 17 },
-        { value: 'Evening', nzStart: 17, nzEnd: 21 },
-        { value: 'Night', nzStart: 21, nzEnd: 24 }
-      ];
-
-      const preferredTimesWithConversion = formData.preferredTimes.map(timeValue => {
-        const slot = timeSlots.find(s => s.value === timeValue);
-        if (!slot) return timeValue;
-
-        const userTimeRange = getTimeRangeInUserTimezone(slot.nzStart, slot.nzEnd);
-        const nzTimeRange = `${slot.nzStart === 12 ? '12:00' : `${slot.nzStart > 12 ? slot.nzStart - 12 : slot.nzStart}:00`} ${slot.nzStart >= 12 ? 'PM' : 'AM'} - ${slot.nzEnd === 12 ? '12:00' : `${slot.nzEnd > 12 ? slot.nzEnd - 12 : slot.nzEnd}:00`} ${slot.nzEnd >= 12 ? 'PM' : 'AM'}`;
-
-        return {
-          slot: timeValue,
-          nz_time: nzTimeRange,
-          user_time: userTimeRange,
-          nz_hours: `${slot.nzStart}-${slot.nzEnd}`
-        };
-      });
+      // preferred_days / preferred_times are kept for older screens.
+      const legacy = legacyFields(formData.preferredSlots);
 
       const applicationData = {
         program: formData.program,
@@ -292,8 +211,9 @@ const ApplicationPage = () => {
         has_studied_arabic: formData.hasStudiedArabic === 'true',
         arabic_level: formData.hasStudiedArabic === 'true' ? formData.arabicLevel : null,
         motivation: formData.motivation + (formData.islamicBackground ? `\n\nIslamic Background: ${formData.islamicBackground}` : ''),
-        preferred_days: formData.preferredDays,
-        preferred_times: preferredTimesWithConversion,
+        preferred_slots: formData.preferredSlots,
+        preferred_days: legacy.preferred_days,
+        preferred_times: legacy.preferred_times,
         timezone: formData.timezone,
         availability_notes: formData.availabilityNotes || null,
         status: 'pending'
@@ -877,94 +797,18 @@ const ApplicationPage = () => {
                   )}
                 </div>
 
-                {/* Preferred Days */}
+                {/* Preferred times: days x times of day */}
                 <div className="mb-6">
-                  <label className="block text-sm font-medium text-gray-700 mb-3">
-                    Preferred Days <span className="text-red-500">*</span>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    When can you attend classes? <span className="text-red-500">*</span>
                   </label>
-                  <p className="text-sm text-gray-500 mb-3">Select all days that work for you</p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => (
-                      <label
-                        key={day}
-                        className={`flex items-center justify-center px-4 py-3 border-2 rounded-lg cursor-pointer transition-colors ${
-                          formData.preferredDays.includes(day)
-                            ? 'border-wine-600 bg-wine-50 text-wine-900'
-                            : 'border-gray-300 hover:border-wine-300'
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={formData.preferredDays.includes(day)}
-                          onChange={() => handleCheckboxChange('preferredDays', day)}
-                          className="sr-only"
-                        />
-                        <span className="font-medium">{day}</span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Preferred Times */}
-                <div className="mb-6">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Preferred Time Slots <span className="text-red-500">*</span>
-                  </label>
-                  <p className="text-xs text-gray-500 mb-3">
-                    Select all that apply{formData.timezone !== 'Pacific/Auckland' && '. Times shown in your timezone.'}
-                  </p>
-                  <div className="space-y-2">
-                    {[
-                      { value: 'Morning', nzStart: 6, nzEnd: 12, label: 'Morning' },
-                      { value: 'Afternoon', nzStart: 12, nzEnd: 17, label: 'Afternoon' },
-                      { value: 'Evening', nzStart: 17, nzEnd: 21, label: 'Evening' },
-                      { value: 'Night', nzStart: 21, nzEnd: 24, label: 'Night' }
-                    ].map(time => {
-                      const userTimeRange = formData.timezone !== 'Pacific/Auckland'
-                        ? getTimeRangeInUserTimezone(time.nzStart, time.nzEnd)
-                        : null;
-                      const nzTimeDisplay = `${time.nzStart === 12 ? '12:00' : `${time.nzStart > 12 ? time.nzStart - 12 : time.nzStart}:00`} ${time.nzStart >= 12 ? 'PM' : 'AM'} - ${time.nzEnd === 12 ? '12:00' : `${time.nzEnd > 12 ? time.nzEnd - 12 : time.nzEnd}:00`} ${time.nzEnd >= 12 ? 'PM' : 'AM'}`;
-                      const isSelected = formData.preferredTimes.includes(time.value);
-
-                      return (
-                        <label
-                          key={time.value}
-                          className={`flex items-center p-3 border rounded-lg cursor-pointer transition-all ${
-                            isSelected
-                              ? 'border-wine-600 bg-wine-50'
-                              : 'border-gray-200 hover:border-wine-300 bg-white'
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => handleCheckboxChange('preferredTimes', time.value)}
-                            className="sr-only"
-                          />
-                          <div className={`w-5 h-5 rounded border-2 flex-shrink-0 flex items-center justify-center ${
-                            isSelected
-                              ? 'border-wine-600 bg-wine-600'
-                              : 'border-gray-300'
-                          }`}>
-                            {isSelected && (
-                              <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                              </svg>
-                            )}
-                          </div>
-                          <div className="ml-3 flex-1">
-                            <span className="font-medium text-gray-900">{time.label}</span>
-                            <span className="text-gray-500 ml-2 text-sm">
-                              {formData.timezone !== 'Pacific/Auckland' ? userTimeRange : nzTimeDisplay}
-                            </span>
-                            {formData.timezone !== 'Pacific/Auckland' && (
-                              <span className="text-gray-400 text-xs ml-2">(NZ: {nzTimeDisplay})</span>
-                            )}
-                          </div>
-                        </label>
-                      );
-                    })}
-                  </div>
+                  <p className="text-sm text-gray-500 mb-3">Tap every time that suits you. The more you choose, the sooner we can place you with a teacher.</p>
+                  <PreferredTimesGrid
+                    value={formData.preferredSlots}
+                    onChange={(v) => setFormData((f) => ({ ...f, preferredSlots: v }))}
+                    timezone={formData.timezone}
+                  />
+                  <p className="mt-1 text-xs text-gray-500">You can change these later in the student portal.</p>
                 </div>
 
                 {/* Additional Notes */}
