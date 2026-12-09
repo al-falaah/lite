@@ -6,6 +6,7 @@ import { joinUrl, mondayOf, loadClassBlocks, useCalendarFeed } from '../../servi
 import { PROGRAMS } from '../../config/programs';
 import { SelectMenu } from '../common/Picker';
 import { Modal, Pill } from '../staff/ui';
+import { nzHoliday } from '../../services/nzHolidays';
 import { BTN, BTN_2, BTN_SM, CARD, INPUT, LABEL } from '../staff/styles';
 
 // Week view of classes from the class_events RPC (dates worked out from the
@@ -109,9 +110,11 @@ export default function ClassCalendar({ scope = 'admin', teachers = [] }) {
           <div className="border-b border-gray-100 bg-gray-50" />
           {days.map((d) => {
             const on = d.date.toDateString() === today.toDateString();
+            const holiday = nzHoliday(d.date);
             return (
               <div key={d.label} className={`border-b border-l border-gray-100 bg-gray-50 px-2 py-2 text-xs ${on ? 'font-semibold text-wine-700' : 'text-gray-500'}`}>
                 {d.label} {d.date.getDate()}
+                {holiday && <span className="mt-1 block truncate rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800" title={`NZ public holiday: ${holiday}`}>{holiday}</span>}
               </div>
             );
           })}

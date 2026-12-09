@@ -13,7 +13,6 @@ import { PROGRAMS } from '../config/programs';
 import { loadTeacherOverview, loadTeacherRecitations } from '../services/teacherOverview';
 import { fmtDue, isFinished } from '../services/courseItems';
 import ClassCalendar, { ClassLinkCard, SubscribeButton } from '../components/schedule/ClassCalendar';
-import { TermsCalendar } from '../components/schedule/CalendarPage';
 import TeacherHours from '../components/schedule/TeacherHours';
 
 // Greet by given name, not by a leading honorific: "Dr Abdulquadri Alaka"
@@ -316,25 +315,16 @@ export default function TeacherPortal() {
 }
 
 function TeacherCalendar({ teacher, onLink, onTeacher }) {
-  const [view, setView] = useState('classes');
   return (
     <>
       <PageTitle title="Calendar" sub="Your classes, class link and weekly hours." right={(
-        <div className="flex flex-wrap items-center gap-2">
-          <Segmented size="sm" value={view} onChange={setView} ariaLabel="View"
-            options={[{ value: 'classes', label: 'My classes' }, { value: 'terms', label: 'Terms and holidays' }]} />
-          <SubscribeButton />
-        </div>
+        <SubscribeButton />
       )} />
-      {view === 'classes' ? (
-        <div className="mt-6 space-y-5">
-          <ClassLinkCard value={teacher.meeting_link} onSaved={onLink} />
-          <TeacherHours teacher={teacher} onSaved={onTeacher} />
-          <ClassCalendar scope="teacher" />
-        </div>
-      ) : (
-        <div className="mt-6"><TermsCalendar className="h-[calc(100vh-14rem)] sm:h-[640px]" /></div>
-      )}
+      <div className="mt-6 space-y-5">
+        <ClassLinkCard value={teacher.meeting_link} onSaved={onLink} />
+        <TeacherHours teacher={teacher} onSaved={onTeacher} />
+        <ClassCalendar scope="teacher" />
+      </div>
     </>
   );
 }
