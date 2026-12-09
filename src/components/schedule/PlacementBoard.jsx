@@ -68,6 +68,16 @@ export default function PlacementBoard({ people, hasTable, assigned, teacherList
   const len = mainMinutes(program);
   const pref = useMemo(() => inter(chosen.map((c) => c.cells)), [chosen]);
 
+  // The chosen students' own classes in their other programs, with any teacher.
+  const own = useMemo(() => {
+    const ids = new Set(chosen.map((c) => c.student.id));
+    const list = (slots || []).filter((s) => ids.has(s.student_id))
+      .map((s) => ({ ...s, at: classMinute(s.day_of_week, s.class_time) })).filter((s) => s.at != null);
+    const busy = new Set();
+    list.forEach((s) => cellsOf(s.at, s.minutes).forEach((c) => busy.add(c)));
+    return { list, busy };
+  }, [slots, chosen]);
+
   // Pairs of waiting students in the same program with enough time in common.
   const pairs = useMemo(() => {
     const out = [];
@@ -127,8 +137,9 @@ export default function PlacementBoard({ people, hasTable, assigned, teacherList
 
   const suggestions = useMemo(() => {
     if (!info || !program) return [];
-    const ok = (at, m) => allIn(pref, at, m) && (!info.avail || allIn(info.avail, at, m)) && !anyIn(info.busy, at, m);
-    const out = joinable.filter((g) => allIn(pref, g.at, g.minutes) && g.shortAt != null)
+    const ok = (at, m) => allIn(pref, at, m) && (!info.avail || allIn(info.avail, at, m)) && !anyIn(info.busy, at, m) && !anyIn(own.busy, at, m);
+    const out = joinable.filter((g) => allIn(pref, g.at, g.minutes) && g.shortAt != null
+      && !anyIn(own.busy, g.at, g.minutes) && !anyIn(own.busy, g.shortAt, SHORT))
       .map((g) => ({
         label: g.students.length > 1 ? `Join ${short(g.program)} group · ${minuteLabel(g.at)} · ${g.students.length} students` : `Join ${g.students[0].student_name} · ${minuteLabel(g.at)}`,
         main: g.at, short: g.shortAt, group: true,
@@ -154,20 +165,22 @@ export default function PlacementBoard({ people, hasTable, assigned, teacherList
       if (out.length >= 4) break;
     }
     return out.slice(0, 4);
-  }, [info, program, pref, joinable, len]);
+  }, [info, program, pref, joinable, len, own]);
 
   const checks = useMemo(() => {
     if (!info || main == null) return [];
     const out = [];
     const test = (name, at, m, isGroup) => {
       if (!isGroup && anyIn(info.busy, at, m)) out.push(`${name} clashes with another class of ${info.teacher.full_name}.`);
+      own.list.filter((s) => anyIn(new Set(cellsOf(s.at, s.minutes)), at, m))
+        .forEach((s) => out.push(`${name} clashes with ${s.student_name}'s ${short(s.program)} ${s.class_type === 'main' ? 'main' : 'short'} class.`));
       if (info.avail && !allIn(info.avail, at, m)) out.push(`${name} is outside ${info.teacher.full_name}'s hours.`);
       if (pref.size && !allIn(pref, at, m)) out.push(`${name} is outside ${chosen.length > 1 ? 'the students’' : 'the student’s'} preferred times.`);
     };
     test('Main class', main, len, !!groupAt);
     if (shortAt != null) test('Short class', shortAt, SHORT, groupAt && groupAt.shortAt === shortAt);
     return out;
-  }, [info, main, shortAt, len, pref, chosen.length, groupAt]);
+  }, [info, main, shortAt, len, pref, chosen.length, groupAt, own]);
 
   const pick = (at) => {
     if (main == null || shortAt != null) { setMain(at); setShortAt(null); } else setShortAt(at);
@@ -261,6 +274,7 @@ export default function PlacementBoard({ people, hasTable, assigned, teacherList
                 <Legend className="bg-amber-200">Preferred</Legend>
                 <Legend className="bg-gray-300">Booked</Legend>
                 <Legend className="bg-green-200">Group to join</Legend>
+                <Legend className="border border-red-400 bg-red-50">Student’s other program</Legend>
               </div>
             </div>
 
@@ -276,7 +290,7 @@ export default function PlacementBoard({ people, hasTable, assigned, teacherList
               </div>
             )}
 
-            <WeekGrid info={info} pref={pref} program={program} len={len} main={main} shortAt={shortAt} onPick={pick}
+            <WeekGrid info={info} own={own.list.filter((x) => x.teacher_id !== info.teacher.id)} pref={pref} program={program} len={len} main={main} shortAt={shortAt} onPick={pick}
               onJoin={(g) => { setMain(g.at); setShortAt(g.shortAt); }} />
             <p className="mt-2 text-xs text-gray-500">
               Click a time for the main class, then for the short class. Click a green group to join it.
@@ -313,7 +327,7 @@ function Legend({ className, children }) {
   return <span className="inline-flex items-center gap-1.5"><span className={`inline-block h-3 w-3 rounded-sm ${className}`} />{children}</span>;
 }
 
-function WeekGrid({ info, pref, program, len, main, shortAt, onPick, onJoin }) {
+function WeekGrid({ info, own, pref, program, len, main, shortAt, onPick, onJoin }) {
   // Rows: half hours from the earliest to the latest relevant time, at least 7 am to 9 pm.
   const relevant = [...(info.avail || []), ...pref, ...info.busy].map((c) => (c * CELL) % 1440);
   // Times after midnight count as the evening before; the grid starts at 5 am at the earliest.
@@ -365,6 +379,13 @@ function WeekGrid({ info, pref, program, len, main, shortAt, onPick, onJoin }) {
                 </button>
               );
             })}
+            {own.filter((o) => Math.floor(o.at / 1440) === day).map((o) => (
+              <div key={`own|${o.program}|${o.class_type}|${o.at}`} title={`${o.student_name}: ${short(o.program)} with another teacher`}
+                className="pointer-events-none absolute inset-x-0.5 overflow-hidden rounded border border-red-400 bg-red-50 px-1 text-[10px] leading-tight text-red-800"
+                style={{ top: top(o.at) + 1, height: height(o.minutes) }}>
+                {short(o.program)} · own class
+              </div>
+            ))}
             {[[main, len, 'Main'], [shortAt, SHORT, 'Short']].filter(([at]) => at != null && Math.floor(at / 1440) === day).map(([at, m, label]) => (
               <div key={label} className="pointer-events-none absolute inset-x-0.5 overflow-hidden rounded bg-gray-900 px-1 text-[10px] leading-tight text-white ring-2 ring-white"
                 style={{ top: top(at) + 1, height: height(m) }}>
