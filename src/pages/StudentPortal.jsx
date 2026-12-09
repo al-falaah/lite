@@ -12,12 +12,12 @@ import {
   Clock, Video, CheckCircle, BookOpen,
   User, LogOut, ExternalLink, CreditCard,
   DollarSign, AlertCircle, GraduationCap, X, UserCheck, Mail, Send, Settings, Gamepad2,
-  Home, CalendarDays, BookMarked, ClipboardCheck, ArrowRight, ChevronDown, Mic, Gift, MessageCircle
+  Home, CalendarDays, BookMarked, ClipboardCheck, ArrowRight, ChevronDown, Mic, Gift, MessageCircle, ScrollText
 } from 'lucide-react';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
 import { EmptyState, Spinner } from '../components/common/DataStates';
-import StudentClassEtiquette from '../components/student/StudentClassEtiquette';
+import AdabGuide from '../components/common/AdabGuide';
 import ErrorBoundary from '../components/common/ErrorBoundary';
 import StudentLessons from '../components/student/StudentLessons';
 import StudentAssessment from '../components/student/StudentAssessment';
@@ -181,6 +181,7 @@ const StudentPortal = () => {
   const [showClassTimes, setShowClassTimes] = useState(false);
   const [programRequests, setProgramRequests] = useState([]);
   const [showRequest, setShowRequest] = useState(false);
+  const [showAdab, setShowAdab] = useState(false);
   const [settingsLoading, setSettingsLoading] = useState(false);
   const [settingsFormData, setSettingsFormData] = useState({
     full_name: '',
@@ -714,7 +715,12 @@ const StudentPortal = () => {
                 );
               })}
             </nav>
-            <div className="border-t border-[var(--mq-rule)] p-3">{accountMenu(true)}</div>
+            <div className="border-t border-[var(--mq-rule)] p-3">
+              <button onClick={() => setShowAdab(true)} className="mb-1 flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-[var(--mq-ink-soft)] hover:bg-[var(--mq-paper-tint)] hover:text-[var(--mq-ink)] mashq-focus">
+                <ScrollText className="h-4 w-4" /> Ādāb al-Ṭālib
+              </button>
+              {accountMenu(true)}
+            </div>
           </aside>
         ) : (
           /* Phone top bar */
@@ -723,7 +729,12 @@ const StudentPortal = () => {
               <img src="/favicon-wine.svg" alt="The FastTrack Madrasah" className="h-7 w-7" />
               <span className="text-sm font-semibold text-[var(--mq-ink)]">{currentTab.label}</span>
             </Link>
-            {accountMenu(false)}
+            <span className="flex items-center gap-1">
+              <button onClick={() => setShowAdab(true)} aria-label="Ādāb al-Ṭālib: student etiquette" title="Ādāb al-Ṭālib" className="rounded-md p-2 text-[var(--mq-ink-soft)] hover:bg-[var(--mq-paper-tint)] mashq-focus">
+                <ScrollText className="h-5 w-5" />
+              </button>
+              {accountMenu(false)}
+            </span>
           </header>
         );
       })()}
@@ -856,11 +867,6 @@ const StudentPortal = () => {
                 </div>
               </Sheet>
             )}
-
-            {/* Class etiquette block (collapsible) */}
-            <div className="mb-6">
-              <StudentClassEtiquette />
-            </div>
 
             {/* Install app — a marginal note on the sheet */}
             <Sheet>
@@ -1238,6 +1244,7 @@ const StudentPortal = () => {
       </div>
 
       {/* Settings modal */}
+      {showAdab && <AdabGuide who="student" onClose={() => setShowAdab(false)} />}
       {showRequest && student && (
         <RequestProgramModal
           enrolledPrograms={enrollments.map((e) => e.program)}
