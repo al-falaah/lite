@@ -11,6 +11,7 @@ import { legacyFields } from '../services/availability';
 import { applications, supabase } from '../services/supabase';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
+import DateField from '../components/common/DateField';
 import Input from '../components/common/Input';
 import Textarea from '../components/common/Textarea';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
@@ -540,15 +541,13 @@ const ApplicationPage = () => {
                   placeholder="+64 21 123 4567"
                 />
 
-                <Input
+                <DateField
                   label="Date of Birth"
                   name="dateOfBirth"
-                  type="date"
                   required
+                  showAge
                   value={formData.dateOfBirth}
-                  onChange={handleChange}
-                  max={new Date().toISOString().split('T')[0]}
-                  min={new Date(new Date().setFullYear(new Date().getFullYear() - 100)).toISOString().split('T')[0]}
+                  onChange={(v) => setFormData((f) => ({ ...f, dateOfBirth: v }))}
                 />
 
                 <div className="mb-4">
