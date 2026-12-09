@@ -463,7 +463,7 @@ export default function TeacherStudentDetail() {
         {isActive && program && (
           <section className={hide('tests')}>
             <div className="flex items-baseline justify-between gap-3 mb-3">
-              <h2 className="text-base font-semibold text-slate-900">Oral tests</h2>
+              <h2 className="text-base font-semibold text-slate-900">Recitation tests</h2>
             </div>
             <StudentOralTests studentId={student.id} program={program} />
           </section>

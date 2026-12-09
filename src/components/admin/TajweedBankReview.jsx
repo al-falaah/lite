@@ -114,7 +114,7 @@ export default function TajweedBankReview() {
     <div className="space-y-4">
       <p className="text-sm text-gray-600">
         Questions built from the tajweed notes on each āyah. Check that the highlighted words carry the rule named.
-        Only approved questions are drawn into oral tests. Keys: <b>A</b> approve, <b>R</b> remove, <b>↓ ↑</b> move, <b>U</b> undo.
+        Only approved questions are drawn into recitation tests. Keys: <b>A</b> approve, <b>R</b> remove, <b>↓ ↑</b> move, <b>U</b> undo.
       </p>
 
       <div className="flex flex-wrap gap-1.5">

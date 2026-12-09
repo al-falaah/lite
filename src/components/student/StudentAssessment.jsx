@@ -179,7 +179,7 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
                   <tr key={i} className={unlocked && !done ? 'bg-amber-50/40' : ''}>
                     <td className="px-5 py-3">
                       <p className={`font-medium ${unlocked || done ? '' : 'text-gray-500'}`}>Milestone {i + 1} · {m.name}</p>
-                      <p className="text-xs text-gray-500">{oral ? 'Oral · read and record' : 'Written'}{done && a.completed_at ? ` · taken ${day(a.completed_at)}` : ''}{done && breakdownLink(a)}</p>
+                      <p className="text-xs text-gray-500">{oral ? 'Recitation · read and record' : 'Theory'}{done && a.completed_at ? ` · taken ${day(a.completed_at)}` : ''}{done && breakdownLink(a)}</p>
                     </td>
                     <td className="px-3 text-gray-600">Week {m.weekEnd}</td>
                     <td className={`px-3 tabular-nums ${done ? 'font-medium' : 'text-gray-400'}`}>{done ? pct(a.percentage) : '–'}</td>
@@ -196,7 +196,7 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
               <tr className={examOpen && !bestExam ? 'bg-amber-50/40' : ''}>
                 <td className="px-5 py-3">
                   <p className={`font-medium ${examOpen || bestExam ? '' : 'text-gray-500'}`}>Final exam</p>
-                  <p className="text-xs text-gray-500">{examOral ? 'Oral · read and record' : 'Written'}{maxExams > 1 ? ` · ${maxExams - 1 === 1 ? 'one retake' : `${maxExams - 1} retakes`} allowed` : ''}{bestExam?.completed_at ? ` · taken ${day(bestExam.completed_at)}` : ''}{bestExam && breakdownLink(bestExam)}</p>
+                  <p className="text-xs text-gray-500">{examOral ? 'Recitation · read and record' : 'Theory'}{maxExams > 1 ? ` · ${maxExams - 1 === 1 ? 'one retake' : `${maxExams - 1} retakes`} allowed` : ''}{bestExam?.completed_at ? ` · taken ${day(bestExam.completed_at)}` : ''}{bestExam && breakdownLink(bestExam)}</p>
                 </td>
                 <td className="px-3 text-gray-600">After milestones</td>
                 <td className={`px-3 tabular-nums ${bestExam ? 'font-medium' : 'text-gray-400'}`}>{pct(bestExam?.percentage)}</td>

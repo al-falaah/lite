@@ -50,9 +50,9 @@ function Tests() {
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight">Tests</h1>
-      <p className="mt-1 text-sm text-gray-500">Milestone tests and final exams: written questions, the tajweed questions for oral tests, and settings.</p>
+      <p className="mt-1 text-sm text-gray-500">Milestone tests and final exams: theory questions, the tajweed questions for recitation tests, and settings.</p>
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <Segmented size="sm" value={view} onChange={setView} options={[{ value: 'questions', label: 'Written questions' }, { value: 'bank', label: 'Tajweed questions' }, { value: 'settings', label: 'Settings' }]} />
+        <Segmented size="sm" value={view} onChange={setView} options={[{ value: 'questions', label: 'Theory questions' }, { value: 'bank', label: 'Tajweed questions' }, { value: 'settings', label: 'Settings' }]} />
         {view === 'questions' && <Segmented size="sm" value={program} onChange={setProgram} options={PROGRAM_OPTIONS} ariaLabel="Program" />}
       </div>
       <div className="mt-5">

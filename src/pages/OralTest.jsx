@@ -139,7 +139,7 @@ export default function OralTest() {
   };
 
   return (
-    <Shell title={title} sub={`Oral · answer ${test.answer_count} of ${test.pool}`}>
+    <Shell title={title} sub={`Recitation · answer ${test.answer_count} of ${test.pool}`}>
       <Helmet><title>{title} | The FastTrack Madrasah</title></Helmet>
       <p className="text-sm text-gray-700">
         Pick a number. Each one is a passage to read aloud and record, then 1 to 3 tajweed questions on it.

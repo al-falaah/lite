@@ -201,7 +201,7 @@ export function StudentOralTests({ studentId, program }) {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       {rows.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-slate-500">No oral tests yet. They appear here when the student starts a milestone test or the final exam set to Oral.</p>
+        <p className="px-5 py-6 text-sm text-slate-500">No recitation tests yet. They appear here when the student starts a milestone test or the final exam set to Recitation.</p>
       ) : (
         <ul className="divide-y divide-slate-100">
           {rows.map((r) => (

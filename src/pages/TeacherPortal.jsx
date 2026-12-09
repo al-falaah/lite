@@ -675,7 +675,7 @@ function Students({ assigned, removed, overview, recs, loading, onOpenStudent, o
           </table>
         </div>
       )}
-      <p className="mt-3 text-xs text-gray-500">Open a student for their timetable, recitations and oral tests.</p>
+      <p className="mt-3 text-xs text-gray-500">Open a student for their timetable, recitations and tests.</p>
     </>
   );
 }
@@ -742,7 +742,7 @@ function Recitations({ recs, phone, teacherId }) {
   );
   return (
     <>
-      <PageTitle title="Recitations" sub="Recordings from weekly tasks and oral tests. Open one to listen and grade." />
+      <PageTitle title="Recitations" sub="Recordings from weekly tasks and recitation tests. Open one to listen and grade." />
       <section className={`${CARD} mt-6`}>
         <h2 className="border-b border-gray-100 px-5 py-3.5 font-medium">Waiting ({recs.waiting.length})</h2>
         {!recs.loaded ? <p className="px-5 py-6 text-sm text-gray-500">Loading…</p>

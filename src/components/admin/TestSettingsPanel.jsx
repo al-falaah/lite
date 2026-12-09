@@ -4,8 +4,8 @@ import { toast } from 'sonner';
 import { PROGRAMS } from '../../config/programs';
 import { Segmented } from '../common/Picker';
 
-// 'online' is stored for written tests (the original name).
-const MODES = [{ value: 'online', label: 'Written' }, { value: 'oral', label: 'Oral' }];
+// Stored values stay 'online' (theory) and 'oral' (recitation).
+const MODES = [{ value: 'online', label: 'Theory' }, { value: 'oral', label: 'Recitation' }];
 const ORAL_DEFAULT = { topics: [], pool: 20, answer: 5 };
 const num = (v, lo, hi) => Math.min(hi, Math.max(lo, parseInt(v, 10) || lo));
 
@@ -328,10 +328,10 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
             {/* Test Mode per Milestone/Exam */}
             <div className="mt-5 rounded-md bg-gray-50 p-4">
               <p className="mb-3 text-sm font-medium flex items-center gap-1.5">
-                Written or oral
+                Theory or recitation
               </p>
               <p className="text-xs text-gray-500 mb-3">
-                Written: questions from the written question bank, marked automatically. Oral: the student reads and records passages and answers tajweed questions on them; the teacher marks the readings.
+                Theory: questions on screen from the theory question bank, marked automatically. Recitation: the student reads and records passages and answers tajweed questions on them; the teacher marks the readings.
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
                 {program.milestones.map((milestone, idx) => {
@@ -352,7 +352,7 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
               {[...program.milestones.map((m, i) => [String(i), `Milestone ${i + 1} · ${m.name}`]), ['final_exam', 'Final exam']]
                 .filter(([k]) => (setting.milestone_test_modes || {})[k] === 'oral').length > 0 && (
                 <div className="mt-4 space-y-2">
-                  <p className="text-sm font-medium">Oral tests</p>
+                  <p className="text-sm font-medium">Recitation tests</p>
                   {[...program.milestones.map((m, i) => [String(i), `Milestone ${i + 1} · ${m.name}`]), ['final_exam', 'Final exam']]
                     .filter(([k]) => (setting.milestone_test_modes || {})[k] === 'oral')
                     .map(([k, label]) => (
