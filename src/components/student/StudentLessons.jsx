@@ -14,6 +14,7 @@ import { Spinner, EmptyState } from '../common/DataStates';
 import LessonPdfs from './LessonPdfs';
 import RecitationPractice from './RecitationPractice';
 import PassageView from '../recitation/PassageView';
+import useBackClose from '../../hooks/useBackClose';
 
 const sanitize = (html) => DOMPurify.sanitize(html, {
   ALLOWED_TAGS: ['p', 'br', 'strong', 'em', 'u', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr',
@@ -174,6 +175,7 @@ export default function StudentLessons({
   };
   const closeReader = () => { setOpenId(null); onPreviewClose?.(); };
 
+  useBackClose(!!openId, closeReader);
   useEffect(() => { onReaderChange?.(!!openId); }, [openId, onReaderChange]);
   useEffect(() => () => onReaderChange?.(false), [onReaderChange]);
 
