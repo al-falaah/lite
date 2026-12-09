@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.calendar-feed]
 verify_jwt = false
+
+[functions.chat-notify]
+verify_jwt = false
