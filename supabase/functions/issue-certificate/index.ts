@@ -92,7 +92,7 @@ serve(async (req) => {
     // Get student info
     const { data: student, error: studentError } = await supabase
       .from('students')
-      .select('full_name, auth_user_id')
+      .select('id, full_name, auth_user_id')
       .eq('auth_user_id', studentId)
       .single()
 
@@ -156,10 +156,10 @@ serve(async (req) => {
 
     // Get teacher name
     const { data: assignment } = await supabase
-      .from('teacher_assignments')
+      .from('teacher_student_assignments')
       .select('teachers(full_name)')
-      .eq('student_id', studentId)
-      .eq('program_id', programId)
+      .eq('student_id', student.id)
+      .eq('program', programId)
       .limit(1)
       .single()
 

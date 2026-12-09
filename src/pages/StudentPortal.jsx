@@ -371,11 +371,11 @@ const StudentPortal = () => {
       try {
         const { data: recs } = await supabase
           .from('recitations')
-          .select('status, program_id, feedback_seen_at, updated_at')
+          .select('status, program_id, feedback_seen_at, reviewed_at, created_at')
           .eq('student_id', studentId)
           .in('status', ['assigned', 'reviewed'])
           .is('lesson_item_id', null) // week recitation tasks show in "Due this week"
-          .order('updated_at', { ascending: false });
+          .order('created_at', { ascending: false });
         const reviewed = (recs || []).find(r => r.status === 'reviewed' && !r.feedback_seen_at);
         const assigned = (recs || []).find(r => r.status === 'assigned');
         setRecitationPrompt(reviewed ? { kind: 'reviewed' } : assigned ? { kind: 'assigned' } : null);
