@@ -1,6 +1,7 @@
 // @ts-nocheck — Deno edge function (URL imports + Deno global are valid)
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import Stripe from 'https://esm.sh/stripe@14.21.0'
+import { adminClient, authorize, deny } from '../_shared/auth.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -13,11 +14,17 @@ serve(async (req) => {
   }
 
   try {
-    const { customerId } = await req.json()
+    const auth = await authorize(req, { user: true })
+    if (!auth.ok) return deny(auth, corsHeaders)
+
+    // Only the signed-in student's own Stripe customer.
+    const { data: student } = await adminClient().from('students')
+      .select('stripe_customer_id').eq('auth_user_id', auth.caller.id).maybeSingle()
+    const customerId = student?.stripe_customer_id
 
     if (!customerId) {
       return new Response(
-        JSON.stringify({ error: 'Missing customer ID' }),
+        JSON.stringify({ error: 'No billing account found for this login' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }

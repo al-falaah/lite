@@ -3,6 +3,7 @@
 // Called when student completes payment to create Supabase Auth account
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+import { authorize, deny } from '../_shared/auth.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const corsHeaders = {
@@ -22,6 +23,9 @@ serve(async (req) => {
   }
 
   try {
+    const auth = await authorize(req, { staff: true, service: true })
+    if (!auth.ok) return deny(auth, corsHeaders)
+
     const { email, full_name, student_id } = await req.json()
 
     if (!email || !full_name || !student_id) {

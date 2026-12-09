@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { X } from 'lucide-react';
-import { applications, supabaseUrl, supabaseAnonKey } from '../../services/supabase';
+import { applications, supabase, supabaseUrl, authHeaders } from '../../services/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { Segmented } from '../common/Picker';
 import { PROGRAMS } from '../../config/programs';
@@ -10,18 +10,36 @@ import { slotsLabel } from '../../services/availability';
 // Registrar: applications table with the selected application in a side panel.
 // Approving creates the student record and emails payment instructions
 // (create-student-from-application); rejecting needs a reason.
+// Approved but unpaid: the office can send payment reminders, then mark the
+// application incomplete, which closes the payment link.
 
 const FILTERS = [
   { value: 'pending', label: 'To review' },
+  { value: 'awaiting', label: 'Awaiting payment' },
   { value: 'approved', label: 'Approved' },
   { value: 'rejected', label: 'Rejected' },
+  { value: 'incomplete', label: 'Incomplete' },
   { value: 'all', label: 'All' },
 ];
 const STATUS = {
   pending: 'bg-amber-50 text-amber-800',
   approved: 'bg-green-50 text-green-800',
   rejected: 'bg-red-50 text-red-700',
+  incomplete: 'bg-gray-100 text-gray-600',
 };
+const DAY = 86400000;
+const daysSince = (s) => (s ? Math.floor((Date.now() - new Date(s)) / DAY) : null);
+const shortDate = (s) => new Date(s).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short' });
+
+// Student status for each application (approved ones have a pending_payment
+// student until they pay).
+async function withPayment(rows) {
+  const ids = rows.filter((a) => a.status === 'approved').map((a) => a.id);
+  if (!ids.length) return rows;
+  const { data } = await supabase.from('students').select('application_id, status').in('application_id', ids);
+  const by = Object.fromEntries((data || []).map((s) => [s.application_id, s.status]));
+  return rows.map((a) => ({ ...a, studentStatus: by[a.id] || null }));
+}
 const short = (p) => PROGRAMS[p]?.shortName || p;
 
 const received = (s) => {
@@ -57,9 +75,12 @@ export default function ApplicationsView() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await applications.getAll(filter === 'all' ? null : filter);
+    const status = filter === 'all' ? null : filter === 'awaiting' ? 'approved' : filter;
+    const { data, error } = await applications.getAll(status);
     if (error) { toast.error('Could not load applications'); console.error(error); }
-    setRows(data || []);
+    let list = await withPayment(data || []);
+    if (filter === 'awaiting') list = list.filter((a) => a.studentStatus === 'pending_payment');
+    setRows(list);
     if (filter === 'pending') setPendingCount((data || []).length);
     setLoading(false);
   }, [filter]);
@@ -99,6 +120,7 @@ export default function ApplicationsView() {
                 <th className="px-5 py-2.5">Applicant</th>
                 <th className="px-3">Program</th>
                 {filter === 'all' && <th className="px-3">Status</th>}
+                {filter === 'awaiting' && <th className="px-3">Waiting</th>}
                 <th className="px-3">Time zone</th>
                 <th className="px-5 text-right">Received</th>
               </tr>
@@ -113,6 +135,12 @@ export default function ApplicationsView() {
                   <td className="px-3">{short(a.program)}</td>
                   {filter === 'all' && (
                     <td className="px-3"><span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${STATUS[a.status] || 'bg-gray-100 text-gray-700'}`}>{a.status}</span></td>
+                  )}
+                  {filter === 'awaiting' && (
+                    <td className="px-3 text-gray-600">
+                      {daysSince(a.reviewed_at) ?? '–'} days
+                      {a.payment_reminders > 0 && <span className="ml-1.5 text-xs text-gray-500">· {a.payment_reminders} reminder{a.payment_reminders > 1 ? 's' : ''}</span>}
+                    </td>
                   )}
                   <td className="px-3 text-gray-600">{a.timezone || '–'}</td>
                   <td className="px-5 text-right text-gray-500">{received(a.created_at)}</td>
@@ -129,7 +157,7 @@ export default function ApplicationsView() {
 }
 
 function Panel({ app, userId, onClose, onDone }) {
-  const [mode, setMode] = useState(null); // null | 'approve' | 'reject'
+  const [mode, setMode] = useState(null); // null | 'approve' | 'reject' | 'incomplete'
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { setMode(null); setNotes(''); }, [app.id]);
@@ -146,7 +174,7 @@ function Panel({ app, userId, onClose, onDone }) {
       if (status === 'approved') {
         const res = await fetch(`${supabaseUrl}/functions/v1/create-student-from-application`, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${supabaseAnonKey}`, 'Content-Type': 'application/json' },
+          headers: await authHeaders(),
           body: JSON.stringify({ applicationId: app.id }),
         });
         const result = await res.json().catch(() => ({}));
@@ -162,6 +190,39 @@ function Panel({ app, userId, onClose, onDone }) {
     } finally {
       setBusy(false);
     }
+  };
+
+  const awaiting = app.status === 'approved' && app.studentStatus === 'pending_payment';
+
+  const remind = async () => {
+    setBusy(true);
+    try {
+      const res = await fetch(`${supabaseUrl}/functions/v1/send-payment-instructions`, {
+        method: 'POST',
+        headers: await authHeaders(),
+        body: JSON.stringify({
+          applicantData: { full_name: app.full_name, email: app.email, program: app.program },
+          appUrl: window.location.origin, reminder: true, applicationId: app.id,
+        }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.error || `Request failed (${res.status})`);
+      toast.success(`Reminder sent to ${app.email}`);
+      onDone();
+    } catch (e) {
+      toast.error(e.message || 'Could not send the reminder');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const markIncomplete = async () => {
+    setBusy(true);
+    const { error } = await supabase.rpc('mark_application_incomplete', { p_application: app.id });
+    setBusy(false);
+    if (error) { toast.error(error.message || 'Could not close the application'); return; }
+    toast.success('Application marked incomplete. The payment link no longer works.');
+    onDone();
   };
 
   const yn = (v) => (v ? 'Yes' : 'No');
@@ -215,14 +276,49 @@ function Panel({ app, userId, onClose, onDone }) {
           {app.motivation && <Block title="Why they want to join" text={app.motivation} />}
           {app.admin_notes && <Block title="Office notes" text={app.admin_notes} />}
           {app.rejection_reason && app.status === 'rejected' && <Block title="Reason for rejection" text={app.rejection_reason} />}
+          {awaiting && (
+            <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
+              <p className="font-medium">Approved{app.reviewed_at ? ` ${shortDate(app.reviewed_at)}` : ''}, not paid yet</p>
+              <p className="mt-0.5 text-xs">
+                {app.payment_reminders ? `${app.payment_reminders} reminder${app.payment_reminders > 1 ? 's' : ''} sent, last on ${shortDate(app.last_reminded_at)}.` : 'No reminders sent.'}
+              </p>
+            </div>
+          )}
+          {app.status === 'approved' && app.studentStatus && app.studentStatus !== 'pending_payment' && (
+            <p className="text-xs text-gray-500">Paid · student record is {app.studentStatus.replace('_', ' ')}.</p>
+          )}
+          {app.status === 'incomplete' && (
+            <p className="rounded-md bg-gray-50 px-4 py-3 text-gray-600">Closed as incomplete{app.incomplete_at ? ` on ${shortDate(app.incomplete_at)}` : ''}. The payment link no longer works; they need to apply again.</p>
+          )}
+          {mode === 'incomplete' && (
+            <p className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-red-800">
+              This closes the application and removes the unpaid student record. The payment link stops working, and {app.full_name.split(' ')[0]} would need to apply again.
+            </p>
+          )}
 
-          {mode && (
+          {(mode === 'approve' || mode === 'reject') && (
             <label className="block">
               <span className="mb-1.5 block font-medium">{mode === 'approve' ? 'Notes (optional)' : 'Reason for rejecting'}</span>
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} autoFocus className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-wine-600 focus:outline-none focus:ring-2 focus:ring-wine-600/20" />
             </label>
           )}
         </div>
+
+        {awaiting && (
+          <div className="flex flex-wrap gap-2 border-t border-gray-200 bg-gray-50 px-6 py-4">
+            {mode === 'incomplete' ? (
+              <>
+                <button onClick={markIncomplete} disabled={busy} className="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50">{busy ? 'Working…' : 'Confirm: mark incomplete'}</button>
+                <button onClick={() => setMode(null)} disabled={busy} className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium">Back</button>
+              </>
+            ) : (
+              <>
+                <button onClick={remind} disabled={busy} className="rounded-md bg-wine-700 px-4 py-2 text-sm font-medium text-white hover:bg-wine-800 disabled:opacity-50">{busy ? 'Sending…' : 'Send payment reminder'}</button>
+                <button onClick={() => setMode('incomplete')} disabled={busy} className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium hover:bg-gray-50">Mark incomplete</button>
+              </>
+            )}
+          </div>
+        )}
 
         {app.status === 'pending' && (
           <div className="flex flex-wrap gap-2 border-t border-gray-200 bg-gray-50 px-6 py-4">

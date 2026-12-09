@@ -1,5 +1,6 @@
 // @ts-nocheck — Deno edge function (URL imports + Deno global are valid)
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { authorize, deny } from '../_shared/auth.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { sendEmail } from '../_shared/email.ts';
 import { EMAIL_STYLES, getHeaderHTML, getFooterHTML } from '../_shared/email-template.ts';
@@ -35,6 +36,9 @@ serve(async (req) => {
   }
 
   try {
+    const auth = await authorize(req, { staff: true });
+    if (!auth.ok) return deny(auth, corsHeaders);
+
     const { studentIds, subject, message, isHtml = false, adultsOnly = false } = await req.json();
 
     if (!studentIds || !Array.isArray(studentIds) || studentIds.length === 0) {

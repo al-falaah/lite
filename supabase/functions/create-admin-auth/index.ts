@@ -3,6 +3,7 @@
 // Called by director to invite a new admin (registrar, academic_dean)
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+import { authorize, deny } from '../_shared/auth.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { sendEmail } from '../_shared/email.ts'
 import { SITE, a, button, details, esc, p, renderEmail, signoff } from '../_shared/layout.ts';
@@ -52,6 +53,9 @@ serve(async (req) => {
   }
 
   try {
+    const auth = await authorize(req, { roles: ['director'] })
+    if (!auth.ok) return deny(auth, corsHeaders)
+
     const { email, full_name, role } = await req.json()
 
     if (!email || !full_name || !role) {

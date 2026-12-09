@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { teachers, supabase, supabaseUrl, supabaseAnonKey } from '../services/supabase';
+import { teachers, supabase, supabaseUrl, authHeaders } from '../services/supabase';
 import { PROGRAMS } from '../config/programs';
 import { Segmented } from '../components/common/Picker';
 import { datedSchedules, isFinished } from '../services/courseItems';
@@ -250,9 +250,9 @@ function TeacherForm({ form, onClose, onSaved }) {
         staffId = String(Math.floor(10000 + Math.random() * 90000));
         exists = !!(await teachers.getByStaffId(staffId)).data;
       }
-      const call = (path, body) => fetch(`${supabaseUrl}/functions/v1/${path}`, {
+      const call = async (path, body) => fetch(`${supabaseUrl}/functions/v1/${path}`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${supabaseAnonKey}`, 'Content-Type': 'application/json' },
+        headers: await authHeaders(),
         body: JSON.stringify(body),
       }).then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => ({})) }));
 

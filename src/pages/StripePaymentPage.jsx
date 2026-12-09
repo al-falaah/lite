@@ -26,6 +26,8 @@ const StripePaymentPage = () => {
 
   const [email, setEmail] = useState(emailFromUrl || '');
   const [loading, setLoading] = useState(false);
+  // The application was closed (marked incomplete) or never approved.
+  const [linkInvalid, setLinkInvalid] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState('');
   // Optional card-fee cover; one-time and annual payments only (monthly
   // invoices are recorded at the amount charged, so a fee would skew balances).
@@ -90,6 +92,13 @@ const StripePaymentPage = () => {
 
       const result = await response.json();
 
+      if (response.status === 404 && /no student found/i.test(result.error || '')) {
+        setLinkInvalid(true);
+        setLoading(false);
+        setSelectedPlan('');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
       if (!response.ok) {
         throw new Error(result.error || 'Failed to create checkout session');
       }
@@ -140,6 +149,18 @@ const StripePaymentPage = () => {
             {isOneTimePayment ? `${programName} - ${programDuration}` : 'Select the payment option that works best for you'}
           </p>
         </div>
+
+        {linkInvalid && (
+          <div className="mb-10 rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+            <p className="font-semibold">This payment link is no longer valid.</p>
+            <p className="mt-1">
+              We could not find an approved application for {email || 'this email'}. Applications that are not paid within the
+              time given are closed. If you would still like to join, please{' '}
+              <Link to="/apply" className="font-medium underline">apply again</Link>. Questions:{' '}
+              <a href="mailto:admin@tftmadrasah.nz" className="font-medium underline">admin@tftmadrasah.nz</a>.
+            </p>
+          </div>
+        )}
 
         {/* Email Input */}
         {!emailFromUrl && (

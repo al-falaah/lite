@@ -1,7 +1,7 @@
 import { Helmet } from 'react-helmet-async';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, Link, Navigate } from 'react-router-dom';
-import { supabase, supabaseUrl, supabaseAnonKey } from '../services/supabase';
+import { supabase, supabaseUrl, authHeaders } from '../services/supabase';
 import { SubscribeButton } from '../components/schedule/ClassCalendar';
 import ClassTimesModal from '../components/schedule/ClassTimesModal';
 import { toast } from 'sonner';
@@ -406,13 +406,8 @@ const StudentPortal = () => {
         `${supabaseUrl}/functions/v1/create-billing-portal`,
         {
           method: 'POST',
-          headers: {
-            Authorization: `Bearer ${supabaseAnonKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            customerId: student.stripe_customer_id
-          }),
+          headers: await authHeaders(),
+          body: JSON.stringify({}),
         }
       );
 
@@ -516,10 +511,7 @@ const StudentPortal = () => {
         `${supabaseUrl}/functions/v1/send-message-email`,
         {
           method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${supabaseAnonKey}`,
-            'Content-Type': 'application/json',
-          },
+          headers: await authHeaders(),
           body: JSON.stringify({
             messageData: {
               senderName: student.full_name,

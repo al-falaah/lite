@@ -3,6 +3,7 @@
 // Triggered when admin approves application and sends invite
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { authorize, deny } from '../_shared/auth.ts';
 import { sendEmail } from '../_shared/email.ts';
 import { a, button, esc, p, renderEmail, signoff } from '../_shared/layout.ts';
 import { getProgram } from '../_shared/programs.ts';
@@ -36,6 +37,9 @@ serve(async (req) => {
   }
 
   try {
+    const auth = await authorize(req, { staff: true });
+    if (!auth.ok) return deny(auth, { 'Access-Control-Allow-Origin': '*' });
+
     const { applicantData, inviteToken, baseUrl } = await req.json();
 
     if (!applicantData || !applicantData.email || !inviteToken) {
