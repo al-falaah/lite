@@ -8,7 +8,6 @@ import ChatView from '../components/chat/ChatView';
 import { useChatUnread } from '../services/chat';
 import { usePullToRefresh, PullIndicator } from '../hooks/usePullToRefresh.jsx';
 import StaffShell from '../components/layout/StaffShell';
-import TeacherClassGuidelines from '../components/admin/TeacherClassGuidelines';
 import TeacherLessons from '../components/teacher/TeacherLessons';
 import { Segmented } from '../components/common/Picker';
 import { PROGRAMS } from '../config/programs';
@@ -430,7 +429,6 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
         )}
       </section>
 
-      <div className="mt-5"><TeacherClassGuidelines /></div>
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { Menu, X, ScrollText } from 'lucide-react';
+import AdabGuide from '../common/AdabGuide';
 import { useAuth } from '../../context/AuthContext';
 import Brand from '../common/Brand';
 
@@ -99,7 +100,9 @@ export default function StaffShell({ children, wide = false, role: roleProp, nam
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const [showAdab, setShowAdab] = useState(false);
   const role = roleProp || profile?.role || 'director';
+  const adab = role === 'teacher' || role === 'director';
   const groups = NAV[role] || NAV.director;
   const active = activeItem(groups.flatMap((g) => g.items), location);
 
@@ -133,6 +136,11 @@ export default function StaffShell({ children, wide = false, role: roleProp, nam
         ))}
       </nav>
       <div className="border-t border-gray-200 p-4 text-sm">
+        {adab && (
+          <button onClick={() => { setOpen(false); setShowAdab(true); }} className="-mx-1 mb-3 flex w-full items-center gap-2 rounded-md px-1 py-1 text-gray-600 hover:text-gray-900">
+            <ScrollText className="h-4 w-4" /> Ādāb al-Muʿallim
+          </button>
+        )}
         <div className="truncate font-medium text-gray-900">{nameProp || profile?.full_name || 'Staff'}</div>
         <div className="flex items-center justify-between">
           <span className="text-xs text-gray-500">{ROLE_LABEL[role]}</span>
@@ -150,7 +158,13 @@ export default function StaffShell({ children, wide = false, role: roleProp, nam
         <button onClick={() => setOpen(true)} aria-label="Open menu" className="-ml-1 rounded p-1.5 text-gray-600 hover:bg-gray-100"><Menu className="h-5 w-5" /></button>
         <img src="/favicon-wine.svg" alt="" className="h-6 w-6" />
         <span className="text-sm font-medium">{active?.label || ROLE_LABEL[role]}</span>
+        {adab && (
+          <button onClick={() => setShowAdab(true)} aria-label="Ādāb al-Muʿallim: teaching etiquette" title="Ādāb al-Muʿallim" className="ml-auto rounded p-1.5 text-gray-600 hover:bg-gray-100">
+            <ScrollText className="h-5 w-5" />
+          </button>
+        )}
       </header>
+      {showAdab && <AdabGuide who="teacher" onClose={() => setShowAdab(false)} />}
       {open && (
         <div className="fixed inset-0 z-40 md:hidden">
           <div className="absolute inset-0 bg-gray-900/40" onClick={() => setOpen(false)} />
