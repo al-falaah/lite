@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, Navigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { MessageCircle, X, Settings } from 'lucide-react';
-import { supabase, teachers, teacherAssignments } from '../services/supabase';
+import { supabase, teachers, teacherAssignments, classSchedules } from '../services/supabase';
+import useIsPhone from '../hooks/useIsPhone';
+import { TeacherMe, GradeScreen } from '../components/teacher/phone/TeacherMe';
 import ChatView from '../components/chat/ChatView';
 import { useChatUnread } from '../services/chat';
 import { usePullToRefresh, PullIndicator } from '../hooks/usePullToRefresh.jsx';
@@ -27,7 +29,7 @@ function greetingName(fullName) {
   return parts[0];
 }
 
-const TABS = ['home', 'students', 'messages', 'recitations', 'lessons', 'calendar'];
+const TABS = ['home', 'students', 'messages', 'recitations', 'lessons', 'calendar', 'me'];
 const short = (p) => PROGRAMS[p]?.shortName || p;
 const fmtTime = (d) => d.toLocaleTimeString('en-NZ', { hour: 'numeric', minute: '2-digit', hour12: true });
 const fmtDate = (s) => (s ? new Date(s).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -47,6 +49,7 @@ export default function TeacherPortal() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'home';
+  const phone = useIsPhone();
 
   const [teacher, setTeacher] = useState(null);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -175,22 +178,43 @@ export default function TeacherPortal() {
   const openChat = (a) => setParams({ tab: 'messages', student: a.student.id });
   const unread = useChatUnread(!!teacher);
 
-  const saveProfile = async () => {
-    if (!settingsForm.full_name.trim()) { toast.error('Full name is required'); return; }
+  const saveProfile = async (form = settingsForm) => {
+    if (!form.full_name.trim()) { toast.error('Full name is required'); return false; }
     setSavingProfile(true);
     try {
-      const { error } = await teachers.update(teacher.id, { full_name: settingsForm.full_name, phone: settingsForm.phone });
+      const { error } = await teachers.update(teacher.id, { full_name: form.full_name, phone: form.phone });
       if (error) throw error;
-      setTeacher({ ...teacher, ...settingsForm });
+      setTeacher({ ...teacher, ...form });
       toast.success('Profile saved');
       setShowSettings(false);
+      return true;
     } catch (e) {
       console.error(e);
       toast.error('Could not save your profile');
+      return false;
     } finally {
       setSavingProfile(false);
     }
   };
+
+  // Phone: mark a past class done from Today, with Undo.
+  const markDone = async (c) => {
+    const { error } = await classSchedules.update(c.id, { status: 'completed', completed_at: new Date().toISOString() });
+    if (error) { toast.error('Could not mark it done'); return; }
+    loadTeacherData(teacher.id, { silent: true });
+    toast.success('Marked done', {
+      action: {
+        label: 'Undo',
+        onClick: async () => {
+          await classSchedules.update(c.id, { status: 'scheduled', completed_at: null });
+          loadTeacherData(teacher.id, { silent: true });
+        },
+      },
+    });
+  };
+
+  // Me is a phone tab; on a wide screen go to Home.
+  useEffect(() => { if (!phone && tab === 'me') setParams({}); }, [phone, tab, setParams]);
 
   if (shouldRedirect) return <Navigate to="/login" replace />;
   if (initialLoading || !teacher) {
@@ -202,7 +226,7 @@ export default function TeacherPortal() {
   }
 
   return (
-    <StaffShell role="teacher" name={teacher.full_name} onSignOut={handleLogout} badges={{ '/teacher?tab=messages': unread.count }}>
+    <StaffShell role="teacher" name={teacher.full_name} onSignOut={handleLogout} badges={{ '/teacher?tab=messages': unread.count, '/teacher?tab=recitations': recs.waiting.length }}>
       <Helmet><title>Teacher Portal | The FastTrack Madrasah</title></Helmet>
       <PullIndicator pullDistance={pullDistance} isPulling={isPulling} />
 
@@ -215,6 +239,8 @@ export default function TeacherPortal() {
           onOpenStudent={openStudent}
           onMessage={openChat}
           onTab={setTab}
+          phone={phone}
+          onMarkDone={markDone}
           onSettings={() => { setSettingsForm({ full_name: teacher.full_name || '', phone: teacher.phone || '' }); setShowSettings(true); }}
         />
       )}
@@ -227,9 +253,20 @@ export default function TeacherPortal() {
           loading={loading && !assigned.length}
           onOpenStudent={openStudent}
           onMessage={openChat}
+          phone={phone}
         />
       )}
-      {tab === 'recitations' && <Recitations recs={recs} onOpenStudent={openStudent} />}
+      {tab === 'recitations' && <Recitations recs={recs} onOpenStudent={openStudent} phone={phone} teacherId={teacher.id} />}
+      {tab === 'me' && phone && (
+        <TeacherMe
+          teacher={teacher}
+          programs={[...new Set(assigned.map((a) => a.program).filter(Boolean))]}
+          assigned={assigned}
+          onTeacher={(v) => setTeacher((t) => ({ ...t, ...v }))}
+          onSaveProfile={saveProfile}
+          onLogout={handleLogout}
+        />
+      )}
       {tab === 'lessons' && (
         <>
           <PageTitle title="Lessons" sub="The weeks and items your students see, for the programs you teach." />
@@ -240,8 +277,9 @@ export default function TeacherPortal() {
       )}
       {tab === 'messages' && (
         <>
-          <h1 className="mb-4 text-2xl font-semibold tracking-tight">Chat</h1>
-          <ChatView side="teacher" openStudentId={params.get('student')} onRead={unread.refresh} />
+          {!phone && <h1 className="mb-4 text-2xl font-semibold tracking-tight">Chat</h1>}
+          <ChatView side="teacher" openStudentId={params.get('student')} onRead={unread.refresh} phoneFull
+            className={phone ? '-mx-4 -mt-6 !rounded-none !border-0 h-auto' : undefined} />
         </>
       )}
       {tab === 'calendar' && <TeacherCalendar teacher={teacher} onLink={(l) => setTeacher((t) => ({ ...t, meeting_link: l }))} onTeacher={(v) => setTeacher((t) => ({ ...t, ...v }))} />}
@@ -300,7 +338,7 @@ function PageTitle({ title, sub, right }) {
   );
 }
 
-function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onTab, onSettings }) {
+function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onTab, onSettings, phone, onMarkDone }) {
   const now = new Date();
   const name = greetingName(teacher.full_name);
   const byStudent = Object.fromEntries(assigned.map((a) => [a.student.id, a]));
@@ -335,6 +373,62 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
     });
     return out.sort((x, y) => y.level - x.level);
   }, [assigned, overview, onOpenStudent, onMessage]);
+
+  if (phone) {
+    const CAP = 'px-4 pb-1.5 pt-5 text-[11px] font-semibold uppercase tracking-wider text-gray-500';
+    return (
+      <div className="-mx-4 -mt-2">
+        <div className="px-4">
+          <p className="text-sm text-gray-500">Assalāmu ʿalaykum</p>
+          <h1 className="text-2xl font-semibold leading-tight tracking-tight">{name || teacher.full_name}</h1>
+          <p className="mt-1 text-sm text-gray-500">{now.toLocaleDateString('en-NZ', { weekday: 'long', day: 'numeric', month: 'short' })} · {overview.today.length} class{overview.today.length === 1 ? '' : 'es'} · {assigned.length} student{assigned.length === 1 ? '' : 's'}</p>
+        </div>
+        <p className={CAP}>Classes today</p>
+        <ul className="divide-y divide-gray-200 border-y border-gray-200 bg-white">
+          {!overview.loaded ? <li className="px-4 py-3 text-sm text-gray-500">Loading…</li>
+            : overview.today.length === 0 ? <li className="px-4 py-3 text-sm text-gray-500">No classes today.</li>
+              : overview.today.map((c, i) => {
+                const mins = Math.round((c.start - now) / 60000);
+                const a = byStudent[c.student_id];
+                const finished = isFinished(c);
+                return (
+                  <li key={c.id} className="flex items-center gap-3 px-4 py-3">
+                    <span className={`w-[4.5rem] flex-none text-[15px] font-semibold tabular-nums ${finished ? 'text-gray-400' : ''}`}>{fmtTime(c.start)}</span>
+                    <button onClick={() => onOpenStudent(c.student_id, a?.program || c.program)} className="min-w-0 flex-1 text-left">
+                      <span className={`block truncate text-[15px] ${finished ? 'text-gray-500' : ''}`}>{c.student?.full_name || 'Student'}</span>
+                      <span className="block truncate text-xs text-gray-500">
+                        {short(c.program)} · Week {c.overall_week} · {c.class_type === 'main' ? 'Main' : 'Short'}
+                        {!finished && mins > 0 && mins <= 60 ? ` · in ${mins} min` : ''}
+                      </span>
+                    </button>
+                    {c.status === 'cancelled' ? <span className="text-xs text-red-700">Cancelled</span>
+                      : c.status === 'completed' ? <span className="text-xs text-gray-500">Done</span>
+                        : i === nextIdx && c.meeting_link && mins > -60 ? (
+                          <a href={link(c.meeting_link)} target="_blank" rel="noreferrer" className="rounded-lg bg-wine-700 px-3 py-1.5 text-sm font-semibold text-white">Start</a>
+                        ) : mins < 0 ? (
+                          <button onClick={() => onMarkDone(c)} className="text-sm font-medium text-wine-700">Mark done</button>
+                        ) : null}
+                  </li>
+                );
+              })}
+        </ul>
+        <p className={CAP}>Needs attention</p>
+        <ul className="divide-y divide-gray-200 border-y border-gray-200 bg-white">
+          {!overview.loaded ? <li className="px-4 py-3 text-sm text-gray-500">Loading…</li>
+            : attention.length === 0 ? <li className="px-4 py-3 text-sm text-gray-500">Nothing needs attention.</li>
+              : attention.slice(0, 8).map((x) => (
+                <li key={x.key}>
+                  <button onClick={x.onClick} className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm active:bg-gray-50">
+                    <span className={`h-2 w-2 flex-none rounded-full ${x.level === 2 ? 'bg-red-500' : 'bg-amber-500'}`} />
+                    <span className="min-w-0 flex-1">{x.text}</span>
+                    <span className="flex-none text-gray-300">›</span>
+                  </button>
+                </li>
+              ))}
+        </ul>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -433,7 +527,7 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
   );
 }
 
-function Students({ assigned, removed, overview, recs, loading, onOpenStudent, onMessage }) {
+function Students({ assigned, removed, overview, recs, loading, onOpenStudent, onMessage, phone }) {
   const [view, setView] = useState('assigned');
   const [program, setProgram] = useState('all');
   const [q, setQ] = useState('');
@@ -443,6 +537,53 @@ function Students({ assigned, removed, overview, recs, loading, onOpenStudent, o
     .filter((a) => program === 'all' || a.program === program)
     .filter((a) => !q.trim() || a.student.full_name?.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => (a.student.full_name || '').localeCompare(b.student.full_name || ''));
+
+  if (phone) {
+    return (
+      <div className="-mx-4 -mt-2">
+        <div className="px-4"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search students" className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-[15px] focus:border-wine-600 focus:outline-none" /></div>
+        {programs.length > 1 && (
+          <div className="mx-4 mt-3 flex rounded-lg bg-gray-100 p-0.5 text-sm" role="radiogroup" aria-label="Program">
+            {[['all', `All ${assigned.length}`], ...programs.map((p) => [p, short(p)])].map(([v, l]) => (
+              <button key={v} type="button" role="radio" aria-checked={program === v} onClick={() => setProgram(v)}
+                className={`flex-1 rounded-md py-1.5 ${program === v ? 'bg-white font-semibold shadow-sm' : 'text-gray-600'}`}>{l}</button>
+            ))}
+          </div>
+        )}
+        {view === 'removed' && <p className="px-4 pt-4 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Removed</p>}
+        {loading ? <p className="px-4 py-6 text-sm text-gray-500">Loading students…</p> : (
+          <ul className="mt-3 divide-y divide-gray-200 border-y border-gray-200 bg-white">
+            {list.length === 0 && <li className="px-4 py-6 text-center text-sm text-gray-500">{view === 'assigned' ? 'No students match.' : 'No removed students.'}</li>}
+            {list.map((a) => {
+              const s = overview.perAssignment[a.id];
+              const flag = view !== 'assigned' ? null
+                : s?.overdue.length ? <span className="text-xs font-medium text-red-700">{s.overdue.length} overdue</span>
+                  : waitingBy.has(a.student.id) ? <span className="text-xs font-medium text-wine-700">Grade</span>
+                    : null;
+              return (
+                <li key={a.id}>
+                  <button onClick={() => onOpenStudent(a.student.id, a.program)} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-gray-50">
+                    <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-wine-50 text-xs font-semibold text-wine-700">{initials(a.student.full_name)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px]">{a.student.full_name}</span>
+                      <span className="block truncate text-xs text-gray-500">
+                        {short(a.program)}
+                        {view === 'assigned' ? <>{s?.week ? ` · Week ${s.week} of ${s.totalWeeks}` : ''} · {s?.next ? nextLabel(s.next) : <span className="text-amber-700">No timetable</span>}</> : ` · removed ${fmtDate(a.removed_at)}`}
+                      </span>
+                    </span>
+                    {flag || <span className="flex-none text-gray-300">›</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <button onClick={() => setView(view === 'assigned' ? 'removed' : 'assigned')} className="px-4 pt-4 text-sm text-gray-500">
+          {view === 'assigned' ? `Removed students (${removed.length}) ›` : '‹ Back to assigned students'}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -549,7 +690,43 @@ function nextLabel(s) {
 
 const GRADE = { excellent: 'Excellent', good: 'Good', fair: 'Fair', needs_improvement: 'Needs work' };
 
-function Recitations({ recs, onOpenStudent }) {
+function Recitations({ recs, onOpenStudent, phone, teacherId }) {
+  const [grading, setGrading] = useState(null);
+  if (phone) {
+    const CAP = 'px-4 pb-1.5 pt-5 text-[11px] font-semibold uppercase tracking-wider text-gray-500';
+    const waiting = [...recs.waiting].sort((a, b) => new Date(a.submitted_at) - new Date(b.submitted_at));
+    const PRow = ({ r, right, onClick }) => (
+      <li>
+        <button onClick={onClick} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-gray-50">
+          <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-wine-50 text-xs font-semibold text-wine-700">{initials(r.student?.full_name)}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px]">{r.student?.full_name || 'Student'}</span>
+            <span className="block truncate text-xs text-gray-500">{short(r.program_id)} · {r.passage}</span>
+          </span>
+          {right}
+        </button>
+      </li>
+    );
+    return (
+      <div className="-mx-4 -mt-6">
+        <p className={CAP}>Waiting · {waiting.length}</p>
+        <ul className="divide-y divide-gray-200 border-y border-gray-200 bg-white">
+          {!recs.loaded ? <li className="px-4 py-3 text-sm text-gray-500">Loading…</li>
+            : waiting.length === 0 ? <li className="px-4 py-3 text-sm text-gray-500">Nothing to grade.</li>
+              : waiting.map((r) => {
+                const days = Math.floor((Date.now() - new Date(r.submitted_at)) / 86400000);
+                return <PRow key={r.id} r={r} onClick={() => setGrading(r)} right={<span className={`flex-none text-xs ${days >= 4 ? 'font-medium text-red-700' : 'text-gray-500'}`}>{days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : `${days} days`}</span>} />;
+              })}
+        </ul>
+        <p className={CAP}>Recently graded</p>
+        <ul className="divide-y divide-gray-200 border-y border-gray-200 bg-white">
+          {recs.graded.length === 0 ? <li className="px-4 py-3 text-sm text-gray-500">None yet.</li>
+            : recs.graded.map((r) => <PRow key={r.id} r={r} onClick={() => onOpenStudent(r.student_id, r.program_id)} right={<span className="flex-none text-xs text-gray-500">{GRADE[r.grade] || 'Graded'}</span>} />)}
+        </ul>
+        {grading && <GradeScreen rec={grading} waiting={waiting} teacherId={teacherId} onOpen={setGrading} onBack={() => setGrading(null)} />}
+      </div>
+    );
+  }
   const Row = ({ r, right }) => (
     <li>
       <button onClick={() => onOpenStudent(r.student_id, r.program_id)} className="flex w-full items-center gap-4 px-5 py-3 text-left hover:bg-gray-50">

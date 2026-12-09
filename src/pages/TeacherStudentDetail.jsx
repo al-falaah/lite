@@ -1,7 +1,8 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { ChevronLeft, Copy, Check } from 'lucide-react';
+import { ChevronLeft, Copy, Check, MessageCircle } from 'lucide-react';
+import useIsPhone from '../hooks/useIsPhone';
 import { toast } from 'sonner';
 import { students, classSchedules, teachers, teacherAssignments } from '../services/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -115,6 +116,12 @@ export default function TeacherStudentDetail() {
   const goBackToStudents = () => {
     navigate('/teacher?tab=students');
   };
+
+  // Phone: one section at a time, opened from a strip under the header.
+  const phone = useIsPhone();
+  const [sec, setSec] = useState(() => (typeof window !== 'undefined' && window.location.hash === '#lessons-and-tasks' ? 'work' : 'classes'));
+  const hide = (k) => (phone && sec !== k ? 'hidden' : '');
+  const goBack = () => { if (window.history.state?.idx > 0) navigate(-1); else goBackToStudents(); };
 
   // Load teacher + student + assignments + schedules + enrollments
   useEffect(() => {
@@ -235,11 +242,45 @@ export default function TeacherStudentDetail() {
   const programLabel = programConfig?.shortName || program;
 
   return (
-    <StaffShell role="teacher" name={teacher?.full_name} wide>
+    <StaffShell role="teacher" name={teacher?.full_name} wide
+      phoneBack={phone ? {
+        title: student.full_name,
+        sub: [programLabel, isActive ? `Week ${currentWeekNumber} of ${totalWeeks}` : enrollment?.status].filter(Boolean).join(' · '),
+        onBack: goBack,
+        right: (
+          <button onClick={() => navigate(`/teacher?tab=messages&student=${studentId}`)} aria-label={`Chat with ${student.full_name}`} className="rounded-md p-2 text-wine-700 hover:bg-gray-100">
+            <MessageCircle className="h-5 w-5" />
+          </button>
+        ),
+      } : null}>
       <Helmet><title>{`${student.full_name} | Teacher`}</title></Helmet>
 
       {/* Sticky page header */}
-      <div className="sticky top-14 z-20 bg-white border-b border-slate-200 md:top-0">
+      {phone && (
+        <div className="sticky top-14 z-20 border-b border-slate-200 bg-white">
+          <div className="flex gap-1 overflow-x-auto px-3 py-2 text-sm" role="tablist">
+            {[['classes', 'Classes'], ['work', 'Work'], ['recitation', 'Recitation'], ['tests', 'Tests']].map(([k, l]) => (
+              <button key={k} role="tab" aria-selected={sec === k} onClick={() => { setSec(k); window.scrollTo(0, 0); }}
+                className={`flex-none rounded-full px-3 py-1 ${sec === k ? 'border border-slate-200 bg-slate-50 font-semibold text-slate-900' : 'text-slate-500'}`}>{l}</button>
+            ))}
+          </div>
+          {assignedPrograms.length > 1 && (
+            <div className="flex items-center gap-2 px-4 pb-2">
+              <span className="text-xs text-slate-500">Program</span>
+              <Select
+                value={program || ''}
+                onChange={(e) => setSearchParams({ program: e.target.value })}
+                className="text-sm border border-slate-300 rounded-md px-2 py-1 bg-white"
+              >
+                {assignedPrograms.map(p => (
+                  <option key={p} value={p}>{PROGRAMS[p]?.shortName || p}</option>
+                ))}
+              </Select>
+            </div>
+          )}
+        </div>
+      )}
+      <div className={`sticky top-14 z-20 bg-white border-b border-slate-200 md:top-0 ${phone ? 'hidden' : ''}`}>
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3">
           <button
             onClick={goBackToStudents}
@@ -291,7 +332,7 @@ export default function TeacherStudentDetail() {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
 
         {/* Two-column row: this week's classes + contact info */}
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6">
+        <div className={`grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6 ${hide('classes')}`}>
 
           {/* THIS WEEK'S CLASSES */}
           <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
@@ -412,11 +453,15 @@ export default function TeacherStudentDetail() {
         </div>
 
         {/* Lessons and tasks: this week and last, item by item */}
-        {program && student && <StudentItems student={student} program={program} schedules={schedules} />}
+        <div className={hide('work')}>
+          {program && student && <StudentItems student={student} program={program} schedules={schedules} />}
+        </div>
 
         {/* Oral test grading */}
+        {phone && sec === 'tests' && !(isActive && program) && <p className="text-sm text-slate-500">Not available: the enrolment is not active.</p>}
+        {phone && sec === 'recitation' && !(isActive && program && teacher) && <p className="text-sm text-slate-500">Not available: the enrolment is not active.</p>}
         {isActive && program && (
-          <section>
+          <section className={hide('tests')}>
             <div className="flex items-baseline justify-between gap-3 mb-3">
               <h2 className="text-base font-semibold text-slate-900">Oral grading</h2>
             </div>
@@ -430,7 +475,7 @@ export default function TeacherStudentDetail() {
 
         {/* Recitation assignments */}
         {isActive && program && teacher && (
-          <section>
+          <section className={hide('recitation')}>
             <div className="flex items-baseline justify-between gap-3 mb-3">
               <h2 className="text-base font-semibold text-slate-900">Recitation practice</h2>
             </div>

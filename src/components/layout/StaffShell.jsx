@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, ScrollText } from 'lucide-react';
+import { Menu, X, ScrollText, ChevronLeft, Sun, Users, Mic, MessageCircle, User } from 'lucide-react';
+import useKeyboardOpen from '../../hooks/useKeyboardOpen';
+import useIsPhone from '../../hooks/useIsPhone';
 import AdabGuide from '../common/AdabGuide';
 import { useAuth } from '../../context/AuthContext';
 import Brand from '../common/Brand';
@@ -78,6 +80,20 @@ const NAV = {
   ],
 };
 
+// Teacher on a phone: five bottom tabs instead of the slide-in menu.
+const TEACHER_TABS = [
+  { id: 'home', label: 'Today', to: '/teacher', icon: Sun },
+  { id: 'students', label: 'Students', to: '/teacher?tab=students', icon: Users },
+  { id: 'recitations', label: 'Grade', to: '/teacher?tab=recitations', icon: Mic },
+  { id: 'messages', label: 'Chat', to: '/teacher?tab=messages', icon: MessageCircle },
+  { id: 'me', label: 'Me', to: '/teacher?tab=me', icon: User, also: ['lessons', 'calendar'] },
+];
+function teacherTab({ pathname, search }) {
+  if (pathname.startsWith('/teacher/students/')) return TEACHER_TABS[1];
+  const t = new URLSearchParams(search).get('tab') || 'home';
+  return TEACHER_TABS.find((x) => x.id === t || x.also?.includes(t)) || TEACHER_TABS[0];
+}
+
 const ROLE_LABEL = { teacher: 'Teacher', registrar: 'Registrar', academic_dean: 'Academic dean', director: 'Director' };
 
 // The active item: same path, and every query value it names matches the
@@ -95,7 +111,9 @@ function activeItem(items, { pathname, search }) {
   return (exact || same.find((p) => !p.params.length))?.i || null;
 }
 
-export default function StaffShell({ children, wide = false, role: roleProp, name: nameProp, onSignOut, badges = {} }) {
+// phoneBack (teacher, phone): { title, sub, onBack, right } shows a back
+// header and no tab bar, for pages opened from a tab (a student's page).
+export default function StaffShell({ children, wide = false, role: roleProp, name: nameProp, onSignOut, badges = {}, phoneBack = null }) {
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -105,6 +123,10 @@ export default function StaffShell({ children, wide = false, role: roleProp, nam
   const adab = role === 'teacher' || role === 'director';
   const groups = NAV[role] || NAV.director;
   const active = activeItem(groups.flatMap((g) => g.items), location);
+  const phone = useIsPhone();
+  const keyboardOpen = useKeyboardOpen();
+  const tabbed = role === 'teacher' && phone;
+  const tTab = teacherTab(location);
 
   const logout = async () => {
     if (onSignOut) { onSignOut(); return; }
@@ -154,7 +176,43 @@ export default function StaffShell({ children, wide = false, role: roleProp, nam
     <div className="min-h-screen bg-gray-50 font-sans text-gray-900">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-gray-200 bg-white md:flex">{nav}</aside>
 
-      <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-gray-200 bg-white px-4 md:hidden">
+      {tabbed && (phoneBack ? (
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-gray-200 bg-white px-2">
+          <button onClick={phoneBack.onBack} aria-label="Back" className="rounded-md p-2 text-gray-900 hover:bg-gray-100"><ChevronLeft className="h-5 w-5" /></button>
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="truncate text-[15px] font-semibold">{phoneBack.title}</div>
+            {phoneBack.sub && <div className="truncate text-[11px] text-gray-500">{phoneBack.sub}</div>}
+          </div>
+          {phoneBack.right}
+        </header>
+      ) : (
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-gray-200 bg-white px-4">
+          <h1 className="text-[17px] font-semibold">{tTab.label}</h1>
+          {tTab.id === 'home' && (
+            <button onClick={() => setShowAdab(true)} aria-label="Ādāb al-Muʿallim: teaching etiquette" title="Ādāb al-Muʿallim" className="-mr-2 rounded p-2 text-wine-700 hover:bg-gray-100">
+              <ScrollText className="h-5 w-5" />
+            </button>
+          )}
+        </header>
+      ))}
+      {tabbed && !phoneBack && !keyboardOpen && (
+        <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-gray-200 bg-white" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} aria-label="Sections">
+          {TEACHER_TABS.map((t) => {
+            const on = t.id === tTab.id;
+            const n = badges[t.to];
+            return (
+              <Link key={t.id} to={t.to} aria-current={on ? 'page' : undefined}
+                className={`relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium ${on ? 'text-wine-700' : 'text-gray-500'}`}>
+                <t.icon className="h-[22px] w-[22px]" strokeWidth={on ? 2 : 1.6} />
+                {t.label}
+                {n > 0 && <span className="absolute left-1/2 top-1.5 ml-1.5 rounded-full bg-wine-700 px-1 text-[10px] font-semibold leading-4 text-white">{n}</span>}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+
+      <header className={`sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-gray-200 bg-white px-4 md:hidden ${tabbed ? 'hidden' : ''}`}>
         <button onClick={() => setOpen(true)} aria-label="Open menu" className="-ml-1 rounded p-1.5 text-gray-600 hover:bg-gray-100"><Menu className="h-5 w-5" /></button>
         <img src="/favicon-wine.svg" alt="" className="h-6 w-6" />
         <span className="text-sm font-medium">{active?.label || ROLE_LABEL[role]}</span>
@@ -175,7 +233,7 @@ export default function StaffShell({ children, wide = false, role: roleProp, nam
         </div>
       )}
 
-      <main className="md:pl-60">
+      <main className={`md:pl-60 ${tabbed && !phoneBack ? 'pb-24' : ''}`}>
         <div className={wide ? '' : 'mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8'}>{children}</div>
       </main>
     </div>
