@@ -27,6 +27,7 @@ import StudentReferrals from '../components/student/StudentReferrals';
 import { isAdult } from '../services/referrals';
 import * as M from '../design/mashq';
 import StudentHome from '../components/student/StudentHome';
+import Brand from '../components/common/Brand';
 import { RequestProgramModal, RequestList } from '../components/student/ProgramRequests';
 import { openRequests } from '../utils/programRequests';
 import { Sheet, SpecLabel } from '../components/student/mashq/Sheet';
@@ -696,12 +697,9 @@ const StudentPortal = () => {
         return isDesktop ? (
           /* Desktop sidebar */
           <aside className="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[var(--mq-rule)] bg-white">
-            <Link to="/" className="flex items-center gap-2.5 px-5 py-5 mashq-focus">
-              <img src="/favicon-wine.svg" alt="" className="h-8 w-8" />
-              <span className="leading-tight">
-                <span className="block text-sm font-semibold text-[var(--mq-ink)]">The FastTrack Madrasah</span>
-                <span className="block text-xs text-[var(--mq-ink-faint)]">Student portal</span>
-              </span>
+            <Link to="/" className="block px-5 py-5 mashq-focus" aria-label="The FastTrack Madrasah, home">
+              <Brand />
+              <span className="mt-1.5 block pl-10 text-xs text-[var(--mq-ink-faint)]">Student portal</span>
             </Link>
             <nav className="flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="Sections">
               {TABS.map((tab) => {
