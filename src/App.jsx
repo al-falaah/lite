@@ -13,7 +13,6 @@ import StripePaymentPage from './pages/StripePaymentPage';
 import PaymentSuccessPage from './pages/PaymentSuccessPage';
 import PaymentCancelPage from './pages/PaymentCancelPage';
 import StudentPortal from './pages/StudentPortal';
-import EnrollAdditionalProgram from './pages/EnrollAdditionalProgram';
 import AdminDashboard from './pages/AdminDashboard';
 import VacanciesPage from './pages/VacanciesPage';
 import TeacherPortal from './pages/TeacherPortal';
@@ -136,7 +135,7 @@ function AppRoutes() {
         <Route path="/student/test/:programId/:type/:milestoneIndex?" element={<MilestoneTest />} />
         <Route path="/student/quiz/:quizId" element={<QuizPage />} />
         <Route path="/student/drill/:quizId" element={<DrillRedirect />} />
-        <Route path="/enroll-additional" element={<EnrollAdditionalProgram />} />
+        <Route path="/enroll-additional" element={<Navigate to="/student" replace />} />
         <Route path="/teacher" element={<TeacherPortal />} />
         <Route path="/teacher/students/:studentId" element={<TeacherStudentDetail />} />
         <Route path="/resources" element={<Navigate to="/blog" replace />} />

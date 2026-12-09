@@ -60,7 +60,15 @@ serve(async (req) => {
 
     let student
 
-    if (existingStudent) {
+    // A current student asking for another program: keep their record, just
+    // send the payment link for the new program.
+    const currentStudent = existingStudent && application.student_id && application.student_id === existingStudent.id
+    if (currentStudent) {
+      student = existingStudent
+      console.log('Current student request; reusing student record', existingStudent.id)
+    }
+
+    if (existingStudent && !currentStudent) {
       console.log('Student already exists with this email:', existingStudent.student_id)
       return new Response(
         JSON.stringify({
@@ -71,6 +79,7 @@ serve(async (req) => {
       )
     }
 
+    if (!student) {
     // Note: Student ID and password will be generated AFTER payment, not before
     // Students who haven't paid yet don't get credentials
     console.log('Creating new student record')
@@ -117,6 +126,7 @@ serve(async (req) => {
 
       student = newStudent
       console.log('Student created successfully')
+    }
 
     // Note: Enrollment will be created by Stripe webhook AFTER successful payment
     // Do NOT create enrollment here - student must pay first
@@ -157,7 +167,7 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         success: true,
-        message: `Student created for ${programDisplayName}. Payment instructions sent.`,
+        message: currentStudent ? `Approved ${programDisplayName} for a current student. Payment link sent.` : `Student created for ${programDisplayName}. Payment instructions sent.`,
         student: student,
         program: program,
         note: 'Student created with pending_payment status. Student ID and password will be generated after payment. Enrollment will be created after successful Stripe payment.'
