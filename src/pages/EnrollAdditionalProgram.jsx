@@ -1,7 +1,7 @@
 import { Helmet } from 'react-helmet-async';
 import { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { supabase, supabaseUrl, supabaseAnonKey } from '../services/supabase';
+import { supabase, supabaseUrl, authHeaders } from '../services/supabase';
 import { toast } from 'sonner';
 import { GraduationCap, User, Phone, DollarSign } from 'lucide-react';
 import Button from '../components/common/Button';
@@ -145,10 +145,7 @@ const EnrollAdditionalProgram = () => {
         `${supabaseUrl}/functions/v1/create-stripe-checkout`,
         {
           method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${supabaseAnonKey}`,
-            'Content-Type': 'application/json',
-          },
+          headers: await authHeaders(),
           body: JSON.stringify({
             email: student.email,
             planType: paymentType,
