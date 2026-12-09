@@ -71,11 +71,12 @@ const mondayOf = (date) => {
  * a week moves on when its classes are marked completed. This gives each row
  * a start time (row.start):
  *   - a stored scheduled_date wins;
- *   - a completed class: the day it was marked done, at its class time
- *     (a cancelled class stores its own start in completed_at);
+ *   - a completed class: its own weekday on or before the day it was marked
+ *     done, at its class time (a class marked done late keeps its real day);
+ *   - a cancelled class stores its own start in completed_at;
  *   - the first week with an unfinished class falls in this calendar week
- *     (next week if the week before was finished during this week), and
- *     later weeks follow one calendar week apart.
+ *     (next week if the week before had a class this week), and later weeks
+ *     follow one calendar week apart.
  */
 export function datedSchedules(schedules, now = new Date()) {
   const rows = (schedules || []).filter((s) => s.week_number);
@@ -87,13 +88,21 @@ export function datedSchedules(schedules, now = new Date()) {
     const pending = list.filter((r) => !isFinished(r)).map(wk);
     const current = pending.length ? Math.min(...pending) : null;
     const thisMonday = mondayOf(now);
-    const shift = current != null && list.some((r) => wk(r) === current - 1 && r.completed_at && new Date(r.completed_at) >= thisMonday) ? 1 : 0;
+    const doneStart = (r) => {
+      if (r.status === 'cancelled') return at(r.completed_at, r.class_time);
+      const day = WEEKDAY[String(r.day_of_week || '').toLowerCase()];
+      const d = new Date(r.completed_at);
+      d.setHours(0, 0, 0, 0);
+      if (day != null) d.setDate(d.getDate() - (((d.getDay() + 6) % 7) - day + 7) % 7);
+      return at(d, r.class_time);
+    };
+    const shift = current != null && list.some((r) => wk(r) === current - 1 && isFinished(r) && r.completed_at && doneStart(r) >= thisMonday) ? 1 : 0;
     list.forEach((r) => {
       let start = null;
       if (r.scheduled_date) {
         start = String(r.scheduled_date).includes('T') ? new Date(r.scheduled_date) : at(`${r.scheduled_date}T00:00`, r.class_time);
       } else if (isFinished(r) && r.completed_at) {
-        start = at(r.completed_at, r.class_time);
+        start = doneStart(r);
       } else if (current != null && WEEKDAY[String(r.day_of_week || '').toLowerCase()] != null) {
         const d = new Date(thisMonday);
         d.setDate(d.getDate() + 7 * (wk(r) - current + shift) + WEEKDAY[String(r.day_of_week).toLowerCase()]);
@@ -138,7 +147,7 @@ const endOfSunday = (date) => {
 };
 
 /** Due date for an item, or null if it has none or the timetable is unknown. */
-export function dueDate(item, dates) {
+function ruleDate(item, dates) {
   if (!item?.due_rule || item.due_rule === 'none' || !item.week_number) return null;
   const wk = dates[item.week_number];
   const anchor = wk?.main || wk?.first;
@@ -154,6 +163,19 @@ export function dueDate(item, dates) {
     default:
       return null;
   }
+}
+
+/**
+ * When an item is due. An item added after that date (to a week already
+ * past) is due at the end of the week it was added, not overdue at once.
+ */
+export function dueDate(item, dates) {
+  const d = ruleDate(item, dates);
+  if (d && item?.created_at) {
+    const added = new Date(item.created_at);
+    if (added > d) return endOfSunday(added);
+  }
+  return d;
 }
 
 export const fmtDue = (d) =>
