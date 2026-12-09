@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Play, Pause, Trash2 } from 'lucide-react';
+import { Play, Pause, Trash2, Loader2 } from 'lucide-react';
 
 // knownDuration: seconds, for a fresh recording whose file has no duration yet.
 // onPlay: called the first time playback starts.
@@ -9,56 +9,107 @@ export default function VoiceNote({ audioUrl, color = 'emerald', onDelete, compa
   const playedRef = useRef(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const draggingRef = useRef(false);
+  draggingRef.current = dragging;
   const audioRef = useRef(null);
   const barRef = useRef(null);
 
+  // Like a WhatsApp voice note: download the whole file and learn its length
+  // before the play button is live, so the first tap always plays from the start.
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (!audioUrl) return;
-    const audio = new Audio();
-    audio.preload = 'metadata';
-
-    // Chrome's MediaRecorder WebM files report duration Infinity until the
-    // whole file is read; seeking far past the end makes it compute it.
+    if (!audioUrl) return undefined;
+    let live = true;
+    let localUrl = null;
+    let audio = null;
     let probing = false;
+    let fallback = null;
+    setReady(false);
+    setFailed(false);
+    setPlaying(false);
+    setCurrentTime(0);
+
+    const markReady = () => {
+      if (!live) return;
+      clearTimeout(fallback);
+      setReady(true);
+    };
     const onMeta = () => {
-      if (audio.duration === Infinity && !probing) {
+      if (probing) return;
+      // Chrome's MediaRecorder WebM files report duration Infinity until the
+      // whole file is read; seeking far past the end makes it compute it.
+      if (audio.duration === Infinity && !knownDuration) {
         probing = true;
         audio.currentTime = 1e101;
         return;
       }
       if (audio.duration && isFinite(audio.duration)) setDuration(audio.duration);
+      markReady();
     };
-    const onTime = () => {
-      if (probing) {
-        probing = false;
+    const onSeeked = () => {
+      if (!probing) return;
+      if (audio.currentTime !== 0) {
         if (isFinite(audio.duration)) setDuration(audio.duration);
-        audio.currentTime = 0;
+        audio.currentTime = 0; // back to the start; the next seeked ends the probe
         return;
       }
-      if (!dragging) setCurrentTime(audio.currentTime);
+      probing = false;
+      markReady();
     };
-    const onEnd = () => { setPlaying(false); setCurrentTime(0); };
+    const onTime = () => { if (!probing && !draggingRef.current) setCurrentTime(audio.currentTime); };
+    const onEnd = () => { setPlaying(false); setCurrentTime(0); audio.currentTime = 0; };
+    const onError = () => { if (live && !ready) { setFailed(true); setReady(true); } };
 
-    audio.addEventListener('loadedmetadata', onMeta);
-    audio.addEventListener('durationchange', onMeta);
-    audio.addEventListener('timeupdate', onTime);
-    audio.addEventListener('ended', onEnd);
-    audio.src = audioUrl;
-    audioRef.current = audio;
+    (async () => {
+      let src = audioUrl;
+      if (!audioUrl.startsWith('blob:')) {
+        try {
+          const res = await fetch(audioUrl);
+          if (!res.ok) throw new Error(res.status);
+          localUrl = URL.createObjectURL(await res.blob());
+          src = localUrl;
+        } catch {
+          src = audioUrl; // stream it instead
+        }
+      }
+      if (!live) { if (localUrl) URL.revokeObjectURL(localUrl); return; }
+      audio = new Audio();
+      audio.preload = 'auto';
+      audio.addEventListener('loadedmetadata', onMeta);
+      audio.addEventListener('durationchange', onMeta);
+      audio.addEventListener('seeked', onSeeked);
+      audio.addEventListener('timeupdate', onTime);
+      audio.addEventListener('ended', onEnd);
+      audio.addEventListener('error', onError);
+      audio.src = src;
+      audioRef.current = audio;
+      // Never leave the button spinning: after 8 seconds, let it play anyway.
+      fallback = setTimeout(() => { probing = false; if (audio) audio.currentTime = 0; markReady(); }, 8000);
+    })();
 
     return () => {
-      audio.pause();
-      audio.removeEventListener('loadedmetadata', onMeta);
-      audio.removeEventListener('durationchange', onMeta);
-      audio.removeEventListener('timeupdate', onTime);
-      audio.removeEventListener('ended', onEnd);
-      audio.src = '';
+      live = false;
+      clearTimeout(fallback);
+      if (audio) {
+        audio.pause();
+        audio.removeEventListener('loadedmetadata', onMeta);
+        audio.removeEventListener('durationchange', onMeta);
+        audio.removeEventListener('seeked', onSeeked);
+        audio.removeEventListener('timeupdate', onTime);
+        audio.removeEventListener('ended', onEnd);
+        audio.removeEventListener('error', onError);
+        audio.src = '';
+      }
+      audioRef.current = null;
+      if (localUrl) URL.revokeObjectURL(localUrl);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audioUrl]);
 
   const togglePlay = () => {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio || !ready) return;
     if (playing) {
       audio.pause();
       setPlaying(false);
@@ -67,7 +118,7 @@ export default function VoiceNote({ audioUrl, color = 'emerald', onDelete, compa
     audio.play().then(() => {
       setPlaying(true);
       if (!playedRef.current) { playedRef.current = true; onPlay?.(); }
-    }).catch((e) => console.error('Playback failed:', e));
+    }).catch((e) => { console.error('Playback failed:', e); setFailed(true); });
   };
 
   // Seek by click or drag
@@ -113,11 +164,15 @@ export default function VoiceNote({ audioUrl, color = 'emerald', onDelete, compa
       {/* Play / Pause */}
       <button
         onClick={togglePlay}
-        className={`flex-shrink-0 ${btnSz} rounded-full ${palette.btn} ${isMashq ? "text-[var(--mq-on-accent)]" : "text-white"} flex items-center justify-center shadow-sm`}
+        disabled={!ready}
+        aria-label={!ready ? 'Loading audio' : playing ? 'Pause' : 'Play'}
+        className={`flex-shrink-0 ${btnSz} rounded-full ${palette.btn} ${isMashq ? "text-[var(--mq-on-accent)]" : "text-white"} flex items-center justify-center shadow-sm disabled:opacity-70`}
       >
-        {playing
-          ? <Pause className={iconSz} />
-          : <Play className={`${iconSz} ml-0.5`} />}
+        {!ready
+          ? <Loader2 className={`${iconSz} animate-spin`} />
+          : playing
+            ? <Pause className={iconSz} />
+            : <Play className={`${iconSz} ml-0.5`} />}
       </button>
 
       {/* Seekable progress bar */}
@@ -139,7 +194,7 @@ export default function VoiceNote({ audioUrl, color = 'emerald', onDelete, compa
           />
         </div>
         <div className="flex justify-between mt-0.5">
-          <span className={`text-xs tabular-nums ${palette.time} ${isMashq ? "" : ''}`}>{fmt(currentTime)}</span>
+          <span className={`text-xs tabular-nums ${palette.time} ${isMashq ? "" : ''}`}>{failed ? 'Could not play this audio' : !ready ? 'Loading…' : fmt(currentTime)}</span>
           <span className={`text-xs tabular-nums ${palette.time} ${isMashq ? "" : ''}`}>{fmt(duration)}</span>
         </div>
       </div>
