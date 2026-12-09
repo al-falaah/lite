@@ -169,8 +169,8 @@ export default function TeacherPortal() {
     navigate('/login', { replace: true });
   };
 
-  const openStudent = (studentId, program) =>
-    navigate(`/teacher/students/${studentId}${program ? `?program=${encodeURIComponent(program)}` : ''}`);
+  const openStudent = (studentId, program, section) =>
+    navigate(`/teacher/students/${studentId}${program ? `?program=${encodeURIComponent(program)}` : ''}${section ? `#${section}` : ''}`);
   const setTab = (t) => setParams(t === 'home' ? {} : { tab: t });
   const openChat = (a) => setParams({ tab: 'messages', student: a.student.id });
   const unread = useChatUnread(!!teacher);
@@ -315,7 +315,7 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
         out.push({
           key: `o${a.id}`, level: 2, a,
           text: <><b className="font-medium">{a.student.full_name}</b> has {s.overdue.length} overdue item{s.overdue.length === 1 ? '' : 's'} <span className="text-gray-500">({s.overdue.slice(0, 2).map((x) => x.item.title).join(', ')}{s.overdue.length > 2 ? ', …' : ''})</span></>,
-          action: 'View', onClick: () => onOpenStudent(a.student.id, a.program),
+          action: 'View', onClick: () => onOpenStudent(a.student.id, a.program, 'lessons-and-tasks'),
         });
       }
       if (s.unmarked) {

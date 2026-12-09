@@ -16,7 +16,7 @@ const totalWeeks = (program) => PROGRAMS[program]?.duration?.weeks || 52;
 
 // Courses each student follows: their lesson plan's courses, else the
 // program's default plan, else every course in the program.
-async function coursesByStudent(program, studentIds) {
+export async function coursesByStudent(program, studentIds) {
   const { data: courses } = await supabase.from('lesson_courses').select('id').eq('program_id', program);
   const all = (courses || []).map((c) => c.id);
   const { data: plans } = await supabase.from('lesson_plans').select('id, is_default').eq('program', program);
@@ -71,7 +71,7 @@ export async function loadTeacherOverview(assignments, now = new Date()) {
     if (!weeks.length || !plan.all.length) { itemsByProgram[p] = []; return; }
     const { data } = await supabase
       .from('lesson_chapters')
-      .select('id, course_id, week_number, title, item_type, due_rule, position, chapter_number, created_at')
+      .select('id, course_id, week_number, title, item_type, due_rule, position, chapter_number, created_at, published_at')
       .in('course_id', plan.all).eq('is_published', true).in('week_number', weeks);
     itemsByProgram[p] = data || [];
   }));

@@ -3,7 +3,8 @@ import { ChevronRight, GripVertical, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../../services/supabase';
 import { PROGRAMS } from '../../../config/programs';
-import { ITEM_TYPES, ITEM_TYPE_ORDER, DEFAULT_DUE, dueRuleLabel, byPosition, slugify } from '../../../services/courseItems';
+import { ITEM_TYPES, ITEM_TYPE_ORDER, DEFAULT_DUE, dueRuleLabel, byPosition, slugify, dueDate, fmtDue } from '../../../services/courseItems';
+import { loadCourseStudents, names } from '../../../services/courseStudents';
 import { Segmented } from '../../common/Picker';
 import StudentLessons from '../../student/StudentLessons';
 import ItemEditor from './ItemEditor';
@@ -69,6 +70,53 @@ function SettingsDialog({ course, onClose, onSaved, onDeleted }) {
   );
 }
 
+const shortDate = (d) => d.toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short' });
+const dayList = (ds) => {
+  const f = ds.map(shortDate);
+  return f.length <= 1 ? f.join('') : `${f.slice(0, -1).join(', ')} and ${f[f.length - 1]}`;
+};
+
+// Where the course's students are, for one week.
+function weekState(students, w) {
+  const on = students.filter((s) => s.week === w);
+  const past = students.filter((s) => s.week != null && s.week > w);
+  const ahead = students.filter((s) => s.week == null || s.week < w);
+  return { on, past, ahead, allPast: students.length > 0 && past.length === students.length };
+}
+
+function WeekStatus({ students, w }) {
+  if (!students?.length || !w) return null;
+  const { on, past, allPast } = weekState(students, w);
+  const parts = [];
+  if (on.length) {
+    const ds = on[0].classes[w] || [];
+    parts.push(<span key="on"><span className="text-wine-700">●</span> {names(on)} {on.length > 1 ? 'are' : 'is'} on this week now{ds.length ? ` · classes ${dayList(ds)}` : ''}</span>);
+  }
+  if (past.length) {
+    const last = past[0].classes[w]?.at(-1);
+    parts.push(<span key="past">{names(past)} finished this week{allPast && last ? ` on ${shortDate(last)}` : ''}</span>);
+  }
+  if (!parts.length) parts.push(<span key="none">No student has reached this week yet</span>);
+  return <p className="mt-1 text-xs text-gray-600">{parts.reduce((acc, p, i) => (i ? [...acc, ' · ', p] : [p]), [])}</p>;
+}
+
+function PublishCheck({ item, issues, onCancel, onPublish }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-gray-900/40 px-4 pt-24" onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
+      <div className="w-full max-w-md overflow-hidden rounded-xl bg-white shadow-xl">
+        <div className="border-b border-gray-200 px-5 py-4"><h2 className="font-semibold" dir="auto">Publish "{item.title}"?</h2></div>
+        <ol className="space-y-3 px-5 py-4 text-sm text-gray-700">
+          {issues.map((t, i) => <li key={i} className="flex gap-2"><span className="text-gray-400">{i + 1}.</span><span>{t}</span></li>)}
+        </ol>
+        <div className="flex justify-end gap-2 border-t border-gray-200 bg-gray-50 px-5 py-3 text-sm">
+          <button onClick={onCancel} className="rounded-md border border-gray-300 bg-white px-3 py-2 font-medium hover:bg-gray-50">{issues.some((t) => t.props?.['data-name'] !== undefined) ? 'Rename first' : 'Cancel'}</button>
+          <button onClick={onPublish} className="rounded-md bg-wine-700 px-3 py-2 font-medium text-white hover:bg-wine-800">Publish anyway</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * One course: its weeks (collapsible) and the items in each. Add an item and
  * it opens in the side panel; drag items to reorder them within a week.
@@ -82,6 +130,14 @@ export default function CourseBuilder({ course: initial, onBack }) {
   const [drag, setDrag] = useState(null); // { id, week }
   const [showSettings, setShowSettings] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [students, setStudents] = useState(null);
+  const [check, setCheck] = useState(null); // { item, issues }
+
+  useEffect(() => {
+    let live = true;
+    loadCourseStudents(course).then((s) => { if (live) setStudents(s); }).catch(() => { if (live) setStudents([]); });
+    return () => { live = false; };
+  }, [course]);
 
   const load = useCallback(async () => {
     const [{ data: it, error }, { data: wk }] = await Promise.all([
@@ -145,8 +201,39 @@ export default function CourseBuilder({ course: initial, onBack }) {
     setEditing(data);
   };
 
-  const togglePublish = async (item) => {
+  // Before publishing, warn about a default name, a week students have
+  // already passed, or a quiz with no questions.
+  const issuesFor = async (item) => {
+    const out = [];
+    if (item.title === NEW_TITLE[item.item_type]) {
+      out.push(<span data-name>It still has its default name. Students will see <b>"{item.title}"</b>.</span>);
+    }
+    const passed = (students || []).filter((s) => s.week != null && item.week_number && s.week > item.week_number);
+    if (passed.length) {
+      const due = dueDate({ ...item, published_at: new Date().toISOString() }, passed[0].dates);
+      out.push(<span>{names(passed)} {passed.length > 1 ? 'have' : 'has'} finished week {item.week_number}. They will see it straight away{due ? <>, due <b>{fmtDue(due)}</b></> : ''}.</span>);
+    }
+    if (item.item_type === 'quiz') {
+      const { data: q } = await supabase.from('lesson_quizzes').select('id').eq('chapter_id', item.id).maybeSingle();
+      const { count } = q ? await supabase.from('quiz_questions').select('id', { count: 'exact', head: true }).eq('quiz_id', q.id) : { count: 0 };
+      if (!count) out.push(<span>The quiz has no questions yet.</span>);
+    }
+    return out;
+  };
+
+  // For the item editor: resolves true to go ahead with publishing.
+  const confirmPublish = async (row) => {
+    const issues = await issuesFor(row);
+    if (!issues.length) return true;
+    return new Promise((resolve) => setCheck({ item: row, issues, resolve }));
+  };
+
+  const togglePublish = async (item, force = false) => {
     const next = !item.is_published;
+    if (next && !force) {
+      const issues = await issuesFor(item);
+      if (issues.length) { setCheck({ item, issues }); return; }
+    }
     setItems((xs) => xs.map((x) => (x.id === item.id ? { ...x, is_published: next } : x)));
     const { error } = await supabase.from('lesson_chapters').update({ is_published: next }).eq('id', item.id);
     if (!error && item.item_type === 'quiz') await supabase.from('lesson_quizzes').update({ is_published: next }).eq('chapter_id', item.id);
@@ -194,6 +281,7 @@ export default function CourseBuilder({ course: initial, onBack }) {
             {list.length === 0 ? 'Empty' : `${list.length} item${list.length > 1 ? 's' : ''} · ${wDrafts ? `${wDrafts} draft${wDrafts > 1 ? 's' : ''}` : 'all published'}`}
           </span>
         </div>
+        {w > 0 && students?.length > 0 && <div className="-mt-2 border-b border-gray-100 px-4 pb-2"><WeekStatus students={students} w={w} /></div>}
         {isOpen && (
           <>
             {list.length > 0 && (
@@ -241,7 +329,10 @@ export default function CourseBuilder({ course: initial, onBack }) {
       <div className="mt-1 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight" dir="auto">{course.title}</h1>
-          <p className="mt-1 text-sm text-gray-500">{maxWeek} weeks · {total} items{drafts ? ` · ${drafts} draft${drafts > 1 ? 's' : ''}` : ''}</p>
+          <p className="mt-1 text-sm text-gray-500">
+            {maxWeek} weeks · {total} items{drafts ? ` · ${drafts} draft${drafts > 1 ? 's' : ''}` : ''}
+            {students && <span className="text-gray-700"> · {students.length ? `Used by ${students.map((s) => s.name).join(', ')}` : 'No students on this course yet'}</span>}
+          </p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => setPreview(true)} className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium hover:bg-gray-50">Preview as student</button>
@@ -259,10 +350,13 @@ export default function CourseBuilder({ course: initial, onBack }) {
               {[...(byWeek[0]?.length ? [0] : []), ...weekNums].map((w) => {
                 const list = byWeek[w] || [];
                 const d = list.filter((i) => !i.is_published).length;
+                const st = w > 0 && students?.length ? weekState(students, w) : null;
                 return (
                   <li key={w}>
-                    <button onClick={() => setSel(w)} className={`flex w-full items-center gap-2 px-4 py-2 text-left ${sel === w ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-600 hover:bg-gray-50'}`}>
+                    <button onClick={() => setSel(w)} className={`flex w-full items-center gap-2 px-4 py-2 text-left ${sel === w ? 'bg-gray-100 font-medium text-gray-900' : st?.allPast ? 'text-gray-400 hover:bg-gray-50' : 'text-gray-600 hover:bg-gray-50'}`}>
                       <span className="min-w-0 flex-1 truncate">{w === 0 ? 'No week' : `Week ${w}`}{weekTitles[w] ? <span className="font-normal text-gray-400"> · {weekTitles[w]}</span> : null}</span>
+                      {st?.on.length > 0 && <span className="shrink-0 text-xs font-normal text-wine-700" title={names(st.on)}>● now</span>}
+                      {st?.allPast && <span className="shrink-0 text-xs font-normal">done</span>}
                       {d > 0 && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" title={`${d} draft${d > 1 ? 's' : ''}`} />}
                       <span className="shrink-0 text-xs tabular-nums text-gray-400">{list.length}</span>
                     </button>
@@ -282,6 +376,7 @@ export default function CourseBuilder({ course: initial, onBack }) {
           item={editing}
           course={course}
           weekCount={maxWeek}
+          confirmPublish={confirmPublish}
           onClose={() => setEditing(null)}
           onSaved={(row, opts) => {
             setItems((xs) => xs.map((x) => (x.id === row.id ? row : x)));
@@ -290,6 +385,12 @@ export default function CourseBuilder({ course: initial, onBack }) {
           }}
           onDeleted={(id) => { setItems((xs) => xs.filter((x) => x.id !== id)); setEditing(null); toast.success('Deleted'); }}
         />
+      )}
+
+      {check && (
+        <PublishCheck item={check.item} issues={check.issues}
+          onCancel={() => { check.resolve?.(false); setCheck(null); }}
+          onPublish={() => { const c = check; setCheck(null); if (c.resolve) c.resolve(true); else togglePublish(c.item, true); }} />
       )}
 
       {showSettings && (

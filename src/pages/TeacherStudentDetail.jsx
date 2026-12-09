@@ -7,7 +7,8 @@ import { students, classSchedules, teachers, teacherAssignments } from '../servi
 import { useAuth } from '../context/AuthContext';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
 import OralTestGrading from '../components/admin/OralTestGrading';
-import RecitationAssignments from '../components/admin/RecitationAssignments';
+import RecitationAssignments from '../components/admin/RecitationAssignments'
+import StudentItems from '../components/teacher/StudentItems';
 import StaffShell from '../components/layout/StaffShell';
 import { Select } from '../components/common/Picker';
 import { isFinished } from '../services/courseItems';
@@ -409,6 +410,9 @@ export default function TeacherStudentDetail() {
             </dl>
           </div>
         </div>
+
+        {/* Lessons and tasks: this week and last, item by item */}
+        {program && student && <StudentItems student={student} program={program} schedules={schedules} />}
 
         {/* Oral test grading */}
         {isActive && program && (
