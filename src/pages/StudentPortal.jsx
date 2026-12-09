@@ -2,6 +2,8 @@ import { Helmet } from 'react-helmet-async';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, Link, Navigate } from 'react-router-dom';
 import { supabase, supabaseUrl, authHeaders } from '../services/supabase';
+import ChatView from '../components/chat/ChatView';
+import { useChatUnread } from '../services/chat';
 import { SubscribeButton } from '../components/schedule/ClassCalendar';
 import ClassTimesModal from '../components/schedule/ClassTimesModal';
 import { toast } from 'sonner';
@@ -10,7 +12,7 @@ import {
   Clock, Video, CheckCircle, BookOpen,
   User, LogOut, ExternalLink, CreditCard,
   DollarSign, AlertCircle, GraduationCap, X, UserCheck, Mail, Send, Settings, Gamepad2,
-  Home, CalendarDays, BookMarked, ClipboardCheck, ArrowRight, ChevronDown, Mic, Gift
+  Home, CalendarDays, BookMarked, ClipboardCheck, ArrowRight, ChevronDown, Mic, Gift, MessageCircle
 } from 'lucide-react';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
@@ -125,7 +127,6 @@ const getCurrentMilestone = (currentWeek, isTajweed) => {
 
 const StudentPortal = () => {
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false); // data-load failure → in-world error sheet
   const [student, setStudent] = useState(null);
   const [enrollments, setEnrollments] = useState([]);
@@ -144,17 +145,20 @@ const StudentPortal = () => {
     // back/forward navigation. A fresh entry (logging in and landing on
     // /student) always starts on Home, never a tab left over from before.
     try {
+      // Links from chat emails open the chat.
+      if (new URLSearchParams(window.location.search).get('tab') === 'messages') return 'messages';
       const navType = performance.getEntriesByType?.('navigation')?.[0]?.type;
       const isRevisit = navType === 'reload' || navType === 'back_forward';
       if (!isRevisit) return 'home';
       let saved = sessionStorage.getItem('studentTab');
       // Retired tab names (practice, results, progress) now open Assessment.
       if (saved === 'practice' || saved === 'results' || saved === 'progress') saved = 'assessment';
-      if (saved && ['home', 'classes', 'lessons', 'assessment', 'referrals'].includes(saved)) return saved;
+      if (saved && ['home', 'classes', 'messages', 'lessons', 'assessment', 'referrals'].includes(saved)) return saved;
     } catch { /* ignore */ }
     return 'home';
   });
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const chatUnread = useChatUnread(!!student);
   const accountMenuRef = useRef(null);
   // True while a lesson chapter is open in the reader — the portal hides its
   // chrome (nav, tab bars, context strip) for an immersive course-player view.
@@ -168,10 +172,6 @@ const StudentPortal = () => {
   // Multi-enrollment program scoping: track the active program for Classes/Lessons/Results tabs
   const [activeProgram, setActiveProgram] = useState(null); // Set on mount to first active enrollment
 
-  // Email modal state
-  const [showEmailModal, setShowEmailModal] = useState(false);
-  const [emailRecipient, setEmailRecipient] = useState(null);
-  const [emailMessage, setEmailMessage] = useState('');
 
   // Settings modal state
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -394,8 +394,6 @@ const StudentPortal = () => {
     } catch (error) {
       console.error('Error loading student data:', error);
       setLoadError(true);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -496,51 +494,6 @@ const StudentPortal = () => {
       setCertificates([]);
       setRecitationPrompt(null);
       navigate('/login', { replace: true });
-    }
-  };
-
-  const handleSendEmail = async () => {
-    if (!emailMessage.trim()) {
-      toast.error('Please enter a message');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const response = await fetch(
-        `${supabaseUrl}/functions/v1/send-message-email`,
-        {
-          method: 'POST',
-          headers: await authHeaders(),
-          body: JSON.stringify({
-            messageData: {
-              senderName: student.full_name,
-              senderEmail: student.email,
-              recipientName: emailRecipient.name,
-              recipientEmail: emailRecipient.email,
-              message: emailMessage,
-              program: emailRecipient.program
-            },
-            recipientType: 'teacher'
-          }),
-        }
-      );
-
-      const result = await response.json();
-
-      if (response.ok) {
-        toast.success('Message sent successfully!');
-        setShowEmailModal(false);
-        setEmailMessage('');
-        setEmailRecipient(null);
-      } else {
-        toast.error(result.error || 'Failed to send message');
-      }
-    } catch (error) {
-      console.error('Error sending message:', error);
-      toast.error('Failed to send message');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -659,6 +612,7 @@ const StudentPortal = () => {
   const TABS = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'classes', label: 'Classes', icon: CalendarDays },
+    { id: 'messages', label: 'Chat', icon: MessageCircle, badge: chatUnread.count },
     { id: 'lessons', label: 'Lessons', icon: BookMarked },
     { id: 'assessment', label: 'Assessment', icon: ClipboardCheck },
     // Referral program: hidden until the student turns 18.
@@ -742,7 +696,8 @@ const StudentPortal = () => {
                   <button key={tab.id} onClick={() => setActiveTab(tab.id)} aria-current={on ? 'page' : undefined}
                     className={`w-full ${on ? M.NAV_ITEM_ACTIVE : M.NAV_ITEM}`}>
                     <tab.icon className={`h-5 w-5 ${on ? 'text-[var(--mq-accent)]' : 'text-[var(--mq-ink-ghost)]'}`} strokeWidth={1.8} />
-                    {tab.label}
+                    <span className="flex-1 text-left">{tab.label}</span>
+                    {tab.badge > 0 && <span className="rounded-full bg-[var(--mq-accent)] px-1.5 text-[11px] font-semibold text-white">{tab.badge}</span>}
                   </button>
                 );
               })}
@@ -1221,6 +1176,15 @@ const StudentPortal = () => {
             })()}
           </div>
 
+          {/* === CHAT TAB === */}
+          <div className={activeTab !== 'messages' ? 'hidden' : ''}>
+            <div className="mb-5">
+              <h1 className="text-xl sm:text-2xl font-semibold text-[var(--mq-ink)] tracking-[-0.01em]">Chat</h1>
+              <p className="text-sm text-[var(--mq-ink-faint)] mt-1">Messages with your teacher.</p>
+            </div>
+            {activeTab === 'messages' && <ChatView side="student" onRead={chatUnread.refresh} className="h-[calc(100dvh-15rem)] min-h-[380px] lg:h-[calc(100vh-12rem)]" />}
+          </div>
+
           {/* === REFERRALS TAB === */}
           <div className={activeTab !== 'referrals' ? 'hidden' : ''}>
             <div className="mb-5">
@@ -1252,86 +1216,12 @@ const StudentPortal = () => {
               >
                 <tab.icon className="h-[22px] w-[22px]" strokeWidth={on ? 2 : 1.6} />
                 <span>{tab.label}</span>
+                {tab.badge > 0 && <span className="absolute right-1/4 top-1 rounded-full bg-[var(--mq-accent)] px-1 text-[10px] font-semibold leading-4 text-white">{tab.badge}</span>}
               </button>
             );
           })}
         </div>
       </div>
-
-      {/* Email modal */}
-      {showEmailModal && emailRecipient && (
-        <div className={M.MODAL_SCRIM} onMouseDown={() => { setShowEmailModal(false); setEmailMessage(''); setEmailRecipient(null); }}>
-          <div className={`${M.MODAL_PANEL} sm:max-w-2xl`} onMouseDown={(e) => e.stopPropagation()}>
-            <div className={M.MODAL_HEADER}>
-              <div className="min-w-0">
-                <h2 className={M.HEADING}>Message your teacher</h2>
-                <p className="text-sm text-[var(--mq-ink-faint)] truncate">To {emailRecipient.name}</p>
-              </div>
-              <button
-                onClick={() => { setShowEmailModal(false); setEmailMessage(''); setEmailRecipient(null); }}
-                className="text-[var(--mq-ink-faint)] hover:text-[var(--mq-ink)] p-1.5 -mr-1.5 rounded transition-colors mashq-focus"
-                aria-label="Close"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="px-5 py-5 space-y-5">
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                <div>
-                  <dt className={M.LABEL}>Staff ID</dt>
-                  <dd className="text-[var(--mq-ink)] mt-1">{emailRecipient.staffId}</dd>
-                </div>
-                <div>
-                  <dt className={M.LABEL}>Program</dt>
-                  <dd className="text-[var(--mq-ink)] mt-1">{PROGRAMS[emailRecipient.program]?.shortName || emailRecipient.program}</dd>
-                </div>
-                <div className="sm:col-span-2">
-                  <dt className={M.LABEL}>Email</dt>
-                  <dd className="text-[var(--mq-ink)] mt-1 break-all">{emailRecipient.email}</dd>
-                </div>
-              </dl>
-
-              <div>
-                <label htmlFor="emailMessage" className={M.LABEL}>Message</label>
-                <textarea
-                  id="emailMessage"
-                  value={emailMessage}
-                  onChange={(e) => setEmailMessage(e.target.value)}
-                  rows={8}
-                  placeholder="Type your message…"
-                  className={M.TEXTAREA}
-                />
-                <p className="text-xs text-[var(--mq-ink-faint)] mt-2">
-                  Your teacher receives this via email and can reply to your address directly.
-                </p>
-              </div>
-            </div>
-
-            <div className={M.MODAL_FOOTER}>
-              <button
-                onClick={() => { setShowEmailModal(false); setEmailMessage(''); setEmailRecipient(null); }}
-                disabled={loading}
-                className={M.BTN_SECONDARY}
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleSendEmail}
-                disabled={loading || !emailMessage.trim()}
-                className={M.BTN_PRIMARY}
-              >
-                {loading ? 'Sending…' : (
-                  <>
-                    <Send className="h-4 w-4 mr-1.5" />
-                    Send message
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Settings modal */}
       {showClassTimes && student && (

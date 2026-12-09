@@ -36,6 +36,7 @@ const NAV = {
       items: [
         { label: 'Home', to: '/teacher' },
         { label: 'Students', to: '/teacher?tab=students', also: ['/teacher/students/'] },
+        { label: 'Chat', to: '/teacher?tab=messages' },
         { label: 'Recitations', to: '/teacher?tab=recitations' },
         { label: 'Lessons', to: '/teacher?tab=lessons' },
         { label: 'Calendar', to: '/teacher?tab=calendar' },
@@ -92,7 +93,7 @@ function activeItem(items, { pathname, search }) {
   return (exact || same.find((p) => !p.params.length))?.i || null;
 }
 
-export default function StaffShell({ children, wide = false, role: roleProp, name: nameProp, onSignOut }) {
+export default function StaffShell({ children, wide = false, role: roleProp, name: nameProp, onSignOut, badges = {} }) {
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -124,9 +125,10 @@ export default function StaffShell({ children, wide = false, role: roleProp, nam
                 key={n.to}
                 to={n.to}
                 onClick={() => setOpen(false)}
-                className={`block rounded-md px-3 py-1 ${active === n ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+                className={`flex items-center justify-between rounded-md px-3 py-1 ${active === n ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
               >
                 {n.label}
+                {badges[n.to] > 0 && <span className="rounded-full bg-wine-700 px-1.5 text-[11px] font-semibold text-white">{badges[n.to]}</span>}
               </Link>
             ))}
           </div>

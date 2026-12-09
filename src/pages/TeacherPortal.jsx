@@ -2,8 +2,10 @@ import { Helmet } from 'react-helmet-async';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, Navigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Mail, Send, X, Settings } from 'lucide-react';
-import { supabase, teachers, teacherAssignments, authHeaders } from '../services/supabase';
+import { MessageCircle, X, Settings } from 'lucide-react';
+import { supabase, teachers, teacherAssignments } from '../services/supabase';
+import ChatView from '../components/chat/ChatView';
+import { useChatUnread } from '../services/chat';
 import { usePullToRefresh, PullIndicator } from '../hooks/usePullToRefresh.jsx';
 import StaffShell from '../components/layout/StaffShell';
 import TeacherClassGuidelines from '../components/admin/TeacherClassGuidelines';
@@ -26,7 +28,7 @@ function greetingName(fullName) {
   return parts[0];
 }
 
-const TABS = ['home', 'students', 'recitations', 'lessons', 'calendar'];
+const TABS = ['home', 'students', 'messages', 'recitations', 'lessons', 'calendar'];
 const short = (p) => PROGRAMS[p]?.shortName || p;
 const fmtTime = (d) => d.toLocaleTimeString('en-NZ', { hour: 'numeric', minute: '2-digit', hour12: true });
 const fmtDate = (s) => (s ? new Date(s).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -56,9 +58,6 @@ export default function TeacherPortal() {
   const [overview, setOverview] = useState({ today: [], perAssignment: {}, loaded: false });
   const [recs, setRecs] = useState({ waiting: [], graded: [], loaded: false });
 
-  const [emailTo, setEmailTo] = useState(null);
-  const [emailMessage, setEmailMessage] = useState('');
-  const [sendingEmail, setSendingEmail] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [settingsForm, setSettingsForm] = useState({ full_name: '', phone: '' });
   const [savingProfile, setSavingProfile] = useState(false);
@@ -174,37 +173,8 @@ export default function TeacherPortal() {
   const openStudent = (studentId, program) =>
     navigate(`/teacher/students/${studentId}${program ? `?program=${encodeURIComponent(program)}` : ''}`);
   const setTab = (t) => setParams(t === 'home' ? {} : { tab: t });
-
-  const sendEmail = async () => {
-    if (!emailMessage.trim()) return;
-    setSendingEmail(true);
-    try {
-      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-message-email`, {
-        method: 'POST',
-        headers: await authHeaders(),
-        body: JSON.stringify({
-          messageData: {
-            senderName: teacher.full_name,
-            senderEmail: teacher.email,
-            recipientName: emailTo.student.full_name,
-            recipientEmail: emailTo.student.email,
-            message: emailMessage,
-            program: emailTo.program,
-          },
-          recipientType: 'student',
-        }),
-      });
-      const result = await res.json();
-      if (!res.ok) throw new Error(result.error || 'Failed to send message');
-      toast.success('Message sent');
-      setEmailTo(null);
-      setEmailMessage('');
-    } catch (e) {
-      toast.error(e.message || 'Failed to send message');
-    } finally {
-      setSendingEmail(false);
-    }
-  };
+  const openChat = (a) => setParams({ tab: 'messages', student: a.student.id });
+  const unread = useChatUnread(!!teacher);
 
   const saveProfile = async () => {
     if (!settingsForm.full_name.trim()) { toast.error('Full name is required'); return; }
@@ -233,7 +203,7 @@ export default function TeacherPortal() {
   }
 
   return (
-    <StaffShell role="teacher" name={teacher.full_name} onSignOut={handleLogout}>
+    <StaffShell role="teacher" name={teacher.full_name} onSignOut={handleLogout} badges={{ '/teacher?tab=messages': unread.count }}>
       <Helmet><title>Teacher Portal | The FastTrack Madrasah</title></Helmet>
       <PullIndicator pullDistance={pullDistance} isPulling={isPulling} />
 
@@ -244,7 +214,7 @@ export default function TeacherPortal() {
           overview={overview}
           recs={recs}
           onOpenStudent={openStudent}
-          onMessage={(a) => setEmailTo(a)}
+          onMessage={openChat}
           onTab={setTab}
           onSettings={() => { setSettingsForm({ full_name: teacher.full_name || '', phone: teacher.phone || '' }); setShowSettings(true); }}
         />
@@ -257,7 +227,7 @@ export default function TeacherPortal() {
           recs={recs}
           loading={loading && !assigned.length}
           onOpenStudent={openStudent}
-          onMessage={(a) => setEmailTo(a)}
+          onMessage={openChat}
         />
       )}
       {tab === 'recitations' && <Recitations recs={recs} onOpenStudent={openStudent} />}
@@ -269,23 +239,13 @@ export default function TeacherPortal() {
           </div>
         </>
       )}
-      {tab === 'calendar' && <TeacherCalendar teacher={teacher} onLink={(l) => setTeacher((t) => ({ ...t, meeting_link: l }))} onTeacher={(v) => setTeacher((t) => ({ ...t, ...v }))} />}
-
-      {emailTo && (
-        <Dialog title="Send message" sub={`To ${emailTo.student.full_name} · ${short(emailTo.program)}`} onClose={() => setEmailTo(null)}
-          footer={(
-            <>
-              <button onClick={() => setEmailTo(null)} className={BTN}>Cancel</button>
-              <button onClick={sendEmail} disabled={sendingEmail || !emailMessage.trim()} className={`${BTN_PRIMARY} disabled:opacity-50`}>
-                <Send className="mr-1.5 h-3.5 w-3.5" />{sendingEmail ? 'Sending…' : 'Send'}
-              </button>
-            </>
-          )}
-        >
-          <textarea value={emailMessage} onChange={(e) => setEmailMessage(e.target.value)} rows={8} placeholder="Your message" className={INPUT} autoFocus />
-          <p className="mt-2 text-xs text-gray-500">Sent by email to {emailTo.student.email}. Replies come to your address.</p>
-        </Dialog>
+      {tab === 'messages' && (
+        <>
+          <h1 className="mb-4 text-2xl font-semibold tracking-tight">Chat</h1>
+          <ChatView side="teacher" openStudentId={params.get('student')} onRead={unread.refresh} />
+        </>
       )}
+      {tab === 'calendar' && <TeacherCalendar teacher={teacher} onLink={(l) => setTeacher((t) => ({ ...t, meeting_link: l }))} onTeacher={(v) => setTeacher((t) => ({ ...t, ...v }))} />}
 
       {showSettings && (
         <Dialog title="Your profile" onClose={() => setShowSettings(false)}
@@ -370,7 +330,7 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
         out.push({
           key: `n${a.id}`, level: 1, a,
           text: <><b className="font-medium">{a.student.full_name}</b> has no class timetable set up</>,
-          action: 'Message', onClick: () => onMessage(a),
+          action: 'Chat', onClick: () => onMessage(a),
         });
       }
     });
@@ -562,9 +522,10 @@ function Students({ assigned, removed, overview, recs, loading, onOpenStudent, o
                       <button
                         onClick={(e) => { e.stopPropagation(); onMessage(a); }}
                         className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-                        aria-label={`Message ${a.student.full_name}`}
+                        aria-label={`Chat with ${a.student.full_name}`}
+                        title="Chat"
                       >
-                        <Mail className="h-4 w-4" />
+                        <MessageCircle className="h-4 w-4" />
                       </button>
                     </td>
                   </tr>
