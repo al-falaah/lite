@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { teachers, supabase, supabaseUrl, supabaseAnonKey } from '../services/supabase';
 import { PROGRAMS } from '../config/programs';
 import { Segmented } from '../components/common/Picker';
-import { datedSchedules } from '../services/courseItems';
+import { datedSchedules, isFinished } from '../services/courseItems';
 import { PageHead, Toolbar, TableCard, Pill, SidePanel, Modal, Facts } from '../components/staff/ui';
 import { ClassLinkCard } from '../components/schedule/ClassCalendar';
 import TeacherHours from '../components/schedule/TeacherHours';
@@ -42,7 +42,7 @@ async function classStats(assignments) {
     if (!t || !r.start) return;
     const s = (out[t] ||= { week: 0, done: 0, unmarked: 0 });
     if (r.start >= mon && r.start < sun) { s.week += 1; if (r.status === 'completed') s.done += 1; }
-    if (r.status !== 'completed' && r.start < new Date(now - DAY) && now - r.start < 35 * DAY) s.unmarked += 1;
+    if (!isFinished(r) && r.start < new Date(now - DAY) && now - r.start < 35 * DAY) s.unmarked += 1;
   });
   return out;
 }

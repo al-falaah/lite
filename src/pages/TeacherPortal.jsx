@@ -11,7 +11,7 @@ import TeacherLessons from '../components/teacher/TeacherLessons';
 import { Segmented } from '../components/common/Picker';
 import { PROGRAMS } from '../config/programs';
 import { loadTeacherOverview, loadTeacherRecitations } from '../services/teacherOverview';
-import { fmtDue } from '../services/courseItems';
+import { fmtDue, isFinished } from '../services/courseItems';
 import ClassCalendar, { ClassLinkCard, SubscribeButton } from '../components/schedule/ClassCalendar';
 import { TermsCalendar } from '../components/schedule/CalendarPage';
 import TeacherHours from '../components/schedule/TeacherHours';
@@ -355,7 +355,7 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
   const now = new Date();
   const name = greetingName(teacher.full_name);
   const byStudent = Object.fromEntries(assigned.map((a) => [a.student.id, a]));
-  const nextIdx = overview.today.findIndex((c) => c.start > new Date(now - 60 * 60000) && c.status !== 'completed');
+  const nextIdx = overview.today.findIndex((c) => c.start > new Date(now - 60 * 60000) && !isFinished(c));
 
   const attention = useMemo(() => {
     const out = [];
@@ -417,7 +417,9 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
                       <div className="truncate font-medium">{c.student?.full_name || 'Student'}</div>
                       <div className="text-xs text-gray-500">{short(c.program)} · Week {c.overall_week} · {c.class_type === 'main' ? 'Main class' : 'Short class'}</div>
                     </div>
-                    {c.status === 'completed' ? (
+                    {c.status === 'cancelled' ? (
+                      <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">Cancelled</span>
+                    ) : c.status === 'completed' ? (
                       <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">Done</span>
                     ) : mins > 0 && mins <= 60 ? (
                       <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-800">In {mins} min</span>

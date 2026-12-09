@@ -4,7 +4,7 @@ import { students, teachers, teacherAssignments, supabase, supabaseUrl, supabase
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
 import { MARKETING_TEMPLATES, getTemplate, previewShell } from '../emails/marketingTemplates';
 import { Segmented, SelectMenu } from '../components/common/Picker';
-import { datedSchedules, overallWeek } from '../services/courseItems';
+import { datedSchedules, overallWeek, isFinished } from '../services/courseItems';
 import { PageHead, Toolbar, TableCard, Pill, SidePanel, Modal, Facts, Pager } from '../components/staff/ui';
 import { BTN, BTN_2, BTN_SM, INPUT, LABEL, SEARCH, THEAD, ROW, ROW_ON, dateLong, money } from '../components/staff/styles';
 
@@ -123,7 +123,7 @@ export default function AdminStudentsList() {
       .from('class_schedules')
       .select('student_id, program, week_number, academic_year')
       .eq('student_id', id)
-      .neq('status', 'completed')
+      .not('status', 'in', '(completed,cancelled)')
       .order('academic_year')
       .order('week_number')
       .limit(20)))
@@ -344,7 +344,7 @@ function StudentPanel({ student: s, enrolments, teacherOf, teacherList, plans, o
             const a = teacherOf[`${s.id}:${e.program}`];
             const [eLabel, eTone] = ENROLMENT_STATUS[e.status] || [e.status, 'gray'];
             const rows = schedule.filter((r) => r.program === e.program);
-            const pending = rows.filter((r) => r.status !== 'completed');
+            const pending = rows.filter((r) => !isFinished(r));
             const week = pending.length ? Math.min(...pending.map((r) => r.overall_week)) : null;
             const times = [...new Map(pending.filter((r) => r.overall_week === week).map((r) => [`${r.day_of_week} ${r.class_time}`, r])).values()]
               .sort((x, y) => (x.start || 0) - (y.start || 0))

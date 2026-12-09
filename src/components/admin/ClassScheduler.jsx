@@ -3,7 +3,9 @@ import { toast } from 'sonner';
 import { supabase, teachers } from '../../services/supabase';
 import { PROGRAMS } from '../../config/programs';
 import { Segmented, SelectMenu } from '../common/Picker';
-import { datedSchedules, weeksPerYear } from '../../services/courseItems';
+import { datedSchedules, isFinished, weeksPerYear } from '../../services/courseItems';
+import { nzAt, sendClassNotice } from '../../services/classNotice';
+import NoticeFields from '../schedule/NoticeFields';
 import { createTimetable } from '../../services/timetable';
 import PlacementBoard from '../schedule/PlacementBoard';
 import { slotsLabel } from '../../services/availability';
@@ -177,7 +179,7 @@ export default function ClassScheduler() {
                     <td className="px-3">{nameOf[r.student_id] || '–'}</td>
                     <td className="px-3 text-gray-600">{assigned[`${r.student_id}:${r.program}`]?.teacher?.full_name || <span className="text-red-700">None</span>}</td>
                     <td className="px-3 text-gray-600">{short(r.program)} · Week {r.overall_week} {TYPE[r.class_type] || r.class_type}</td>
-                    <td className="px-5 text-right">{r.status === 'completed' ? <Pill tone="green">Done</Pill> : r.start < new Date() ? <Pill tone="amber">Not marked</Pill> : <Pill>Upcoming</Pill>}</td>
+                    <td className="px-5 text-right">{r.status === 'completed' ? <Pill tone="green">Done</Pill> : r.status === 'cancelled' ? <Pill tone="red">Cancelled</Pill> : r.start < new Date() ? <Pill tone="amber">Not marked</Pill> : <Pill>Upcoming</Pill>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -205,7 +207,7 @@ function StudentTimetable({ student: p, hasTable, assigned, teacherList, onChang
   }, [p.id, program]);
   useEffect(() => { setRows(null); loadRows(); }, [loadRows]);
 
-  const pending = (rows || []).filter((r) => r.status !== 'completed');
+  const pending = (rows || []).filter((r) => !isFinished(r));
   const weekNo = pending.length ? Math.min(...pending.map((r) => r.overall_week)) : null;
   const thisWeek = (rows || []).filter((r) => r.overall_week === weekNo).sort((x, y) => (x.start || 0) - (y.start || 0));
   const total = PROGRAMS[program]?.duration?.weeks;
@@ -221,6 +223,13 @@ function StudentTimetable({ student: p, hasTable, assigned, teacherList, onChang
   };
 
   const after = async () => { setModal(null); await loadRows(); onChanged(); };
+
+  const restore = async (r) => {
+    const { error } = await supabase.from('class_schedules').update({ status: 'scheduled', completed_at: null }).eq('id', r.id);
+    if (error) { toast.error('Could not restore the class'); return; }
+    toast.success('Class restored. No email was sent.');
+    after();
+  };
 
   return (
     <div className={`${CARD} p-5`}>
@@ -275,9 +284,15 @@ function StudentTimetable({ student: p, hasTable, assigned, teacherList, onChang
                   <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
                     <span className="w-16 capitalize text-gray-500">{r.class_type}</span>
                     <span className="flex-1">{r.start ? when(r.start) : `${r.day_of_week} ${time12(r.class_time)}`}</span>
-                    {r.status === 'completed' ? <Pill tone="green">Done</Pill> : (
+                    {r.status === 'completed' ? <Pill tone="green">Done</Pill> : r.status === 'cancelled' ? (
+                      <>
+                        <Pill tone="red">Cancelled</Pill>
+                        <button className={BTN_SM} onClick={() => restore(r)}>Restore</button>
+                      </>
+                    ) : (
                       <>
                         <button className={BTN_SM} onClick={() => setModal({ kind: 'move', row: r })}>Move</button>
+                        <button className={BTN_SM} onClick={() => setModal({ kind: 'cancel', row: r })}>Cancel</button>
                         <button className={BTN_SM} onClick={() => markDone(r)}>Mark done</button>
                       </>
                     )}
@@ -294,8 +309,9 @@ function StudentTimetable({ student: p, hasTable, assigned, teacherList, onChang
         </>
       )}
 
-      {modal?.kind === 'move' && <MoveModal row={modal.row} pending={pending} onClose={() => setModal(null)} onDone={after} />}
-      {modal?.kind === 'weekly' && <WeeklyModal pending={pending} onClose={() => setModal(null)} onDone={after} />}
+      {modal?.kind === 'move' && <MoveModal row={modal.row} pending={pending} student={p} program={program} onClose={() => setModal(null)} onDone={after} />}
+      {modal?.kind === 'cancel' && <CancelModal row={modal.row} student={p} program={program} onClose={() => setModal(null)} onDone={after} />}
+      {modal?.kind === 'weekly' && <WeeklyModal pending={pending} student={p} program={program} onClose={() => setModal(null)} onDone={after} />}
       {modal?.kind === 'makeup' && <MakeupModal student={p} program={program} week={thisWeek[0]} onClose={() => setModal(null)} onDone={after} />}
     </div>
   );
@@ -371,13 +387,18 @@ function DayPicker({ value, onChange }) {
   );
 }
 
+const minutesOf = (type, program) => (type === 'main' ? (program === 'essentials' ? 120 : 60) : 30);
+const NOTICE = { send: true, note: '' };
+const notify = (notice, payload) => (notice.send ? sendClassNotice({ ...payload, note: notice.note }) : null);
+
 // Move one class, or this class and every later one of the same kind
 // (like "this event" / "this and following events" in a calendar app).
-function MoveModal({ row, pending, onClose, onDone }) {
+function MoveModal({ row, pending, student, program, onClose, onDone }) {
   const [day, setDay] = useState(row.day_of_week || '');
   const [time, setTime] = useState(hhmm(row.class_time));
   const [link, setLink] = useState(row.meeting_link || '');
   const [scope, setScope] = useState('one');
+  const [notice, setNotice] = useState(NOTICE);
   const [busy, setBusy] = useState(false);
   const following = row.class_type === 'makeup' ? [row]
     : pending.filter((r) => r.class_type === row.class_type && r.overall_week >= row.overall_week);
@@ -388,6 +409,14 @@ function MoveModal({ row, pending, onClose, onDone }) {
     setBusy(false);
     if (error) { toast.error('Could not move the class'); return; }
     toast.success(ids.length > 1 ? `${ids.length} classes moved` : 'Class moved');
+    const series = ids.length > 1;
+    notify(notice, {
+      kind: series ? 'weekly' : 'moved', studentIds: [student.id], program, link,
+      items: [{
+        label: series ? `${TYPE[row.class_type]} class, from week ${row.overall_week}` : `Week ${row.overall_week} ${TYPE[row.class_type]} class`,
+        at: nzAt(row.start || new Date(), day, time), was: row.start || null, minutes: minutesOf(row.class_type, program), weekly: series,
+      }],
+    });
     onDone();
   };
   return (
@@ -412,12 +441,13 @@ function MoveModal({ row, pending, onClose, onDone }) {
         </div>
       )}
       <label className="block"><span className={LABEL}>Class link</span><input className={INPUT} value={link} onChange={(e) => setLink(e.target.value)} /></label>
+      <NoticeFields value={notice} onChange={setNotice} />
     </Modal>
   );
 }
 
-function WeeklyModal({ pending, onClose, onDone }) {
-  const pick = (type) => pending.find((r) => r.class_type === type);
+function WeeklyModal({ pending, student, program, onClose, onDone }) {
+  const pick = (type) => pending.filter((r) => r.class_type === type).sort((a, b) => a.overall_week - b.overall_week)[0];
   const m = pick('main');
   const s = pick('short');
   const [f, setF] = useState({
@@ -425,6 +455,7 @@ function WeeklyModal({ pending, onClose, onDone }) {
     shortDay: s?.day_of_week || '', shortTime: hhmm(s?.class_time),
     link: (m || s)?.meeting_link || '',
   });
+  const [notice, setNotice] = useState(NOTICE);
   const [busy, setBusy] = useState(false);
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v?.target ? v.target.value : v }));
   const save = async () => {
@@ -437,6 +468,13 @@ function WeeklyModal({ pending, onClose, onDone }) {
       const res = await Promise.all(jobs);
       if (res.some((r) => r.error)) throw new Error();
       toast.success('Weekly times changed');
+      notify(notice, {
+        kind: 'weekly', studentIds: [student.id], program, link: f.link,
+        items: [
+          m && { label: 'Main class', at: nzAt(m.start || new Date(), f.mainDay, f.mainTime), was: m.start || null, minutes: minutesOf('main', program), weekly: true },
+          s && { label: 'Short class', at: nzAt(s.start || new Date(), f.shortDay, f.shortTime), was: s.start || null, minutes: 30, weekly: true },
+        ].filter(Boolean),
+      });
       onDone();
     } catch {
       toast.error('Could not change the times');
@@ -457,7 +495,8 @@ function WeeklyModal({ pending, onClose, onDone }) {
           <div className="space-y-2"><DayPicker value={f.shortDay} onChange={set('shortDay')} /><input type="time" className={TIME} value={f.shortTime} onChange={set('shortTime')} /></div>
         </div>
       )}
-      <label className="block"><span className={LABEL}>Meeting link</span><input className={INPUT} value={f.link} onChange={set('link')} /></label>
+      <label className="block"><span className={LABEL}>Class link</span><input className={INPUT} value={f.link} onChange={set('link')} /></label>
+      <NoticeFields value={notice} onChange={setNotice} />
     </Modal>
   );
 }
@@ -465,6 +504,7 @@ function WeeklyModal({ pending, onClose, onDone }) {
 function MakeupModal({ student, program, week, onClose, onDone }) {
   const [day, setDay] = useState('');
   const [time, setTime] = useState('');
+  const [notice, setNotice] = useState(NOTICE);
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
@@ -475,6 +515,10 @@ function MakeupModal({ student, program, week, onClose, onDone }) {
     setBusy(false);
     if (error) { toast.error('Could not add the class'); return; }
     toast.success('Makeup class added');
+    notify(notice, {
+      kind: 'makeup', studentIds: [student.id], program, link: week.meeting_link,
+      items: [{ label: `Makeup class, week ${week.overall_week}`, at: nzAt(week.start || new Date(), day, time), minutes: 30 }],
+    });
     onDone();
   };
   return (
@@ -482,6 +526,34 @@ function MakeupModal({ student, program, week, onClose, onDone }) {
       footer={<><button className={BTN_2} onClick={onClose}>Cancel</button><button className={BTN} disabled={busy || !day || !time} onClick={save}>Add</button></>}>
       <DayPicker value={day} onChange={setDay} />
       <input type="time" className={TIME} value={time} onChange={(e) => setTime(e.target.value)} />
+      <NoticeFields value={notice} onChange={setNotice} />
+    </Modal>
+  );
+}
+
+// Cancel one class. It stays on the calendar at its time, marked cancelled,
+// and no longer holds the program week back.
+function CancelModal({ row, student, program, onClose, onDone }) {
+  const [notice, setNotice] = useState(NOTICE);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    const { error } = await supabase.from('class_schedules')
+      .update({ status: 'cancelled', completed_at: (row.start || new Date()).toISOString() }).eq('id', row.id);
+    setBusy(false);
+    if (error) { toast.error('Could not cancel the class'); return; }
+    toast.success('Class cancelled');
+    notify(notice, {
+      kind: 'cancelled', studentIds: [student.id], program,
+      items: [{ label: `Week ${row.overall_week} ${TYPE[row.class_type]} class`, at: row.start || nzAt(new Date(), row.day_of_week, row.class_time), minutes: minutesOf(row.class_type, program) }],
+    });
+    onDone();
+  };
+  return (
+    <Modal title={`Cancel week ${row.overall_week} ${row.class_type} class`} sub={row.start ? when(row.start) : `${row.day_of_week} ${time12(row.class_time)}`} onClose={onClose}
+      footer={<><button className={BTN_2} onClick={onClose}>Keep the class</button><button className={BTN} disabled={busy} onClick={save}>{busy ? 'Cancelling…' : 'Cancel class'}</button></>}>
+      <p className="text-gray-600">Only this class is cancelled. It counts as finished, so the week can move on. Add a makeup class if it should be taught another time.</p>
+      <NoticeFields value={notice} onChange={setNotice} />
     </Modal>
   );
 }

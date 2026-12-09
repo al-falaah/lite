@@ -47,6 +47,9 @@ export function weeksPerYear(program) {
 export const overallWeek = (row, program) =>
   ((row.academic_year || 1) - 1) * weeksPerYear(program) + row.week_number;
 
+/** A class that no longer has to happen: done, or cancelled by the office. */
+export const isFinished = (r) => r.status === 'completed' || r.status === 'cancelled';
+
 const WEEKDAY = { monday: 0, tuesday: 1, wednesday: 2, thursday: 3, friday: 4, saturday: 5, sunday: 6 };
 
 const at = (date, time) => {
@@ -68,7 +71,8 @@ const mondayOf = (date) => {
  * a week moves on when its classes are marked completed. This gives each row
  * a start time (row.start):
  *   - a stored scheduled_date wins;
- *   - a completed class: the day it was marked done, at its class time;
+ *   - a completed class: the day it was marked done, at its class time
+ *     (a cancelled class stores its own start in completed_at);
  *   - the first week with an unfinished class falls in this calendar week
  *     (next week if the week before was finished during this week), and
  *     later weeks follow one calendar week apart.
@@ -80,7 +84,7 @@ export function datedSchedules(schedules, now = new Date()) {
   rows.forEach((r) => { (byProgram[r.program] ||= []).push(r); });
   Object.entries(byProgram).forEach(([program, list]) => {
     const wk = (r) => overallWeek(r, program);
-    const pending = list.filter((r) => r.status !== 'completed').map(wk);
+    const pending = list.filter((r) => !isFinished(r)).map(wk);
     const current = pending.length ? Math.min(...pending) : null;
     const thisMonday = mondayOf(now);
     const shift = current != null && list.some((r) => wk(r) === current - 1 && r.completed_at && new Date(r.completed_at) >= thisMonday) ? 1 : 0;
@@ -88,7 +92,7 @@ export function datedSchedules(schedules, now = new Date()) {
       let start = null;
       if (r.scheduled_date) {
         start = String(r.scheduled_date).includes('T') ? new Date(r.scheduled_date) : at(`${r.scheduled_date}T00:00`, r.class_time);
-      } else if (r.status === 'completed' && r.completed_at) {
+      } else if (isFinished(r) && r.completed_at) {
         start = at(r.completed_at, r.class_time);
       } else if (current != null && WEEKDAY[String(r.day_of_week || '').toLowerCase()] != null) {
         const d = new Date(thisMonday);
@@ -103,7 +107,7 @@ export function datedSchedules(schedules, now = new Date()) {
 
 /** Week a student is on: the first with an unfinished class. */
 export function currentWeek(schedules, program) {
-  const pending = (schedules || []).filter((r) => r.program === program && r.status !== 'completed' && r.week_number).map((r) => overallWeek(r, program));
+  const pending = (schedules || []).filter((r) => r.program === program && !isFinished(r) && r.week_number).map((r) => overallWeek(r, program));
   return pending.length ? Math.min(...pending) : null;
 }
 
