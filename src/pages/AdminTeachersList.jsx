@@ -29,7 +29,7 @@ async function classStats(assignments) {
   const ids = [...new Set(assignments.map((a) => a.student_id))];
   const reads = await Promise.all(ids.map((id) => supabase
     .from('class_schedules')
-    .select('student_id, program, class_time, day_of_week, week_number, academic_year, status, completed_at, scheduled_date')
+    .select('student_id, program, class_time, day_of_week, week_number, academic_year, status, completed_at')
     .eq('student_id', id)));
   const now = new Date();
   const mon = mondayOf(now);
