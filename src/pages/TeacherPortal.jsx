@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, Navigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Mail, Send, X, Settings } from 'lucide-react';
-import { supabase, teachers, teacherAssignments } from '../services/supabase';
+import { supabase, teachers, teacherAssignments, authHeaders } from '../services/supabase';
 import { usePullToRefresh, PullIndicator } from '../hooks/usePullToRefresh.jsx';
 import StaffShell from '../components/layout/StaffShell';
 import TeacherClassGuidelines from '../components/admin/TeacherClassGuidelines';
@@ -181,7 +181,7 @@ export default function TeacherPortal() {
     try {
       const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-message-email`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
+        headers: await authHeaders(),
         body: JSON.stringify({
           messageData: {
             senderName: teacher.full_name,

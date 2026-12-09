@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { students, teachers, teacherAssignments, supabase, supabaseUrl, supabaseAnonKey } from '../services/supabase';
+import { students, teachers, teacherAssignments, supabase, supabaseUrl, authHeaders } from '../services/supabase';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
 import { MARKETING_TEMPLATES, getTemplate, previewShell } from '../emails/marketingTemplates';
 import { Segmented, SelectMenu } from '../components/common/Picker';
@@ -14,9 +14,9 @@ import { BTN, BTN_2, BTN_SM, INPUT, LABEL, SEARCH, THEAD, ROW, ROW_ON, dateLong,
 
 const PAGE = 25;
 const short = (p) => PROGRAMS[p]?.shortName || p;
-const fn = (path, body) => fetch(`${supabaseUrl}/functions/v1/${path}`, {
+const fn = async (path, body) => fetch(`${supabaseUrl}/functions/v1/${path}`, {
   method: 'POST',
-  headers: { Authorization: `Bearer ${supabaseAnonKey}`, 'Content-Type': 'application/json' },
+  headers: await authHeaders(),
   body: JSON.stringify(body),
 }).then(async (r) => {
   const j = await r.json().catch(() => ({}));

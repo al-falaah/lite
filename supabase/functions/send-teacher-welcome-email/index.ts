@@ -3,6 +3,7 @@
 // Triggered when admin creates a new teacher account
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { authorize, deny } from '../_shared/auth.ts';
 import { sendEmail } from '../_shared/email.ts';
 import { a, button, code, details, esc, h, list, p, renderEmail, signoff } from '../_shared/layout.ts';
 
@@ -47,6 +48,9 @@ serve(async (req) => {
   }
 
   try {
+    const auth = await authorize(req, { staff: true });
+    if (!auth.ok) return deny(auth, corsHeaders);
+
     const { teacherData, baseUrl, inviteLink } = await req.json();
 
     if (!teacherData || !teacherData.email || !teacherData.full_name) {

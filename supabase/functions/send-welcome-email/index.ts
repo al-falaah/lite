@@ -3,6 +3,7 @@
 // Triggered when student completes enrollment
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { authorize, deny } from '../_shared/auth.ts';
 import { sendEmail } from '../_shared/email.ts';
 import { a, button, code, details, esc, h, list, p, renderEmail, signoff } from '../_shared/layout.ts';
 import { isAdult } from '../_shared/referral.ts';
@@ -56,6 +57,9 @@ serve(async (req) => {
   }
 
   try {
+    const auth = await authorize(req, { staff: true, service: true });
+    if (!auth.ok) return deny(auth, { 'Access-Control-Allow-Origin': '*' });
+
     const { studentData, baseUrl, inviteLink } = await req.json();
 
     if (!studentData || !studentData.email || !studentData.full_name) {

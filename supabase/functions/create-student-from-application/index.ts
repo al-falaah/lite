@@ -1,5 +1,6 @@
 // @ts-nocheck — Deno edge function (URL imports + Deno global are valid)
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+import { authorize, deny } from '../_shared/auth.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getProgram } from '../_shared/programs.ts'
 
@@ -14,6 +15,9 @@ serve(async (req) => {
   }
 
   try {
+    const auth = await authorize(req, { staff: true })
+    if (!auth.ok) return deny(auth, corsHeaders)
+
     const { applicationId } = await req.json()
 
     if (!applicationId) {

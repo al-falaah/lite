@@ -47,18 +47,21 @@ serve(async (req) => {
     // Initialize Supabase client with service role
     const supabase = createClient(SUPABASE_URL!, SUPABASE_SERVICE_ROLE_KEY!)
 
-    // Fetch the blog post
+    // Claim the post: subscribers hear about each post once, however many
+    // times this is called.
     const { data: post, error: postError } = await supabase
       .from('blog_posts')
-      .select('*')
+      .update({ subscribers_notified_at: new Date().toISOString() })
       .eq('id', post_id)
       .eq('status', 'published')
-      .single<BlogPost>()
+      .is('subscribers_notified_at', null)
+      .select('*')
+      .maybeSingle<BlogPost>()
 
     if (postError || !post) {
       console.error('Error fetching post:', postError)
       return new Response(
-        JSON.stringify({ error: 'Blog post not found or not published' }),
+        JSON.stringify({ error: 'Blog post not found, not published, or subscribers already told' }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }

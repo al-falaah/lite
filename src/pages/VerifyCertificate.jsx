@@ -39,17 +39,8 @@ export default function VerifyCertificate() {
     setLoading(true);
     setSearched(true);
     try {
-      const { data, error } = await supabaseAnon
-        .from('certificates')
-        .select('student_name, program_id, weighted_total, issued_at, verification_code')
-        .eq('verification_code', code.trim().toUpperCase())
-        .single();
-
-      if (error || !data) {
-        setResult(null);
-      } else {
-        setResult(data);
-      }
+      const { data, error } = await supabaseAnon.rpc('verify_certificate', { p_code: code.trim().toUpperCase() });
+      setResult(error || !data?.length ? null : data[0]);
     } catch {
       setResult(null);
     } finally {

@@ -3,6 +3,7 @@
 // Triggered when application is approved
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
+import { authorize, deny } from '../_shared/auth.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { sendEmail } from '../_shared/email.ts';
 import { a, button, esc, h, list, p, renderEmail, signoff } from '../_shared/layout.ts';
@@ -21,7 +22,7 @@ async function oneTimePrice(program: string): Promise<number> {
   return getProgram(program)?.pricing.oneTime || 0;
 }
 
-function generateEmailHTML(applicantData: any, appUrl: string, price: number): string {
+function generateEmailHTML(applicantData: any, appUrl: string, price: number, reminder = false): string {
   const { full_name, email, program } = applicantData;
 
   const programConfig = getProgram(program);
@@ -31,7 +32,9 @@ function generateEmailHTML(applicantData: any, appUrl: string, price: number): s
 
   const body = [
     p(`As-salāmu ʿalaykum ${esc(full_name)},`),
-    p(`Your application for <strong>${esc(programName)}</strong> has been approved. Complete payment to enrol.`),
+    reminder
+      ? p(`This is a reminder that your application for <strong>${esc(programName)}</strong> was approved, but payment has not been made yet. Complete payment to keep your place. If we do not hear from you, the application will be closed and you would need to apply again.`)
+      : p(`Your application for <strong>${esc(programName)}</strong> has been approved. Complete payment to enrol.`),
     button(isOneTimePayment ? `Pay $${price} NZD` : 'Choose a plan and pay', payUrl),
     p('Payment is through Stripe. You are enrolled as soon as it goes through.', { muted: true, small: true }),
     h('After payment'),
@@ -43,7 +46,9 @@ function generateEmailHTML(applicantData: any, appUrl: string, price: number): s
     signoff(),
   ].join('');
 
-  return renderEmail({ preheader: 'Your application is approved. Complete payment to enrol.', heading: 'Application approved', body });
+  return reminder
+    ? renderEmail({ preheader: 'Your place is waiting. Complete payment to enrol.', heading: 'Payment reminder', body })
+    : renderEmail({ preheader: 'Your application is approved. Complete payment to enrol.', heading: 'Application approved', body });
 }
 
 serve(async (req) => {
@@ -59,7 +64,10 @@ serve(async (req) => {
   }
 
   try {
-    const { applicantData, appUrl } = await req.json();
+    const auth = await authorize(req, { staff: true, service: true });
+    if (!auth.ok) return deny(auth, { 'Access-Control-Allow-Origin': '*' });
+
+    const { applicantData, appUrl, reminder = false, applicationId = null } = await req.json();
 
     console.log('Received payment instructions request:', {
       email: applicantData?.email,
@@ -77,16 +85,27 @@ serve(async (req) => {
     const baseUrl = appUrl || Deno.env.get('APP_URL') || 'https://tftmadrasah.nz';
     console.log(`Generating payment link: ${baseUrl}/payment?email=${encodeURIComponent(applicantData.email)}&program=${applicantData.program}`);
     
-    const emailHTML = generateEmailHTML(applicantData, baseUrl, await oneTimePrice(applicantData.program));
+    const emailHTML = generateEmailHTML(applicantData, baseUrl, await oneTimePrice(applicantData.program), reminder);
 
     const result = await sendEmail({
       to: applicantData.email,
-      subject: 'Application approved: complete your payment',
+      subject: reminder ? 'Reminder: complete your payment to enrol' : 'Application approved: complete your payment',
       html: emailHTML,
     });
 
     if (!result.success) {
       throw new Error(result.error || 'Failed to send email');
+    }
+
+    // Count reminders on the application, so the office can see when to close it.
+    if (reminder && applicationId) {
+      const db = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+      const { data: app } = await db.from('applications').select('payment_reminders').eq('id', applicationId).maybeSingle();
+      if (app) {
+        await db.from('applications')
+          .update({ payment_reminders: (app.payment_reminders || 0) + 1, last_reminded_at: new Date().toISOString() })
+          .eq('id', applicationId);
+      }
     }
 
     return new Response(

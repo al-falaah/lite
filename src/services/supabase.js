@@ -21,6 +21,15 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 // Anon-only client for public operations (application form, blog, etc.)
 // This client never attaches a user session, so it can't be blocked by
 // stale token refresh attempts from a previous login.
+// Headers for calling an edge function as the signed-in user. Functions that
+// act for staff, teachers or students check this token; the public key is
+// not enough.
+export async function authHeaders() {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('Your session has ended. Sign in again.');
+  return { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' };
+}
+
 export const supabaseAnon = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: false,
@@ -228,12 +237,10 @@ export const students = {
 export const applications = {
   create: async (application) => {
     // Use anon client — application submission is public, must not depend on user session
-    const { data, error } = await supabaseAnon
-      .from('applications')
-      .insert(application)
-      .select()
-      .single();
-    return { data, error };
+    // Applicants cannot read applications back, so the id is made here.
+    const row = { ...application, id: application.id || crypto.randomUUID() };
+    const { error } = await supabaseAnon.from('applications').insert(row);
+    return { data: error ? null : row, error };
   },
 
   get: async (studentId) => {
@@ -852,12 +859,10 @@ export const storeProducts = {
 
 // Store Orders helpers
 export const storeOrders = {
-  create: async (orderData) => {
-    const { data, error } = await supabase
-      .from('store_orders')
-      .insert(orderData)
-      .select()
-      .single();
+  // Public checkout: items are [{ product_id, quantity }]; prices come from
+  // store_products. Returns { id, order_number, subtotal, items }.
+  place: async (order, items) => {
+    const { data, error } = await supabase.rpc('place_store_order', { p_order: order, p_items: items });
     return { data, error };
   },
 

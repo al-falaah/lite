@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ShoppingCart, Trash2, Plus, Minus, AlertCircle, Package } from 'lucide-react';
 import { Select } from '../components/common/Picker';
 import { Helmet } from 'react-helmet-async';
-import { storeOrders, storeOrderItems, supabaseUrl, supabaseAnonKey } from '../services/supabase';
+import { storeOrders, supabaseUrl, supabaseAnonKey } from '../services/supabase';
 import { toast } from 'sonner';
 
 const COUNTRIES = [
@@ -102,9 +102,7 @@ const StoreOrderPage = () => {
     setLoading(true);
 
     try {
-      const subtotal = getSubtotal();
-
-      // Create order
+      // The database prices each item from the product list.
       const orderData = {
         customer_name: formData.customerName,
         customer_email: formData.customerEmail,
@@ -116,37 +114,15 @@ const StoreOrderPage = () => {
         delivery_postal_code: formData.deliveryPostalCode,
         delivery_country: formData.deliveryCountry,
         customer_notes: formData.customerNotes || null,
-        subtotal_nzd: subtotal,
-        status: 'pending'
       };
+      const items = cart.map(item => ({ product_id: item.productId, quantity: item.quantity }));
 
-      console.log('Creating order:', orderData);
-
-      const { data: order, error: orderError } = await storeOrders.create(orderData);
-
+      const { data: order, error: orderError } = await storeOrders.place(orderData, items);
       if (orderError) {
         console.error('Order creation error:', orderError);
         throw new Error(orderError.message || 'Failed to create order');
       }
-
-      console.log('Order created:', order);
-
-      // Create order items
-      const orderItems = cart.map(item => ({
-        order_id: order.id,
-        product_id: item.productId,
-        product_name: item.productName,
-        product_price_nzd: item.price,
-        quantity: item.quantity,
-        subtotal_nzd: item.price * item.quantity
-      }));
-
-      const { error: itemsError } = await storeOrderItems.createMany(orderItems);
-
-      if (itemsError) {
-        console.error('Order items creation error:', itemsError);
-        throw new Error(itemsError.message || 'Failed to create order items');
-      }
+      const subtotal = Number(order.subtotal);
 
       // Send admin notification + customer confirmation in parallel; don't fail the order if either fails
       try {
