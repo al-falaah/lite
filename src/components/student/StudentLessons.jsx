@@ -52,6 +52,11 @@ function itemMeta(item) {
 
 const ACTION = { text: 'Read', video: 'Watch', pdf: 'Open', quiz: 'Start', recitation: 'Record' };
 
+// Items group by week; the course overview is its own group, shown first.
+const weekKey = (i) => (i.is_overview ? 'overview' : (i.week_number || 0));
+const weekLabel = (w) => (w === 'overview' ? 'Course overview' : w ? `Week ${w}` : 'Other lessons');
+const weekOrder = (w) => (w === 'overview' ? -1 : w || 9999);
+
 function StatusDot({ done }) {
   if (done) return <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-green-600 text-white"><Check className="h-3 w-3" strokeWidth={3} /></span>;
   return <span className="h-5 w-5 shrink-0 rounded-full border-2 border-gray-300" />;
@@ -126,8 +131,8 @@ export default function StudentLessons({
 
   const weeks = useMemo(() => {
     const m = new Map();
-    items.forEach((i) => { const k = i.week_number || 0; if (!m.has(k)) m.set(k, []); m.get(k).push(i); });
-    return [...m.entries()].sort((a, b) => (a[0] || 9999) - (b[0] || 9999)).map(([week, list]) => ({ week, list }));
+    items.forEach((i) => { const k = weekKey(i); if (!m.has(k)) m.set(k, []); m.get(k).push(i); });
+    return [...m.entries()].sort((a, b) => weekOrder(a[0]) - weekOrder(b[0])).map(([week, list]) => ({ week, list }));
   }, [items]);
 
 
@@ -142,9 +147,12 @@ export default function StudentLessons({
     if (loading || !weeks.length || openedFor.current === program) return;
     openedFor.current = program;
     const target = (currentWeek && weeks.find((w) => w.week === currentWeek))
-      || weeks.find((w) => w.week && w.list.some((i) => !done(i)))
+      || weeks.find((w) => w.week && w.week !== 'overview' && w.list.some((i) => !done(i)))
       || weeks[0];
-    setOpenWeeks({ [target.week]: true });
+    // Early on, also open the course overview while it has unread items.
+    const ov = weeks.find((w) => w.week === 'overview');
+    const early = !currentWeek || currentWeek <= 2;
+    setOpenWeeks({ [target.week]: true, ...(ov && early && ov.list.some((i) => !done(i)) ? { overview: true } : {}) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, weeks, program, currentWeek]);
 
@@ -281,8 +289,8 @@ export default function StudentLessons({
                 const isOpen = !!openWeeks[week];
                 const wDone = list.filter(done).length;
                 const complete = student && wDone === list.length;
-                const label = week ? `Week ${week}` : 'Other lessons';
-                const title = week ? weekTitles[week] : '';
+                const label = weekLabel(week);
+                const title = week && week !== 'overview' ? weekTitles[week] : '';
                 return (
                   <section key={week} className="rounded-lg border border-gray-200 bg-white">
                     <button
@@ -294,6 +302,7 @@ export default function StudentLessons({
                       <ChevronRight className={`h-4 w-4 shrink-0 transition-transform text-gray-400 ${isOpen ? 'rotate-90' : ''}`} />
                       <span className={`min-w-0 truncate font-medium text-gray-900`} dir="auto">{label}{title ? ` · ${title}` : ''}</span>
                       {student && week === currentWeek && <span className="shrink-0 rounded-full bg-wine-50 px-2 py-0.5 text-xs font-medium text-wine-700">This week</span>}
+                      {week === 'overview' && !complete && <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Start here</span>}
                       <span className="ml-auto shrink-0 text-xs">
                         {complete ? <span className="inline-flex items-center gap-1 font-medium text-green-700"><Check className="h-3.5 w-3.5" /> Complete</span>
                             : student ? <span className="text-gray-500">{wDone} of {list.length} done</span>
@@ -349,7 +358,7 @@ function Reader({ item, items, weeks, weekTitles, courseTitle, progress, dates, 
   const idx = open.findIndex((i) => i.id === item.id);
   const prev = idx > 0 ? open[idx - 1] : null;
   const next = idx >= 0 && idx < open.length - 1 ? open[idx + 1] : null;
-  const weekItems = item.standalone ? [] : items.filter((i) => (i.week_number || 0) === (item.week_number || 0));
+  const weekItems = item.standalone ? [] : items.filter((i) => weekKey(i) === weekKey(item));
   const weekDone = weekItems.filter((i) => isDone(i, progress)).length;
   const done = !item.standalone && isDone(item, progress);
   const date = done || item.standalone ? null : dueDate(item, dates);
@@ -377,7 +386,7 @@ function Reader({ item, items, weeks, weekTitles, courseTitle, progress, dates, 
       {!item.standalone && (
         <>
           <p className="px-2 pb-2 pt-1 text-xs font-medium text-gray-500" dir="auto">
-            {item.week_number ? `Week ${item.week_number}` : 'Other lessons'}{weekTitles[item.week_number] ? ` · ${weekTitles[item.week_number]}` : ''}
+            {weekLabel(weekKey(item))}{!item.is_overview && weekTitles[item.week_number] ? ` · ${weekTitles[item.week_number]}` : ''}
           </p>
           {weekItems.map((i) => {
             const on = i.id === item.id;
@@ -394,9 +403,9 @@ function Reader({ item, items, weeks, weekTitles, courseTitle, progress, dates, 
         </>
       )}
       <p className="px-2 pb-2 pt-5 text-xs font-medium text-gray-500">Other weeks</p>
-      {weeks.filter((w) => w.week !== (item.week_number || 0)).map((w) => (
+      {weeks.filter((w) => w.week !== weekKey(item)).map((w) => (
         <button key={w.week} onClick={() => onOpen(w.list[0].id)} className="block w-full truncate rounded-md px-2 py-1.5 text-left text-gray-500 hover:bg-white/70 hover:text-gray-900" dir="auto">
-          {w.week ? `Week ${w.week}` : 'Other lessons'}{weekTitles[w.week] ? ` · ${weekTitles[w.week]}` : ''}
+          {weekLabel(w.week)}{w.week !== 'overview' && weekTitles[w.week] ? ` · ${weekTitles[w.week]}` : ''}
         </button>
       ))}
     </nav>
@@ -410,7 +419,7 @@ function Reader({ item, items, weeks, weekTitles, courseTitle, progress, dates, 
         </button>
         <span className="hidden h-5 w-px bg-gray-200 sm:block" />
         <p className="hidden min-w-0 truncate text-sm text-gray-500 sm:block" dir="auto">
-          {item.standalone ? 'Recitation' : <>{courseTitle(item.course_id)} / <span className="text-gray-900">{item.week_number ? `Week ${item.week_number}` : 'Other lessons'}</span></>}
+          {item.standalone ? 'Recitation' : <>{courseTitle(item.course_id)} / <span className="text-gray-900">{weekLabel(weekKey(item))}</span></>}
         </p>
         <div className="ml-auto flex items-center gap-3">
           {student && weekItems.length > 0 && (

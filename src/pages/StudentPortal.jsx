@@ -825,6 +825,7 @@ const StudentPortal = () => {
                 <div className="mb-6">
                   <StudentHome
                     firstName={student?.full_name?.split(' ')[0]}
+                    studentId={student?.id}
                     enrollment={enrollment}
                     contextInfo={contextInfo}
                     schedules={schedules}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, CalendarDays, Video } from 'lucide-react';
 import { PROGRAMS } from '../../config/programs';
 import { datedSchedules, fmtDue } from '../../services/courseItems';
+import WeekFeedbackCard from '../feedback/WeekFeedbackCard';
 
 const CARD = 'rounded-lg border border-[var(--mq-rule)] bg-white';
 const CAPTION = 'text-sm font-medium text-[var(--mq-ink-faint)]';
@@ -51,6 +52,7 @@ const joinUrl = (link) => (link.startsWith('http') ? link : `https://${link}`);
  */
 export default function StudentHome({
   firstName,
+  studentId,
   enrollment, // active enrolment shown on Home
   contextInfo, // { programName, currentWeek, totalWeeks, milestoneName }
   schedules,
@@ -115,6 +117,8 @@ export default function StudentHome({
           )}
         </div>
 
+        <WeekFeedbackCard studentId={studentId} program={enrollment?.program} schedules={schedules} compact />
+
         <p className="px-4 pb-1.5 pt-5 text-[11px] font-semibold uppercase tracking-wider text-[var(--mq-ink-faint)]">Due this week</p>
         <ul className="divide-y divide-[var(--mq-rule)] border-y border-[var(--mq-rule)] bg-white">
           {dueItems.length === 0 && (
@@ -161,6 +165,8 @@ export default function StudentHome({
           </p>
         )}
       </div>
+
+      <WeekFeedbackCard studentId={studentId} program={enrollment?.program} schedules={schedules} />
 
       <div className="grid gap-5 lg:grid-cols-3">
         {/* Next class */}
