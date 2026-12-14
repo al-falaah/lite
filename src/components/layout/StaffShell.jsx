@@ -29,6 +29,7 @@ const ACADEMIC = {
     { label: 'Tests', to: '/research/admin?s=tests' },
     { label: 'Lesson plans', to: '/research/admin?s=plans' },
     { label: 'Results', to: '/research/admin?s=results' },
+    { label: 'Feedback', to: '/research/admin?s=feedback' },
     { label: 'Blog', to: '/blog/admin' },
     { label: 'Brand studio', to: '/academic-dean/studio' },
   ],

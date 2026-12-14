@@ -12,6 +12,7 @@ import TestSettingsPanel from '../components/admin/TestSettingsPanel';
 import TestQuestionManager from '../components/admin/TestQuestionManager';
 import TajweedBankReview from '../components/admin/TajweedBankReview';
 import TestResultsDashboard from '../components/admin/TestResultsDashboard';
+import FeedbackDashboard from '../components/admin/FeedbackDashboard';
 import { LessonPlansPanel } from '../components/admin/LessonAdminExtras';
 
 const PROGRAM_OPTIONS = Object.values(PROGRAMS).map((p) => ({ value: p.id, label: p.shortName }));
@@ -91,8 +92,18 @@ function Results() {
   );
 }
 
-const SECTIONS = { courses: Courses, tests: Tests, plans: Plans, results: Results };
-const TITLES = { courses: 'Courses', tests: 'Tests', plans: 'Lesson plans', results: 'Results' };
+function Feedback() {
+  return (
+    <>
+      <h1 className="text-2xl font-semibold tracking-tight">Feedback</h1>
+      <p className="mt-1 mb-6 text-sm text-gray-500">Students' weekly star ratings and comments. Teachers see their own students' feedback.</p>
+      <FeedbackDashboard />
+    </>
+  );
+}
+
+const SECTIONS = { courses: Courses, tests: Tests, plans: Plans, results: Results, feedback: Feedback };
+const TITLES = { courses: 'Courses', tests: 'Tests', plans: 'Lesson plans', results: 'Results', feedback: 'Feedback' };
 
 export default function ResearchAdmin() {
   const [params] = useSearchParams();

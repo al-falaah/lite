@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
 import { StudentOralTests } from '../components/oral/OralTestReview';
 import { StudentRecordings } from '../components/teacher/RecordingReview';
+import StudentFeedback from '../components/feedback/StudentFeedback';
 import StudentItems from '../components/teacher/StudentItems';
 import StaffShell from '../components/layout/StaffShell';
 import { Select } from '../components/common/Picker';
@@ -455,6 +456,7 @@ export default function TeacherStudentDetail() {
         {/* Lessons and tasks: this week and last, item by item */}
         <div className={hide('work')}>
           {program && student && <StudentItems student={student} program={program} schedules={schedules} />}
+          {program && student && <div className="mt-8"><StudentFeedback studentId={student.id} program={program} /></div>}
         </div>
 
         {/* Oral tests: mark the readings */}

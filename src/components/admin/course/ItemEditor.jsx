@@ -109,7 +109,7 @@ export default function ItemEditor({ item, course, weekCount, onSaved, onDeleted
       <div className={`relative flex h-full w-full flex-col bg-white shadow-xl ${wide ? 'max-w-4xl' : 'max-w-md'}`}>
         <div className="flex items-start justify-between border-b border-gray-200 px-6 py-4">
           <div>
-            <p className="text-xs font-medium text-gray-500">{type.label} · Week {draft.week_number || '–'}</p>
+            <p className="text-xs font-medium text-gray-500">{type.label} · {item.is_overview ? 'Course overview' : `Week ${draft.week_number || '–'}`}</p>
             <h2 className="mt-0.5 text-lg font-semibold">Edit item</h2>
           </div>
           <button onClick={close} className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700" aria-label="Close"><X className="h-5 w-5" /></button>
@@ -215,6 +215,12 @@ export default function ItemEditor({ item, course, weekCount, onSaved, onDeleted
             </div>
           )}
 
+          {item.is_overview ? (
+            <label className="flex items-center gap-2 font-medium">
+              <input type="checkbox" checked={!!draft.is_published} onChange={(e) => set({ is_published: e.target.checked })} className="rounded text-wine-700 focus:ring-wine-600" />
+              Published
+            </label>
+          ) : (
           <div className="grid gap-6 sm:grid-cols-2">
             <div>
               <label className={LABEL}>Due</label>
@@ -239,6 +245,7 @@ export default function ItemEditor({ item, course, weekCount, onSaved, onDeleted
               </label>
             </div>
           </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2 border-t border-gray-200 bg-gray-50 px-6 py-4">

@@ -9,6 +9,9 @@ import { Segmented } from '../../common/Picker';
 import StudentLessons from '../../student/StudentLessons';
 import ItemEditor from './ItemEditor';
 
+// What a course overview can hold.
+const OVERVIEW_TYPES = ['video', 'pdf', 'text'];
+
 const NEW_TITLE = { text: 'New text lesson', pdf: 'New PDF', video: 'New video', quiz: 'New quiz', recitation: 'New recitation task' };
 const PROGRAM_OPTIONS = Object.values(PROGRAMS).map((p) => ({ value: p.id, label: p.shortName }));
 
@@ -39,9 +42,9 @@ function WeekTitle({ value, onSave }) {
 }
 
 function SettingsDialog({ course, onClose, onSaved, onDeleted }) {
-  const [f, setF] = useState({ title: course.title, description: course.description || '', program_id: course.program_id });
+  const [f, setF] = useState({ title: course.title, description: course.description || '', program_id: course.program_id, weekly_feedback: course.weekly_feedback !== false });
   const save = async () => {
-    const { data, error } = await supabase.from('lesson_courses').update({ title: f.title.trim(), description: f.description, program_id: f.program_id }).eq('id', course.id).select().single();
+    const { data, error } = await supabase.from('lesson_courses').update({ title: f.title.trim(), description: f.description, program_id: f.program_id, weekly_feedback: f.weekly_feedback }).eq('id', course.id).select().single();
     if (error) { toast.error('Could not save'); return; }
     onSaved(data);
   };
@@ -59,6 +62,10 @@ function SettingsDialog({ course, onClose, onSaved, onDeleted }) {
           <div><label className="mb-1.5 block font-medium">Title</label><input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} className="w-full rounded-md border border-gray-300 px-3 py-2" dir="auto" /></div>
           <div><label className="mb-1.5 block font-medium">Short description <span className="font-normal text-gray-500">· optional</span></label><textarea rows={2} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} className="w-full rounded-md border border-gray-300 px-3 py-2" /></div>
           <div><label className="mb-1.5 block font-medium">Program</label><Segmented value={f.program_id} onChange={(v) => setF({ ...f, program_id: v })} options={PROGRAM_OPTIONS} /></div>
+          <label className="flex items-start gap-2">
+            <input type="checkbox" checked={f.weekly_feedback} onChange={(e) => setF({ ...f, weekly_feedback: e.target.checked })} className="mt-0.5 rounded text-wine-700 focus:ring-wine-600" />
+            <span><span className="font-medium">Ask students for weekly feedback</span><span className="block text-xs text-gray-500">A star rating and an optional comment after each week. Optional for students.</span></span>
+          </label>
         </div>
         <div className="mt-6 flex items-center gap-2">
           <button onClick={del} className="text-sm text-red-700 hover:underline">Delete course</button>
@@ -153,10 +160,12 @@ export default function CourseBuilder({ course: initial, onBack }) {
 
   const byWeek = useMemo(() => {
     const m = {};
-    (items || []).forEach((i) => { const k = i.week_number || 0; (m[k] || (m[k] = [])).push(i); });
+    (items || []).filter((i) => !i.is_overview).forEach((i) => { const k = i.week_number || 0; (m[k] || (m[k] = [])).push(i); });
     Object.values(m).forEach((a) => a.sort(byPosition));
     return m;
   }, [items]);
+
+  const overview = useMemo(() => (items || []).filter((i) => i.is_overview).sort(byPosition), [items]);
 
   const maxWeek = Math.max(course.week_count || 0, ...Object.keys(byWeek).map(Number));
   const weekNums = Array.from({ length: maxWeek }, (_, i) => i + 1);
@@ -171,13 +180,15 @@ export default function CourseBuilder({ course: initial, onBack }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
 
+  // week 'overview': an item of the course overview (no week, no due date).
   const addItem = async (week, type) => {
+    const isOverview = week === 'overview';
     const { data: { user } } = await supabase.auth.getUser();
     const { data: last } = await supabase.from('lesson_chapters').select('chapter_number').eq('course_id', course.id).order('chapter_number', { ascending: false }).limit(1);
-    const inWeek = byWeek[week] || [];
+    const inWeek = isOverview ? overview : (byWeek[week] || []);
     const pos = inWeek.length ? Math.max(...inWeek.map((i) => i.position ?? i.chapter_number * 10)) + 10 : 10;
     const title = NEW_TITLE[type];
-    const milestone = (PROGRAMS[course.program_id]?.milestones || []).find((m) => week >= m.weekStart && week <= m.weekEnd)?.id || null;
+    const milestone = isOverview ? null : (PROGRAMS[course.program_id]?.milestones || []).find((m) => week >= m.weekStart && week <= m.weekEnd)?.id || null;
     const { data, error } = await supabase
       .from('lesson_chapters')
       .insert({
@@ -187,11 +198,12 @@ export default function CourseBuilder({ course: initial, onBack }) {
         chapter_number: (last?.[0]?.chapter_number || 0) + 1,
         content: '',
         is_published: false,
-        week_number: week,
+        week_number: isOverview ? null : week,
+        is_overview: isOverview,
         milestone_index: milestone,
         item_type: type,
         position: pos,
-        due_rule: DEFAULT_DUE[type],
+        due_rule: isOverview ? 'none' : DEFAULT_DUE[type],
         created_by: user?.id,
       })
       .select()
@@ -321,6 +333,35 @@ export default function CourseBuilder({ course: initial, onBack }) {
     );
   };
 
+  const renderOverview = () => (
+    <div className="rounded-lg border border-gray-200 bg-white">
+      <div className="border-b border-gray-100 px-4 py-3">
+        <p className="font-medium">Course overview</p>
+        <p className="mt-0.5 text-xs text-gray-500">Shown to students at the top of the course, before Week 1: what the course covers and how it works. No due date.</p>
+      </div>
+      {overview.length > 0 && (
+        <ul className="divide-y divide-gray-100 text-sm">
+          {overview.map((i) => (
+            <li key={i.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-gray-50">
+              <TypeBadge type={i.item_type} />
+              <button onClick={() => setEditing(i)} className="min-w-0 flex-1 truncate text-left hover:text-wine-700" dir="auto">{i.title}</button>
+              <button onClick={() => togglePublish(i)} title={i.is_published ? 'Click to unpublish' : 'Click to publish'}
+                className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${i.is_published ? 'bg-green-50 text-green-800 hover:bg-green-100' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>
+                {i.is_published ? 'Published' : 'Draft'}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 px-4 py-3 text-sm">
+        <span className="text-gray-500">Add:</span>
+        {OVERVIEW_TYPES.map((t) => (
+          <button key={t} onClick={() => addItem('overview', t)} className="rounded-md border border-gray-300 bg-white px-3 py-1.5 hover:border-gray-400 hover:bg-gray-50">{ITEM_TYPES[t].label}</button>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <>
       <p className="text-sm text-gray-500">
@@ -345,6 +386,11 @@ export default function CourseBuilder({ course: initial, onBack }) {
       ) : (
         <div className="mt-6 grid gap-5 md:grid-cols-[13rem_1fr]">
           <nav className="self-start overflow-hidden rounded-lg border border-gray-200 bg-white text-sm md:sticky md:top-6">
+            <button onClick={() => setSel('overview')} className={`flex w-full items-center gap-2 border-b border-gray-100 px-4 py-2.5 text-left ${sel === 'overview' ? 'bg-gray-100 font-medium text-gray-900' : 'text-gray-600 hover:bg-gray-50'}`}>
+              <span className="flex-1">Course overview</span>
+              {overview.some((i) => !i.is_published) && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" title="Drafts" />}
+              <span className="shrink-0 text-xs tabular-nums text-gray-400">{overview.length}</span>
+            </button>
             <p className="border-b border-gray-100 px-4 py-2.5 text-xs font-medium text-gray-500">Weeks</p>
             <ul className="max-h-[65vh] overflow-y-auto">
               {[...(byWeek[0]?.length ? [0] : []), ...weekNums].map((w) => {
@@ -366,7 +412,7 @@ export default function CourseBuilder({ course: initial, onBack }) {
             </ul>
             <button onClick={addWeek} className="w-full border-t border-gray-100 px-4 py-2.5 text-left text-gray-600 hover:bg-gray-50 hover:text-gray-900">+ Add week</button>
           </nav>
-          <div className="min-w-0">{sel != null && renderWeek(sel, sel === 0 ? 'No week' : `Week ${sel}`)}</div>
+          <div className="min-w-0">{sel === 'overview' ? renderOverview() : sel != null && renderWeek(sel, sel === 0 ? 'No week' : `Week ${sel}`)}</div>
         </div>
       )}
 
