@@ -50,7 +50,10 @@ export async function loadTeacherOverview(assignments, now = new Date()) {
   // A failed read must not look like "no timetable".
   const failed = reads.find((r) => r.error);
   if (failed) throw failed.error;
-  const schedules = datedSchedules(reads.flatMap((r) => r.data || []), now);
+  // Date each student's timetable on its own: datedSchedules works out the
+  // current week per program, so mixing students on different weeks would
+  // date everyone from the furthest-behind student's week.
+  const schedules = reads.flatMap((r) => datedSchedules(r.data || [], now));
   const near = schedules.filter((s) => s.start && Math.abs(s.start - now) < 35 * DAY);
 
   const todayKey = ymd(now);

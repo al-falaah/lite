@@ -59,6 +59,15 @@ const at = (date, time) => {
   return d;
 };
 
+// class_schedules.completed_at is a timestamp without time zone holding UTC
+// (written with toISOString). Read it as UTC: without the "Z" the browser
+// takes it as local time, 13 hours early in NZ, which can move a class
+// marked done on a Friday morning back into the week before.
+const fromUtc = (ts) => {
+  const s = String(ts).replace(' ', 'T');
+  return new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(s) ? s : `${s}Z`);
+};
+
 const mondayOf = (date) => {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
@@ -89,9 +98,9 @@ export function datedSchedules(schedules, now = new Date()) {
     const current = pending.length ? Math.min(...pending) : null;
     const thisMonday = mondayOf(now);
     const doneStart = (r) => {
-      if (r.status === 'cancelled') return at(r.completed_at, r.class_time);
+      if (r.status === 'cancelled') return at(fromUtc(r.completed_at), r.class_time);
       const day = WEEKDAY[String(r.day_of_week || '').toLowerCase()];
-      const d = new Date(r.completed_at);
+      const d = fromUtc(r.completed_at);
       d.setHours(0, 0, 0, 0);
       if (day != null) d.setDate(d.getDate() - (((d.getDay() + 6) % 7) - day + 7) % 7);
       return at(d, r.class_time);
