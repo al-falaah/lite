@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronRight, GripVertical, X } from 'lucide-react';
+import { ChevronRight, GripVertical, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../../services/supabase';
 import { PROGRAMS } from '../../../config/programs';
@@ -252,6 +252,23 @@ export default function CourseBuilder({ course: initial, onBack }) {
     if (error) { toast.error('Could not update'); load(); }
   };
 
+  const deleteItem = async (item) => {
+    if (!confirm(`Delete "${item.title}"? Students lose their progress on it.`)) return;
+    const files = (item.attachments || []).map((f) => f.path);
+    if (files.length) await supabase.storage.from('lesson-pdfs').remove(files);
+    const { error } = await supabase.from('lesson_chapters').delete().eq('id', item.id);
+    if (error) { toast.error('Could not delete'); return; }
+    setItems((xs) => xs.filter((x) => x.id !== item.id));
+    toast.success('Deleted');
+  };
+
+  const deleteButton = (i) => (
+    <button onClick={() => deleteItem(i)} title="Delete" aria-label={`Delete ${i.title}`}
+      className="shrink-0 rounded p-1 text-gray-300 hover:bg-red-50 hover:text-red-700 focus:text-red-700">
+      <Trash2 className="h-4 w-4" />
+    </button>
+  );
+
   const saveWeekTitle = async (week, title) => {
     setWeekTitles((t) => ({ ...t, [week]: title }));
     const { error } = await supabase.from('lesson_weeks').upsert({ course_id: course.id, week_number: week, title }, { onConflict: 'course_id,week_number' });
@@ -314,6 +331,7 @@ export default function CourseBuilder({ course: initial, onBack }) {
                       className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${i.is_published ? 'bg-green-50 text-green-800 hover:bg-green-100' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>
                       {i.is_published ? 'Published' : 'Draft'}
                     </button>
+                    {deleteButton(i)}
                   </li>
                 ))}
               </ul>
@@ -349,6 +367,7 @@ export default function CourseBuilder({ course: initial, onBack }) {
                 className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${i.is_published ? 'bg-green-50 text-green-800 hover:bg-green-100' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>
                 {i.is_published ? 'Published' : 'Draft'}
               </button>
+              {deleteButton(i)}
             </li>
           ))}
         </ul>
