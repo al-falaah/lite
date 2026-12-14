@@ -303,14 +303,16 @@ export default function CourseBuilder({ course: initial, onBack }) {
     const wDrafts = list.filter((i) => !i.is_published).length;
     return (
       <div key={w} className="rounded-lg border border-gray-200 bg-white">
-        <div className="flex items-center gap-3 border-b border-gray-100 px-4 py-3">
+        <div className="border-b border-gray-100 px-4 py-3">
+        <div className="flex items-center gap-3">
           <span className="shrink-0 font-medium">{label}</span>
           {w > 0 && <WeekTitle value={weekTitles[w] || ''} onSave={(t) => saveWeekTitle(w, t)} />}
           <span className="ml-auto shrink-0 text-xs text-gray-500">
             {list.length === 0 ? 'Empty' : `${list.length} item${list.length > 1 ? 's' : ''} · ${wDrafts ? `${wDrafts} draft${wDrafts > 1 ? 's' : ''}` : 'all published'}`}
           </span>
         </div>
-        {w > 0 && students?.length > 0 && <div className="-mt-2 border-b border-gray-100 px-4 pb-2"><WeekStatus students={students} w={w} /></div>}
+        {w > 0 && students?.length > 0 && <div className="mt-1.5"><WeekStatus students={students} w={w} /></div>}
+        </div>
         {isOpen && (
           <>
             {list.length > 0 && (
