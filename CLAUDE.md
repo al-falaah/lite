@@ -29,7 +29,7 @@ Source of truth for all lesson content is [public/content/arabiyyah/](public/con
 ## Makhārij Explorer rules (from Makharij-Explorer-handover/handover/HANDOVER.md)
 
 1. **Port, don't redesign.** Keep the prototype's layout, colours, drawing, motion timing, wording and controls. If you think something should change, list it in your report and ask. Don't just change it.
-2. **No colour or style changes nobody asked for.** Palette: skin `#f3d6c1`, mouth lining `#fbe7ea`, bone `#efdfc0`, tongue `#dc6a70`, gums fill `#e88c9c` / stroke `#c95d70`, throat wall `#9a7bc4`, highlight wine `#7a2e39`. Don't add a dark theme, gradients or a full head.
+2. **No colour or style changes nobody asked for.** Palette: skin `#f3d6c1`, mouth lining `#fbe7ea`, bone `#efdfc0`, tongue `#dc6a70`, gums fill `#e88c9c` / stroke `#c95d70`, throat wall `#9a7bc4`, highlight wine `#7a2e39`. Don't add gradients or a full head. Dark mode: follow the device setting with the prototype's own `light-dark()` colours (owner approved, 2026-12-15); the drawings keep their fixed colours in both modes.
 3. **The side view is cropped to the mouth and throat**, like at-Tajwīd al-Muṣawwar p. 75. Don't draw the full head.
 4. **Teeth are one coherent row.** They run from just behind the lips back along the length of the tongue, with a straight biting line and incisor, canine, premolars and molars in order and in proportion. The gums are a clearly different colour from the teeth. Use `TEETH_ROW` as given.
 5. **Sākin only** in Phase 1. Each letter is shown in its sākin syllable (أَضْ, أَدْ…). Harakāt come later.

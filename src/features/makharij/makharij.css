@@ -1,6 +1,6 @@
-/* Makhārij Explorer: the prototype's CSS, scoped to .mkx. Light colours only (rule 2: no dark theme). */
-.mkx{--bg:#fbf3f4;--card:#ffffff;--ink:#2a1e1a;--quiet:#6d6158;--wine:#7a2e39;--wine2:#7a2e39;--gold:#f4d9a8;--line:#e6d8d3;
-  min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;color-scheme:light}
+/* Makhārij Explorer: the prototype's CSS, scoped to .mkx. Follows the device's light or dark mode, as the prototype does (owner approved, 2026-12-15). */
+.mkx{color-scheme:light dark;--bg:light-dark(#fbf3f4,#1a1214);--card:light-dark(#ffffff,#241a1c);--ink:light-dark(#2a1e1a,#f4ece9);--quiet:light-dark(#6d6158,#b9aca6);--wine:#7a2e39;--wine2:light-dark(#7a2e39,#e3a3ad);--gold:#f4d9a8;--line:light-dark(#e6d8d3,#3a2c2f);
+  min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
 .mkx *{box-sizing:border-box;min-width:0}
 .mkx .ar{font-family:"Noto Naskh Arabic",serif;direction:rtl}
 .mkx .q{font-family:"Amiri Quran","Noto Naskh Arabic",serif;direction:rtl}
