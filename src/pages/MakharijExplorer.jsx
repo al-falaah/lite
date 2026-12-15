@@ -6,7 +6,7 @@ import { createPalView } from '../features/makharij/palView';
 import { createEngine } from '../features/makharij/engine';
 import '../features/makharij/makharij.css';
 
-// Port of handover/makharij-prototype.html. Build order gate 2: ض, side view and palate/tongue view.
+// Port of handover/makharij-prototype.html. Build order gate 3: the whole ض page.
 const ENABLED = ['dad'];
 const letters = LETTERS.filter((l) => ENABLED.includes(l.id));
 const DAD_OPTIONS = [['B', 'Both sides'], ['R', 'Right side'], ['L', 'Left side']];
@@ -16,6 +16,7 @@ export default function MakharijExplorer() {
   const engineRef = useRef(null);
   const palRef = useRef(null);
   const viewsRef = useRef([]);
+  const stageRef = useRef(null);
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState('Press Play to see this letter move to its makhraj.');
   const [playLabel, setPlayLabel] = useState('Play');
@@ -39,6 +40,22 @@ export default function MakharijExplorer() {
   useEffect(() => { viewsRef.current.forEach((v) => v.showLabels(labels)); }, [labels]);
   useEffect(() => { viewsRef.current[1].setDadOption(dadOpt); engineRef.current.redraw(); }, [dadOpt]);
 
+  // Keys: space plays, 1–7 pick a letter, L shows or hides labels.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.key === ' ') { e.preventDefault(); engineRef.current.play(); }
+      else if (e.key.length === 1 && '1234567'.includes(e.key)) { const i = +e.key - 1; if (i < letters.length) setIndex(i); }
+      else if (e.key === 'l' || e.key === 'L') setLabels((v) => !v);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const fullScreen = () => {
+    try { document.fullscreenElement ? document.exitFullscreen() : stageRef.current.requestFullscreen().catch(() => {}); } catch { /* not supported */ }
+  };
+
   return (
     <div className="mkx">
       <Helmet>
@@ -51,7 +68,7 @@ export default function MakharijExplorer() {
       </div></header>
 
       <main>
-        <section className="stage" aria-label="Animation">
+        <section className="stage" ref={stageRef} aria-label="Animation">
           <div className="ctrl">
             <div className="grp" role="group" aria-label="Letter">
               {letters.map((l, i) => (
@@ -88,11 +105,18 @@ export default function MakharijExplorer() {
                 <label><input type="checkbox" checked={slow} onChange={(e) => setSlow(e.target.checked)} /> Slow motion</label>
                 <label><input type="checkbox" checked={hold} onChange={(e) => setHold(e.target.checked)} /> Stop at the makhraj until I press Play again</label>
                 <label><input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Show labels</label>
+                <button onClick={fullScreen}>Full screen</button>
               </div>
             </details>
           </div>
         </section>
-        <aside />
+        <aside>
+          <div className="card"><div className="big"><div className="l">{letter.l}</div><div><b>{letter.mk}</b><small>{letter.pg}</small></div></div></div>
+          <div className="card"><h3>Where it comes from</h3><p>{letter.en}</p><p className="ar">{letter.ar}</p></div>
+          <div className="jz"><div className="ar">{letter.jar}</div><p>{letter.jen}</p></div>
+          <div className="card"><h3>In the Qur&apos;an</h3><div className="ex q">{letter.ex.map((w) => <span key={w}>{w}</span>)}</div></div>
+          <div className="card"><h3>Don&apos;t confuse it with</h3><p>{letter.cf}</p><p className="keys">Keys: space plays, 1–7 pick a letter, L shows or hides labels.</p></div>
+        </aside>
       </main>
     </div>
   );

@@ -113,9 +113,24 @@ export function createPalView(PV) {
   el('rect', { x: 140, y: TY + 330, width: 12, height: 12, rx: 3, fill: touch }, zoneKey);
   el('text', { x: 158, y: TY + 340 }, zoneKey).textContent = 'Touch, no pressure';
 
+  // ض's tongue label sits outside the tongue with a pointer to the lit side edge
+  // (owner approved, 2026-12-15): on the right for Both and Right, on the left for Left.
+  const TL = el('g', {}, PL);
+  const tongueLabel = () => {
+    TL.replaceChildren();
+    if (letterId !== 'dad') return;
+    const sx = dadOpt === 'L' ? -1 : 1, x = 180 + sx * 134;
+    el('line', { x1: x - sx * 14, y1: TY + 216, x2: 180 + sx * 80, y2: TY + 238, stroke: '#4a3d36', 'stroke-width': 1 }, TL);
+    el('circle', { cx: 180 + sx * 80, cy: TY + 238, r: 3, fill: '#4a3d36' }, TL);
+    for (const [dy, s] of [[192, 'Side edge'], [208, 'of the tongue']]) el('text', { x, y: TY + dy, 'font-size': 13 }, TL).textContent = s;
+  };
+  let letterId = null;
+
   function setLetter(id) {
-    PL.replaceChildren();
-    PAL_LABELS[id].forEach(([x, y, s]) => pt(x, y, s));
+    letterId = id;
+    PL.replaceChildren(TL);
+    PAL_LABELS[id].filter(([, , s]) => !(id === 'dad' && s === 'Side edge of the tongue')).forEach(([x, y, s]) => pt(x, y, s));
+    tongueLabel();
   }
 
   function draw(p, letter) {
@@ -125,7 +140,7 @@ export function createPalView(PV) {
   }
 
   const showLabels = (on) => { PL.style.display = on ? '' : 'none'; };
-  const setDadOption = (o) => { dadOpt = o; };
+  const setDadOption = (o) => { dadOpt = o; tongueLabel(); };
 
   return { setLetter, draw, showLabels, setDadOption };
 }
