@@ -25,3 +25,20 @@ Source of truth for all lesson content is [public/content/arabiyyah/](public/con
 - Keep all vocabulary tables and examples — redistribute, don't delete.
 - Split on a clean conceptual boundary (e.g. definite/indefinite is one lesson; gender/type is another; number is another; case is another).
 - Each lesson should have one clear grammatical focus, not three.
+
+## Makhārij Explorer rules (from Makharij-Explorer-handover/handover/HANDOVER.md)
+
+1. **Port, don't redesign.** Keep the prototype's layout, colours, drawing, motion timing, wording and controls. If you think something should change, list it in your report and ask. Don't just change it.
+2. **No colour or style changes nobody asked for.** Palette: skin `#f3d6c1`, mouth lining `#fbe7ea`, bone `#efdfc0`, tongue `#dc6a70`, gums fill `#e88c9c` / stroke `#c95d70`, throat wall `#9a7bc4`, highlight wine `#7a2e39`. Don't add a dark theme, gradients or a full head.
+3. **The side view is cropped to the mouth and throat**, like at-Tajwīd al-Muṣawwar p. 75. Don't draw the full head.
+4. **Teeth are one coherent row.** They run from just behind the lips back along the length of the tongue, with a straight biting line and incisor, canine, premolars and molars in order and in proportion. The gums are a clearly different colour from the teeth. Use `TEETH_ROW` as given.
+5. **Sākin only** in Phase 1. Each letter is shown in its sākin syllable (أَضْ, أَدْ…). Harakāt come later.
+6. **Arabic letters, not transliterated names.** On screen, write ض, not "ḍād". (Transliterated terms like makhraj and khayshūm are fine.)
+7. **Mutaḥarrik means "with a ḥarakah".** Never translate it as "moving".
+8. **Labels show only for the selected letter, and only once the contact is reached.** Label opacity follows the glow (0 at rest, 1 at contact). Never show every label at once.
+9. **Controls stay simple.** There is one Play button (it shows Release while held at the makhraj), the letter buttons, the ض options (Both sides by default, Right side, Left side) and a Settings panel with: Slow motion, Stop at the makhraj until I press Play again, Show labels, Full screen. Don't add step buttons or speed sliders to the main bar.
+10. **The books win.** If the drawing or text ever disagrees with the TMP textbook (الفتح الرباني) or at-Tajwīd al-Muṣawwar, the books are right. Every letter shows its page references.
+11. **Enrolled students only.** Put the page behind the site's existing enrolment check. Logged-out visitors and non-enrolled accounts get the normal "enrol to access" page.
+12. **Audio.** The owner will record each sākin syllable. Leave a clearly named slot per letter (for example `audio/makharij/dad-sakin.mp3`). With no file present, the page works silently with no errors.
+13. **Accessibility.** Keyboard works (space plays, 1–7 picks a letter, L toggles labels). Buttons have accessible names. Respect `prefers-reduced-motion` by jumping straight to the contact pose.
+

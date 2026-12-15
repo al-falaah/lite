@@ -1,0 +1,116 @@
+{
+ "id": "dad",
+ "l": "ض",
+ "syl": {
+  "sakin": "أَضْ",
+  "fatha": "ضَ",
+  "kasra": "ضِ",
+  "damma": "ضُ"
+ },
+ "mk": "Makhraj 8 · the side edge of the tongue",
+ "pg": "TMP textbook p. 33 · at-Tajwīd al-Muṣawwar pp. 107–108",
+ "contact": {
+  "t": [
+   [
+    127,
+    276
+   ],
+   [
+    148,
+    268
+   ],
+   [
+    185,
+    263
+   ],
+   [
+    225,
+    260
+   ],
+   [
+    262,
+    263
+   ],
+   [
+    296,
+    280
+   ],
+   [
+    322,
+    322
+   ],
+   [
+    332,
+    370
+   ],
+   [
+    330,
+    400
+   ]
+  ],
+  "jaw": 3,
+  "round": 0,
+  "spread": 0,
+  "velum": 1,
+  "glow": 1,
+  "close": 0,
+  "lipF": 0,
+  "nasal": 0
+ },
+ "glow": {
+  "x": 205,
+  "y": 268,
+  "rx": 82,
+  "ry": 11
+ },
+ "zones": "dad",
+ "waves": true,
+ "en": "One side edge of the tongue (right or left), or both, presses against the upper molars, from the back molars up to the premolars. The front of the tongue only touches, without pressing, behind the upper front teeth. The whole tongue rises toward the palate, so the letter is heavy.",
+ "ar": "إِحْدَى حَافَتَيِ اللِّسَانِ أَوْ كِلْتَاهُمَا مَعَ مَا يُحَاذِيهَا مِنَ الْأَضْرَاسِ الْعُلْيَا",
+ "jar": "وَٱلضَّادُ مِنْ حَافَتِهِ إِذْ وَلِيَا ... ٱلْأَضْرَاسَ مِنْ أَيْسَرَ أَوْ يُمْنَاهَا",
+ "jen": "“And the ض from its side edge, where it meets the molars, from the left or the right.”",
+ "ex": [
+  "ٱلضَّآلِّينَ",
+  "ضُرِبَ"
+ ],
+ "cf": "د comes from the tip of the tongue, not its side. ظ comes from the tip against the edges of the upper front teeth.",
+ "sideLabels": [
+  [
+   408,
+   200,
+   214,
+   272,
+   "Upper molars",
+   "الأَضْرَاسُ العُلْيَا"
+  ],
+  [
+   408,
+   290,
+   220,
+   290,
+   "Side edge of tongue",
+   "حَافَةُ اللِّسَان"
+  ],
+  [
+   408,
+   380,
+   130,
+   274,
+   "Front: touch only",
+   "تَلَامُسٌ مِنْ غَيْرِ ضَغْطٍ"
+  ]
+ ],
+ "palateTongueLabels": [
+  [
+   180,
+   210,
+   "Molars and premolars"
+  ],
+  [
+   180,
+   520,
+   "Side edge of the tongue"
+  ]
+ ],
+ "frontCaption": null
+}

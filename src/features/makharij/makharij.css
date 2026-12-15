@@ -1,0 +1,55 @@
+/* Makhārij Explorer: the prototype's CSS, scoped to .mkx. Light colours only (rule 2: no dark theme). */
+.mkx{--bg:#fbf3f4;--card:#ffffff;--ink:#2a1e1a;--quiet:#6d6158;--wine:#7a2e39;--wine2:#7a2e39;--gold:#f4d9a8;--line:#e6d8d3;
+  min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;color-scheme:light}
+.mkx *{box-sizing:border-box;min-width:0}
+.mkx .ar{font-family:"Noto Naskh Arabic",serif;direction:rtl}
+.mkx .q{font-family:"Amiri Quran","Noto Naskh Arabic",serif;direction:rtl}
+.mkx button{font:inherit;cursor:pointer;border-radius:10px;min-height:44px;padding:0 16px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+.mkx button:focus-visible{outline:3px solid var(--wine2);outline-offset:2px}
+.mkx button[aria-pressed=true]{background:var(--wine);border-color:var(--wine);color:#fff}
+@media (prefers-reduced-motion:reduce){.mkx *,.mkx *::before,.mkx *::after{animation:none!important;transition:none!important}}
+
+.mkx header{background:var(--wine);color:#fff}
+.mkx header .in{max-width:1240px;margin:auto;padding:22px 20px 18px;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+.mkx h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0;font-weight:700}
+.mkx header p{margin:4px 0 0;color:var(--gold);font-size:15px}
+.mkx .note{font-size:13px;color:#f7e3c2;opacity:.9}
+
+.mkx main{max-width:1240px;margin:auto;padding:18px 16px 40px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.mkx main{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}}
+.mkx .stage{background:var(--card);border-radius:16px;padding:12px;border:1px solid var(--line);display:grid;gap:10px;align-content:start;align-self:start}
+.mkx .views{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:640px){.mkx .views{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}}
+.mkx .view{background:#fffdfb;border-radius:12px;position:relative}
+.mkx .view h2{position:absolute;left:12px;top:8px;margin:0;font-size:13px;font-weight:600;color:#6d6158}
+.mkx svg{display:block;width:100%;height:auto}
+.mkx .primary{background:var(--wine);border-color:var(--wine);color:#fff;font-weight:600;min-width:120px;font-size:17px}
+.mkx .status{font-size:15px;color:var(--quiet)}
+.mkx .opts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:15px}
+.mkx .opts span{color:var(--quiet);margin-inline-end:4px}
+.mkx .set{position:relative}
+.mkx .set summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;padding:0 16px;border:1.5px solid var(--line);border-radius:10px;background:var(--card)}
+.mkx .set summary::-webkit-details-marker{display:none}
+.mkx .set .panel{position:absolute;right:0;bottom:52px;z-index:5;width:min(320px,86vw);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:grid;gap:4px;box-shadow:0 8px 24px rgba(0,0,0,.15)}
+.mkx .set label{display:flex;gap:10px;align-items:center;min-height:40px;font-size:15px}
+.mkx .set input{width:20px;height:20px;accent-color:var(--wine)}
+.mkx .ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mkx .ctrl .grp{display:flex;gap:6px;flex-wrap:wrap}
+.mkx .ctrl .sep{flex:1}
+.mkx .syl{font-size:44px;line-height:1;color:var(--wine2);margin-inline-start:auto}
+.mkx .stage:fullscreen{border-radius:0;padding:24px;overflow:auto}
+
+.mkx aside{display:grid;gap:14px;align-content:start}
+.mkx .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.mkx .big{display:flex;gap:16px;align-items:center}
+.mkx .big .l{flex:none;min-width:64px;text-align:center;font-size:76px;line-height:1;color:var(--wine2);font-family:"Noto Naskh Arabic",serif}
+.mkx .big b{display:block;font-size:20px;line-height:1.2}
+.mkx .big small{color:var(--quiet);font-size:14px}
+.mkx .card h3{margin:0 0 6px;font-size:14px;color:var(--quiet);font-weight:600}
+.mkx .card p{margin:0 0 8px}
+.mkx .card .ar{font-size:20px;line-height:1.8}
+.mkx .jz{background:var(--wine);color:#fff;border-radius:16px;padding:16px 18px}
+.mkx .jz .ar{font-size:21px;line-height:1.9}
+.mkx .jz p{margin:6px 0 0;color:var(--gold);font-style:italic;font-size:15px}
+.mkx .ex{display:flex;gap:18px;flex-wrap:wrap;font-size:30px;justify-content:flex-end}
+.mkx .keys{font-size:13px;color:var(--quiet)}

@@ -1,0 +1,107 @@
+{
+ "id": "dal",
+ "l": "د",
+ "syl": {
+  "sakin": "أَدْ",
+  "fatha": "دَ",
+  "kasra": "دِ",
+  "damma": "دُ"
+ },
+ "mk": "Makhraj 12 · the tip of the tongue and the roots of the upper front teeth",
+ "pg": "TMP textbook p. 34 · at-Tajwīd al-Muṣawwar p. 116",
+ "contact": {
+  "t": [
+   [
+    121,
+    272
+   ],
+   [
+    140,
+    268
+   ],
+   [
+    172,
+    280
+   ],
+   [
+    212,
+    288
+   ],
+   [
+    255,
+    293
+   ],
+   [
+    296,
+    308
+   ],
+   [
+    322,
+    336
+   ],
+   [
+    332,
+    372
+   ],
+   [
+    330,
+    400
+   ]
+  ],
+  "jaw": 2,
+  "round": 0,
+  "spread": 0,
+  "velum": 1,
+  "glow": 1,
+  "close": 0,
+  "lipF": 0,
+  "nasal": 0
+ },
+ "glow": {
+  "x": 118,
+  "y": 263,
+  "rx": 10,
+  "ry": 8
+ },
+ "zones": "dal",
+ "en": "The tip of the tongue presses against the roots of the upper front teeth, then lets go. The back of the tongue stays low, so the letter is light.",
+ "ar": "طَرَفُ اللِّسَانِ مَعَ أُصُولِ الثَّنَايَا الْعُلْيَا",
+ "jar": "وَٱلطَّاءُ وَٱلدَّالُ وَتَا مِنْهُ وَمِنْ ... عُلْيَا ٱلثَّنَايَا",
+ "jen": "“ط د ت: from it (the tip) and the upper front teeth.”",
+ "ex": [
+  "ٱلدِّينِ",
+  "وَدُّواْ"
+ ],
+ "cf": "ض: the side of the tongue against the molars, heavy. Never let a ض turn into a heavy د.",
+ "sideLabels": [
+  [
+   408,
+   200,
+   117,
+   261,
+   "Roots of front teeth",
+   "أُصُولُ الثَّنَايَا العُلْيَا"
+  ],
+  [
+   408,
+   290,
+   126,
+   280,
+   "Tip of the tongue",
+   "طَرَفُ اللِّسَان"
+  ]
+ ],
+ "palateTongueLabels": [
+  [
+   180,
+   126,
+   "Gums of the front teeth"
+  ],
+  [
+   180,
+   410,
+   "Tip of the tongue"
+  ]
+ ],
+ "frontCaption": null
+}

@@ -1,0 +1,93 @@
+{
+ "id": "fa",
+ "l": "ف",
+ "syl": {
+  "sakin": "أَفْ"
+ },
+ "mk": "Makhraj 15 · the inside of the lower lip and the edges of the upper front teeth",
+ "pg": "TMP textbook p. 35 · at-Tajwīd al-Muṣawwar p. 119",
+ "front": true,
+ "contact": {
+  "t": [
+   [
+    128,
+    306
+   ],
+   [
+    150,
+    296
+   ],
+   [
+    185,
+    288
+   ],
+   [
+    225,
+    285
+   ],
+   [
+    265,
+    290
+   ],
+   [
+    300,
+    305
+   ],
+   [
+    322,
+    335
+   ],
+   [
+    332,
+    372
+   ],
+   [
+    330,
+    400
+   ]
+  ],
+  "jaw": 3,
+  "round": 0,
+  "spread": 0,
+  "velum": 1,
+  "glow": 1,
+  "close": 0,
+  "lipF": 1,
+  "nasal": 0
+ },
+ "glow": {
+  "x": 114,
+  "y": 287,
+  "rx": 9,
+  "ry": 6
+ },
+ "en": "The inside of the lower lip meets the edges of the upper front teeth, and the breath passes out between them.",
+ "ar": "بَطْنُ الشَّفَةِ السُّفْلَى مَعَ أَطْرَافِ الثَّنَايَا الْعُلْيَا",
+ "jar": "وَمِنْ بَطْنِ ٱلشَّفَهْ ... فَٱلْفَا مَعَ ٱطْرَافِ ٱلثَّنَايَا ٱلْمُشْرِفَهْ",
+ "jen": "“And from the inside of the lip, the ف, with the edges of the upper front teeth.”",
+ "ex": [
+  "أَفۡلَحَ",
+  "ٱلۡفَلَقِ"
+ ],
+ "cf": "ث: the tip of the tongue meets the upper front teeth, not the lip.",
+ "sideLabels": [
+  [
+   408,
+   250,
+   106,
+   292,
+   "Inside of the lower lip",
+   "بَطْنُ الشَّفَةِ السُّفْلَى"
+  ],
+  [
+   408,
+   330,
+   117,
+   284,
+   "Edges of upper front teeth",
+   "أَطْرَافُ الثَّنَايَا العُلْيَا"
+  ]
+ ],
+ "palateTongueLabels": [],
+ "frontCaption": "Lower lip tucked under the upper front teeth"
+}
