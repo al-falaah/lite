@@ -2,29 +2,33 @@ import { useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { LETTERS } from '../features/makharij/letters';
 import { createSideView } from '../features/makharij/sideView';
+import { createPalView } from '../features/makharij/palView';
 import { createEngine } from '../features/makharij/engine';
 import '../features/makharij/makharij.css';
 
-// Port of handover/makharij-prototype.html. Build order gate 1: ض, side view only.
+// Port of handover/makharij-prototype.html. Build order gate 2: ض, side view and palate/tongue view.
 const ENABLED = ['dad'];
 const letters = LETTERS.filter((l) => ENABLED.includes(l.id));
+const DAD_OPTIONS = [['B', 'Both sides'], ['R', 'Right side'], ['L', 'Left side']];
 
 export default function MakharijExplorer() {
   const sideRef = useRef(null);
   const engineRef = useRef(null);
-  const sideViewRef = useRef(null);
+  const palRef = useRef(null);
+  const viewsRef = useRef([]);
   const [index, setIndex] = useState(0);
   const [status, setStatus] = useState('Press Play to see this letter move to its makhraj.');
   const [playLabel, setPlayLabel] = useState('Play');
   const [slow, setSlow] = useState(false);
   const [hold, setHold] = useState(false);
   const [labels, setLabels] = useState(true);
+  const [dadOpt, setDadOpt] = useState('B');
   const letter = letters[index];
 
   useEffect(() => {
-    const side = createSideView(sideRef.current);
-    sideViewRef.current = side;
-    const engine = createEngine({ views: [side], onStatus: setStatus, onPlayLabel: setPlayLabel });
+    const views = [createSideView(sideRef.current), createPalView(palRef.current)];
+    viewsRef.current = views;
+    const engine = createEngine({ views, onStatus: setStatus, onPlayLabel: setPlayLabel });
     engineRef.current = engine;
     return () => engine.destroy();
   }, []);
@@ -32,7 +36,8 @@ export default function MakharijExplorer() {
   useEffect(() => { engineRef.current.setLetter(letter); }, [letter]);
   useEffect(() => { engineRef.current.setSlow(slow); }, [slow]);
   useEffect(() => { engineRef.current.setHold(hold); }, [hold]);
-  useEffect(() => { sideViewRef.current.showLabels(labels); }, [labels]);
+  useEffect(() => { viewsRef.current.forEach((v) => v.showLabels(labels)); }, [labels]);
+  useEffect(() => { viewsRef.current[1].setDadOption(dadOpt); engineRef.current.redraw(); }, [dadOpt]);
 
   return (
     <div className="mkx">
@@ -62,10 +67,18 @@ export default function MakharijExplorer() {
               <h2>Side view</h2>
               <svg ref={sideRef} viewBox="40 128 540 432" role="img" aria-label="Side view of the mouth and throat" />
             </div>
-            <div className="view">
-              <svg viewBox="0 -28 360 730" role="img" aria-label="The roof of the mouth and the upper teeth seen from below" />
+            <div className="view" data-testid="second-view">
+              <svg ref={palRef} viewBox="0 -28 360 730" role="img" aria-label="The roof of the mouth and the upper teeth seen from below" />
             </div>
           </div>
+          {letter.id === 'dad' && (
+            <div className="opts" role="group" aria-label="Which side of the tongue">
+              <span>The book gives three ways for ض:</span>
+              {DAD_OPTIONS.map(([o, name]) => (
+                <button key={o} aria-pressed={dadOpt === o} onClick={() => setDadOpt(o)}>{name}</button>
+              ))}
+            </div>
+          )}
           <div className="ctrl">
             <button className="primary" onClick={() => engineRef.current.play()}>{playLabel}</button>
             <span className="status" role="status">{status}</span>
