@@ -9,7 +9,6 @@ import '../features/makharij/makharij.css';
 // Port of handover/makharij-prototype.html. Build order gate 3: the whole ض page.
 const ENABLED = ['dad'];
 const letters = LETTERS.filter((l) => ENABLED.includes(l.id));
-const DAD_OPTIONS = [['B', 'Both sides'], ['R', 'Right side'], ['L', 'Left side']];
 
 export default function MakharijExplorer() {
   const sideRef = useRef(null);
@@ -23,7 +22,6 @@ export default function MakharijExplorer() {
   const [slow, setSlow] = useState(false);
   const [hold, setHold] = useState(false);
   const [labels, setLabels] = useState(true);
-  const [dadOpt, setDadOpt] = useState('B');
   const letter = letters[index];
 
   useEffect(() => {
@@ -38,7 +36,6 @@ export default function MakharijExplorer() {
   useEffect(() => { engineRef.current.setSlow(slow); }, [slow]);
   useEffect(() => { engineRef.current.setHold(hold); }, [hold]);
   useEffect(() => { viewsRef.current.forEach((v) => v.showLabels(labels)); }, [labels]);
-  useEffect(() => { viewsRef.current[1].setDadOption(dadOpt); engineRef.current.redraw(); }, [dadOpt]);
 
   // Keys: space plays, 1–7 pick a letter, L shows or hides labels.
   useEffect(() => {
@@ -89,12 +86,7 @@ export default function MakharijExplorer() {
             </div>
           </div>
           {letter.id === 'dad' && (
-            <div className="opts" role="group" aria-label="Which side of the tongue">
-              <span>The book gives three ways for ض:</span>
-              {DAD_OPTIONS.map(([o, name]) => (
-                <button key={o} aria-pressed={dadOpt === o} onClick={() => setDadOpt(o)}>{name}</button>
-              ))}
-            </div>
+            <p className="opts"><span>The picture shows ض from both sides of the tongue. It is also correct from the right side alone or the left side alone.</span></p>
           )}
           <div className="ctrl">
             <button className="primary" onClick={() => engineRef.current.play()}>{playLabel}</button>

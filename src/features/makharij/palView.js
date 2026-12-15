@@ -2,6 +2,7 @@
 // Geometry, colours and stacking order are the prototype's. SVG ids carry an "mkx-" prefix.
 import { PAL_LABELS } from './pose';
 import { el } from './sideView';
+import { smooth } from './pose';
 
 const tongueC = '#dc6a70', tongueS = '#a9424c', wine = '#7a2e39';
 const gumC = '#eda5ae', palC = '#f3bcc3', rugaC = '#e391a0', softC = '#e994a1', toothS = '#c9b99c', press = wine, touch = '#e8b45a';
@@ -63,23 +64,32 @@ export function createPalView(PV) {
   TEETH.forEach(toothPath);
 
   /* tongue from above (tip at the top, same way round as the palate).
-     Shape follows at-Tajwīd al-Muṣawwar p. 108 (owner approved, 2026-12-15): a broad rounded front,
-     side edges that widen gently toward the back. The prototype drew a narrower oval. */
+     Outline measured from at-Tajwīd al-Muṣawwar p. 108 (owner approved, 2026-12-15): a rounded tip that
+     widens steadily, then side edges that run almost parallel; narrower than the palate, as in the book.
+     The back fades out, because the tongue carries on toward the throat.
+     Points are [half-width from the midline, depth below TY], tip to back. */
   const TY = 340;
-  // Half-widths from the midline: tip ends at TY+60, the side edge runs to TY+262.
-  const tipSeg = `M114 ${TY + 60} C116 ${TY + 28} 140 ${TY + 8} 180 ${TY + 8} C220 ${TY + 8} 244 ${TY + 28} 246 ${TY + 60}`;
-  const sideSeg = (sx) => `M${180 + sx * 66} ${TY + 60} C${180 + sx * 72} ${TY + 130} ${180 + sx * 86} ${TY + 200} ${180 + sx * 90} ${TY + 262}`;
-  const TP = `M180 ${TY + 8} C220 ${TY + 8} 244 ${TY + 28} 246 ${TY + 60} C252 ${TY + 130} 266 ${TY + 200} 270 ${TY + 262} Q270 ${TY + 286} 244 ${TY + 288} L116 ${TY + 288} Q90 ${TY + 286} 90 ${TY + 262} C94 ${TY + 200} 108 ${TY + 130} 114 ${TY + 60} C116 ${TY + 28} 140 ${TY + 8} 180 ${TY + 8} Z`;
+  const RIGHT = [[22.7, 31.4], [40.9, 35.5], [65.9, 53.6], [77.3, 71.8], [85, 90], [89.5, 108.2], [94.5, 144.5], [98.2, 199], [100, 212.7], [101, 240], [101, 272], [80, 280]];
+  const outline = [[180, TY + 30], ...RIGHT.map(([w, y]) => [180 + w, TY + y]), [180, TY + 282], ...RIGHT.slice().reverse().map(([w, y]) => [180 - w, TY + y])];
+  const TP = smooth(outline);
+  const DADNA = TY + 71.8, AQSA = TY + 212.7; // أدنى الحافة and أقصى الحافة: where the side edge starts and ends
   el('path', { d: TP, fill: 'black' }, el('clipPath', { id: 'mkx-ttop' }, PD));
-  el('path', { d: TP, fill: tongueC, stroke: tongueS, 'stroke-width': 1.5 }, PV);
-  el('path', { d: `M180 ${TY + 40} C182 ${TY + 120} 178 ${TY + 200} 180 ${TY + 270}`, fill: 'none', stroke: tongueS, 'stroke-width': 1.5, opacity: 0.6 }, PV);
-  { let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 70; i++) { const y = TY + 40 + rnd() * 220, hw = (y < TY + 100 ? (y - TY) * 0.75 : 62) - 8, x = 180 + (rnd() * 2 - 1) * hw; el('circle', { cx: x, cy: y, r: 1.3, fill: '#f5adb1', opacity: 0.75 }, PV); } }
+  el('rect', { x: 0, y: TY, width: 360, height: DADNA - TY }, el('clipPath', { id: 'mkx-tfront' }, PD));
+  el('rect', { x: 0, y: DADNA, width: 360, height: AQSA - DADNA }, el('clipPath', { id: 'mkx-tsides' }, PD));
+  const fadeG = el('linearGradient', { id: 'mkx-tfadeg', x1: 0, y1: TY + 228, x2: 0, y2: TY + 270, gradientUnits: 'userSpaceOnUse' }, PD);
+  el('stop', { offset: 0, 'stop-color': '#fff' }, fadeG);
+  el('stop', { offset: 1, 'stop-color': '#000' }, fadeG);
+  el('rect', { x: 0, y: TY, width: 360, height: 300, fill: 'url(#mkx-tfadeg)' }, el('mask', { id: 'mkx-tfade', maskUnits: 'userSpaceOnUse', x: 0, y: TY, width: 360, height: 300 }, PD));
+  const TG = el('g', { mask: 'url(#mkx-tfade)' }, PV);
+  el('path', { d: TP, fill: tongueC, stroke: tongueS, 'stroke-width': 1.5 }, TG);
+  el('path', { d: `M180 ${TY + 56} C182 ${TY + 120} 178 ${TY + 190} 180 ${TY + 262}`, fill: 'none', stroke: tongueS, 'stroke-width': 1.5, opacity: 0.6 }, TG);
+  { let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 80; i++) { const y = TY + 42 + rnd() * 200, hw = Math.min((y - TY - 30) * 1.4, 86) - 8, x = 180 + (rnd() * 2 - 1) * hw; el('circle', { cx: x, cy: y, r: 1.3, fill: '#f5adb1', opacity: 0.75 }, TG); } }
 
   /* captions and sides: the palate is seen from below, the tongue from above, so right and left swap */
   const CAP = el('g', { 'font-family': 'Hanken Grotesk, sans-serif', 'font-size': 12, fill: '#8a7a70' }, PV);
   const cap = (x, y, s, anchor) => { const t = el('text', { x, y, 'text-anchor': anchor || 'middle' }, CAP); t.textContent = s; };
   cap(180, backY + 78, 'Roof of the mouth, seen from below'); cap(180, TY + 312, 'Tongue, seen from above');
-  cap(32, A.y0 + 150, 'Right', 'middle'); cap(328, A.y0 + 150, 'Left', 'middle'); cap(290, TY + 150, 'Right', 'middle'); cap(70, TY + 150, 'Left', 'middle');
+  cap(32, A.y0 + 150, 'Right', 'middle'); cap(328, A.y0 + 150, 'Left', 'middle'); cap(306, TY + 150, 'Right', 'middle'); cap(54, TY + 150, 'Left', 'middle');
 
   /* contact zones */
   const Z = el('g', {}, PV);
@@ -88,8 +98,13 @@ export function createPalView(PV) {
     const pts = Array.from({ length: 20 }, (_, k) => inner(t0 + (t1 - t0) * k / 19, side, 17));
     return el('path', { d: pathOf(pts), fill: 'none', stroke: colour, 'stroke-width': w, 'stroke-linecap': 'round', opacity: 0.85 });
   };
-  // Zones on the tongue are drawn along its outline and clipped to it, so they sit on the edge itself.
-  const edge = (sx, colour) => el('path', { d: sideSeg(sx), fill: 'none', stroke: colour, 'stroke-width': 28, 'stroke-linecap': 'butt', opacity: 0.9, 'clip-path': 'url(#mkx-ttop)' });
+  // Zones on the tongue: its own outline, stroked thick and clipped to the tongue, so each zone lies on the
+  // edge itself. The front cap runs to أدنى الحافة; the side bands run from there to أقصى الحافة.
+  const onEdge = (colour, width, part, opacity) => {
+    const g = el('g', { 'clip-path': 'url(#mkx-ttop)' });
+    el('path', { d: TP, fill: 'none', stroke: colour, 'stroke-width': width, opacity, 'clip-path': `url(#${part})` }, el('g', {}, g));
+    return g;
+  };
   const grp = (...els) => { const g = el('g', { opacity: 0 }, Z); els.forEach((e) => g.appendChild(e)); return g; };
   /* palate side -1 = viewer's left = the person's RIGHT; tongue: person's right = viewer's right (sx=+1) */
   const front = () => {
@@ -97,14 +112,12 @@ export function createPalView(PV) {
     const pts = [...Array.from({ length: 12 }, (_, k) => inner(t2 * (1 - k / 11), -1, 12)), ...Array.from({ length: 12 }, (_, k) => inner(t2 * k / 11, 1, 12))];
     return el('path', { d: pathOf(pts), fill: 'none', stroke: touch, 'stroke-width': 16, 'stroke-linecap': 'round', opacity: 0.9 });
   };
-  const tipArc = () => el('path', { d: tipSeg, fill: 'none', stroke: touch, 'stroke-width': 40, 'stroke-linecap': 'butt', opacity: 0.95, 'clip-path': 'url(#mkx-ttop)' });
-  const dadSide = (ps, sx) => [band(ps, 3, 7, press, 16), edge(sx, press)];
+  // ض is shown from both sides only (owner, 2026-12-15); the page notes that one side alone is also correct.
   const ZONES = {
-    dad: { R: grp(front(), tipArc(), ...dadSide(-1, 1)), L: grp(front(), tipArc(), ...dadSide(1, -1)), B: grp(front(), tipArc(), ...dadSide(-1, 1), ...dadSide(1, -1)) },
+    dad: { _: grp(front(), onEdge(touch, 50, 'mkx-tfront', 0.95), band(-1, 3, 7, press, 16), band(1, 3, 7, press, 16), onEdge(press, 40, 'mkx-tsides', 0.9)) },
     dal: { _: grp(band(-1, 0, 1, press, 14), band(1, 0, 1, press, 14), el('ellipse', { cx: 180, cy: TY + 22, rx: 24, ry: 12, fill: press, opacity: 0.85 })) },
     qaf: { _: grp(el('rect', { x: 120, y: backY + 6, width: 120, height: 22, rx: 11, fill: press, opacity: 0.85 }), el('ellipse', { cx: 180, cy: TY + 258, rx: 52, ry: 20, fill: press, opacity: 0.85 })) },
   };
-  let dadOpt = 'B';
   const PL = el('g', { 'font-family': 'Hanken Grotesk, sans-serif', 'font-size': 14, 'font-weight': 600, fill: '#4a3d36', 'text-anchor': 'middle' }, PV);
   const pt = (x, y, s) => { const t = el('text', { x, y }, PL); t.textContent = s; };
   const zoneKey = el('g', { opacity: 0, 'font-family': 'Hanken Grotesk, sans-serif', 'font-size': 12, fill: '#4a3d36' }, PV);
@@ -113,34 +126,27 @@ export function createPalView(PV) {
   el('rect', { x: 140, y: TY + 330, width: 12, height: 12, rx: 3, fill: touch }, zoneKey);
   el('text', { x: 158, y: TY + 340 }, zoneKey).textContent = 'Touch, no pressure';
 
-  // ض's tongue label sits outside the tongue with a pointer to the lit side edge
-  // (owner approved, 2026-12-15): on the right for Both and Right, on the left for Left.
-  const TL = el('g', {}, PL);
+  // ض's tongue label sits outside the tongue, top right, with a pointer to the right side band
+  // (owner approved, 2026-12-15).
   const tongueLabel = () => {
-    TL.replaceChildren();
-    if (letterId !== 'dad') return;
-    const sx = dadOpt === 'L' ? -1 : 1, x = 180 + sx * 134;
-    el('line', { x1: x - sx * 14, y1: TY + 216, x2: 180 + sx * 80, y2: TY + 238, stroke: '#4a3d36', 'stroke-width': 1 }, TL);
-    el('circle', { cx: 180 + sx * 80, cy: TY + 238, r: 3, fill: '#4a3d36' }, TL);
-    for (const [dy, s] of [[192, 'Side edge'], [208, 'of the tongue']]) el('text', { x, y: TY + dy, 'font-size': 13 }, TL).textContent = s;
+    const g = el('g', {}, PL);
+    el('line', { x1: 300, y1: TY + 62, x2: 268, y2: TY + 112, stroke: '#4a3d36', 'stroke-width': 1 }, g);
+    el('circle', { cx: 268, cy: TY + 112, r: 3, fill: '#4a3d36' }, g);
+    for (const [dy, t] of [[36, 'Side edge'], [52, 'of the tongue']]) el('text', { x: 306, y: TY + dy, 'font-size': 13 }, g).textContent = t;
   };
-  let letterId = null;
 
   function setLetter(id) {
-    letterId = id;
-    PL.replaceChildren(TL);
+    PL.replaceChildren();
     PAL_LABELS[id].filter(([, , s]) => !(id === 'dad' && s === 'Side edge of the tongue')).forEach(([x, y, s]) => pt(x, y, s));
-    tongueLabel();
+    if (id === 'dad') tongueLabel();
   }
 
   function draw(p, letter) {
-    for (const k in ZONES) for (const v in ZONES[k]) ZONES[k][v].setAttribute('opacity', k === letter.zones && (v === '_' || v === dadOpt) ? p.glow.toFixed(3) : 0);
+    for (const k in ZONES) for (const v in ZONES[k]) ZONES[k][v].setAttribute('opacity', k === letter.zones ? p.glow.toFixed(3) : 0);
     zoneKey.setAttribute('opacity', letter.zones === 'dad' ? p.glow.toFixed(3) : 0);
     PL.setAttribute('opacity', p.glow.toFixed(3)); // rule 8: labels only at contact (the prototype showed these at rest)
   }
 
   const showLabels = (on) => { PL.style.display = on ? '' : 'none'; };
-  const setDadOption = (o) => { dadOpt = o; tongueLabel(); };
-
-  return { setLetter, draw, showLabels, setDadOption };
+  return { setLetter, draw, showLabels };
 }
