@@ -62,9 +62,15 @@ export function createPalView(PV) {
   };
   TEETH.forEach(toothPath);
 
-  /* tongue from above (tip at the top, same way round as the palate) */
+  /* tongue from above (tip at the top, same way round as the palate).
+     Shape follows at-Tajwīd al-Muṣawwar p. 108 (owner approved, 2026-12-15): a broad rounded front,
+     side edges that widen gently toward the back. The prototype drew a narrower oval. */
   const TY = 340;
-  const TP = `M180 ${TY + 8} C216 ${TY + 8} 242 ${TY + 40} 252 ${TY + 92} C262 ${TY + 150} 262 ${TY + 222} 248 ${TY + 270} Q180 ${TY + 298} 112 ${TY + 270} C98 ${TY + 222} 98 ${TY + 150} 108 ${TY + 92} C118 ${TY + 40} 144 ${TY + 8} 180 ${TY + 8} Z`;
+  // Half-widths from the midline: tip ends at TY+60, the side edge runs to TY+262.
+  const tipSeg = `M114 ${TY + 60} C116 ${TY + 28} 140 ${TY + 8} 180 ${TY + 8} C220 ${TY + 8} 244 ${TY + 28} 246 ${TY + 60}`;
+  const sideSeg = (sx) => `M${180 + sx * 66} ${TY + 60} C${180 + sx * 72} ${TY + 130} ${180 + sx * 86} ${TY + 200} ${180 + sx * 90} ${TY + 262}`;
+  const TP = `M180 ${TY + 8} C220 ${TY + 8} 244 ${TY + 28} 246 ${TY + 60} C252 ${TY + 130} 266 ${TY + 200} 270 ${TY + 262} Q270 ${TY + 286} 244 ${TY + 288} L116 ${TY + 288} Q90 ${TY + 286} 90 ${TY + 262} C94 ${TY + 200} 108 ${TY + 130} 114 ${TY + 60} C116 ${TY + 28} 140 ${TY + 8} 180 ${TY + 8} Z`;
+  el('path', { d: TP, fill: 'black' }, el('clipPath', { id: 'mkx-ttop' }, PD));
   el('path', { d: TP, fill: tongueC, stroke: tongueS, 'stroke-width': 1.5 }, PV);
   el('path', { d: `M180 ${TY + 40} C182 ${TY + 120} 178 ${TY + 200} 180 ${TY + 270}`, fill: 'none', stroke: tongueS, 'stroke-width': 1.5, opacity: 0.6 }, PV);
   { let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 70; i++) { const y = TY + 40 + rnd() * 220, hw = (y < TY + 100 ? (y - TY) * 0.75 : 62) - 8, x = 180 + (rnd() * 2 - 1) * hw; el('circle', { cx: x, cy: y, r: 1.3, fill: '#f5adb1', opacity: 0.75 }, PV); } }
@@ -82,7 +88,8 @@ export function createPalView(PV) {
     const pts = Array.from({ length: 20 }, (_, k) => inner(t0 + (t1 - t0) * k / 19, side, 17));
     return el('path', { d: pathOf(pts), fill: 'none', stroke: colour, 'stroke-width': w, 'stroke-linecap': 'round', opacity: 0.85 });
   };
-  const edge = (sx, colour, y0, y1) => el('path', { d: `M${180 + sx * 58} ${TY + y0} C${180 + sx * 76} ${TY + y0 + 60} ${180 + sx * 81} ${TY + (y0 + y1) / 2} ${180 + sx * 72} ${TY + y1}`, fill: 'none', stroke: colour, 'stroke-width': 12, 'stroke-linecap': 'round', opacity: 0.9 });
+  // Zones on the tongue are drawn along its outline and clipped to it, so they sit on the edge itself.
+  const edge = (sx, colour) => el('path', { d: sideSeg(sx), fill: 'none', stroke: colour, 'stroke-width': 28, 'stroke-linecap': 'butt', opacity: 0.9, 'clip-path': 'url(#mkx-ttop)' });
   const grp = (...els) => { const g = el('g', { opacity: 0 }, Z); els.forEach((e) => g.appendChild(e)); return g; };
   /* palate side -1 = viewer's left = the person's RIGHT; tongue: person's right = viewer's right (sx=+1) */
   const front = () => {
@@ -90,8 +97,8 @@ export function createPalView(PV) {
     const pts = [...Array.from({ length: 12 }, (_, k) => inner(t2 * (1 - k / 11), -1, 12)), ...Array.from({ length: 12 }, (_, k) => inner(t2 * k / 11, 1, 12))];
     return el('path', { d: pathOf(pts), fill: 'none', stroke: touch, 'stroke-width': 16, 'stroke-linecap': 'round', opacity: 0.9 });
   };
-  const tipArc = () => el('path', { d: `M${180 - 54} ${TY + 52} Q180 ${TY + 2} ${180 + 54} ${TY + 52}`, fill: 'none', stroke: touch, 'stroke-width': 14, 'stroke-linecap': 'round', opacity: 0.95 });
-  const dadSide = (ps, sx) => [band(ps, 3, 7, press, 16), edge(sx, press, 62, 258)];
+  const tipArc = () => el('path', { d: tipSeg, fill: 'none', stroke: touch, 'stroke-width': 40, 'stroke-linecap': 'butt', opacity: 0.95, 'clip-path': 'url(#mkx-ttop)' });
+  const dadSide = (ps, sx) => [band(ps, 3, 7, press, 16), edge(sx, press)];
   const ZONES = {
     dad: { R: grp(front(), tipArc(), ...dadSide(-1, 1)), L: grp(front(), tipArc(), ...dadSide(1, -1)), B: grp(front(), tipArc(), ...dadSide(-1, 1), ...dadSide(1, -1)) },
     dal: { _: grp(band(-1, 0, 1, press, 14), band(1, 0, 1, press, 14), el('ellipse', { cx: 180, cy: TY + 22, rx: 24, ry: 12, fill: press, opacity: 0.85 })) },
@@ -114,6 +121,7 @@ export function createPalView(PV) {
   function draw(p, letter) {
     for (const k in ZONES) for (const v in ZONES[k]) ZONES[k][v].setAttribute('opacity', k === letter.zones && (v === '_' || v === dadOpt) ? p.glow.toFixed(3) : 0);
     zoneKey.setAttribute('opacity', letter.zones === 'dad' ? p.glow.toFixed(3) : 0);
+    PL.setAttribute('opacity', p.glow.toFixed(3)); // rule 8: labels only at contact (the prototype showed these at rest)
   }
 
   const showLabels = (on) => { PL.style.display = on ? '' : 'none'; };
