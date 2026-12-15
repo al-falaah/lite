@@ -1,6 +1,6 @@
 import { Helmet } from 'react-helmet-async';
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ChevronLeft, CheckCircle, Clock, Globe } from 'lucide-react';
 import { Segmented } from '../components/common/Picker';
@@ -18,10 +18,17 @@ import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
 import usePricing from '../hooks/usePricing';
 import Brand from '../components/common/Brand';
 
+// Links like /apply?program=quran&src=wa preselect the course and tag where the applicant came from.
+const PROGRAM_ALIASES = { quran: 'qari', reading: 'qari', qari: 'qari', tajweed: 'tajweed', tajwid: 'tajweed', tmp: 'tajweed', arabic: 'essentials', essentials: 'essentials', easi: 'essentials' };
+const linkProgram = (v) => PROGRAM_ALIASES[String(v || '').toLowerCase()] || '';
+const linkSource = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30);
+
 const LEVELS = [{ value: 'basic', label: 'Basic' }, { value: 'intermediate', label: 'Intermediate' }, { value: 'advanced', label: 'Advanced' }];
 
 const ApplicationPage = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [sourceTag] = useState(() => linkSource(searchParams.get('src')));
   const [loading, setLoading] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   const [submitted, setSubmitted] = useState(false);
@@ -29,7 +36,7 @@ const ApplicationPage = () => {
 
   const [formData, setFormData] = useState({
     // Program Selection
-    program: '', // 'essentials' or 'tajweed'
+    program: linkProgram(searchParams.get('program')), // 'qari', 'tajweed' or 'essentials'
 
     // Step 1: Personal Information
     fullName: '',
@@ -37,7 +44,7 @@ const ApplicationPage = () => {
     phone: '',
     dateOfBirth: '',
     gender: '',
-    referralSource: '',
+    referralSource: sourceTag ? 'ad' : '',
     referralSourceOther: '',
 
     // Step 2: Islamic Background & Motivation
@@ -205,9 +212,9 @@ const ApplicationPage = () => {
         phone: formData.phone,
         date_of_birth: formData.dateOfBirth,
         gender: formData.gender,
-        referral_source: formData.referralSource === 'other'
+        referral_source: (formData.referralSource === 'other'
           ? `Other: ${formData.referralSourceOther}`
-          : formData.referralSource,
+          : formData.referralSource) + (sourceTag ? ` · via ${sourceTag}` : ''),
         can_read_quran: formData.canReadQuran === 'true',
         tajweed_level: formData.canReadQuran === 'true' ? formData.tajweedLevel : null,
         has_studied_arabic: formData.hasStudiedArabic === 'true',
@@ -587,6 +594,7 @@ const ApplicationPage = () => {
                   <div className="space-y-2">
                     {[
                       { value: 'whatsapp', label: 'WhatsApp Group' },
+                      { value: 'ad', label: 'Facebook / WhatsApp ad' },
                       { value: 'facebook', label: 'Facebook' },
                       { value: 'instagram', label: 'Instagram' },
                       { value: 'friends', label: 'Friends / Family' },

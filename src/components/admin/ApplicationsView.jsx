@@ -241,6 +241,12 @@ function Panel({ app, userId, onClose, onDone }) {
   };
 
   const yn = (v) => (v ? 'Yes' : 'No');
+  const HEARD = { ad: 'Facebook / WhatsApp ad', whatsapp: 'WhatsApp group', facebook: 'Facebook', instagram: 'Instagram', friends: 'Friends / family', masjid: 'Masjid / Islamic centre', search: 'Google search' };
+  const heard = (v) => {
+    if (!v) return null;
+    const [base, via] = v.split(' · via ');
+    return `${HEARD[base] || base}${via ? ` (link: ${via})` : ''}`;
+  };
   const rows = [
     ...(app.current ? [
       ['Student', `Current student${app.current.number ? ` · ID ${app.current.number}` : ''}`],
@@ -251,6 +257,7 @@ function Panel({ app, userId, onClose, onDone }) {
     ['Gender', app.gender],
     ['Age', age(app.date_of_birth) != null ? `${age(app.date_of_birth)} (${new Date(app.date_of_birth).toLocaleDateString('en-NZ')})` : null],
     ['Time zone', app.timezone],
+    ['Heard about us', heard(app.referral_source)],
     ["Reads Qur'an", app.can_read_quran == null ? null : yn(app.can_read_quran)],
     ['Tajwīd level', app.can_read_quran ? app.tajweed_level : null],
     ['Studied Arabic', app.has_studied_arabic == null ? null : yn(app.has_studied_arabic)],
