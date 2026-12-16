@@ -79,7 +79,7 @@ export default function MakharijExplorer() {
           <div className="views">
             <div className="view" data-testid="side-view">
               <h2>Side view</h2>
-              <svg ref={sideRef} viewBox="40 128 540 432" role="img" aria-label="Side view of the mouth and throat" />
+              <svg ref={sideRef} viewBox="10 92 570 468" role="img" aria-label="Side view of the mouth and throat" />
             </div>
             <div className="view" data-testid="second-view">
               <svg ref={palRef} viewBox="0 -28 360 730" role="img" aria-label="The roof of the mouth and the upper teeth seen from below" />
