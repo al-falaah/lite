@@ -158,7 +158,7 @@ export default function MakharijExplorer() {
                 </button>
                 <p className="min-w-0 flex-1 text-sm text-gray-500" role="status">{status}</p>
                 <details className="relative">
-                  <summary aria-label="Settings" title="Settings" className="inline-flex cursor-pointer list-none items-center rounded-md border border-gray-300 bg-white p-2 text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-wine-700 [&::-webkit-details-marker]:hidden">
+                  <summary aria-label="Settings" title="Settings" className="inline-flex cursor-pointer list-none items-center rounded-md p-2 text-gray-500 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-wine-700 [&::-webkit-details-marker]:hidden">
                     <Settings className="h-5 w-5" />
                   </summary>
                   <div className="absolute bottom-12 right-0 z-10 grid w-[min(320px,86vw)] gap-1 rounded-lg border border-gray-200 bg-white p-3 text-sm shadow-lg">

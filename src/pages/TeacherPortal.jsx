@@ -1,6 +1,6 @@
 import { Helmet } from 'react-helmet-async';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, Navigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, Navigate, useSearchParams, Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { MessageCircle, X, Settings } from 'lucide-react';
 import { supabase, teachers, teacherAssignments, classSchedules } from '../services/supabase';
@@ -42,6 +42,20 @@ const initials = (n) => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(
 const link = (l) => (l && !/^https?:\/\//.test(l) ? `https://${l}` : l);
 
 const CARD = 'rounded-lg border border-gray-200 bg-white';
+
+// Link to the Makhārij Explorer (teachers and enrolled students; the page checks access itself).
+function ExplorerLink({ className = '' }) {
+  return (
+    <Link to="/student/makharij" className={`flex items-center gap-4 ${CARD} p-4 hover:bg-gray-50 ${className}`}>
+      <span className="w-10 flex-none text-center font-arabic text-3xl leading-none text-wine-700" aria-hidden="true">ض</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-gray-900">Makhārij Explorer</span>
+        <span className="block text-sm text-gray-500">See where each letter comes from, drawn from at-Tajwīd al-Muṣawwar.</span>
+      </span>
+      <span className="flex-none text-gray-300" aria-hidden="true">›</span>
+    </Link>
+  );
+}
 const BTN = 'inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50';
 const BTN_PRIMARY = 'inline-flex items-center justify-center rounded-md bg-wine-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-wine-800';
 const INPUT = 'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-wine-600 focus:outline-none focus:ring-2 focus:ring-wine-600/20';
@@ -427,6 +441,7 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
                 </li>
               ))}
         </ul>
+        <div className="px-4 pt-5"><ExplorerLink /></div>
       </div>
     );
   }
@@ -524,6 +539,7 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
         )}
       </section>
 
+      <ExplorerLink className="mt-5" />
     </>
   );
 }

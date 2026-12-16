@@ -15,6 +15,8 @@ export default function Login() {
     const next = searchParams.get('next') || '';
     return /^\/student(\/[\w-]+)*$/.test(next) ? next : '/student';
   };
+  // Teachers can come back to the shared Makhārij Explorer; anything else goes to the teacher portal.
+  const teacherNext = () => (searchParams.get('next') === '/student/makharij' ? '/student/makharij' : '/teacher');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -61,7 +63,7 @@ export default function Login() {
 
       if (role === 'teacher') {
         toast.success('Welcome back!');
-        navigate('/teacher');
+        navigate(teacherNext());
         return;
       }
 
@@ -74,7 +76,7 @@ export default function Login() {
 
       if (teacherRecord) {
         toast.success('Welcome back!');
-        navigate('/teacher');
+        navigate(teacherNext());
         return;
       }
 

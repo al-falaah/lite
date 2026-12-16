@@ -23,6 +23,7 @@ async function openExplorer(page, { hold = true } = {}) {
     await page.locator('summary[aria-label=Settings]').click();
     await page.getByLabel('Stop at the makhraj').check();
     await page.locator('summary[aria-label=Settings]').click();
+    await page.locator('summary[aria-label=Settings]').blur(); // keep the keyboard focus ring out of the pictures
   }
   await page.mouse.move(0, 0);
 }
