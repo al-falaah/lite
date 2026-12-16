@@ -1,19 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Settings } from 'lucide-react';
 import { LETTERS } from '../features/makharij/letters';
 import { createSideView } from '../features/makharij/sideView';
 import { createPalView } from '../features/makharij/palView';
 import { createEngine } from '../features/makharij/engine';
 import '../features/makharij/makharij.css';
 
-// Port of handover/makharij-prototype.html. Build order gate 3: the whole ض page.
+// Makhārij Explorer, in the student portal's lesson-reader layout (owner approved redesign, 2026-12-16; light only).
 const ENABLED = ['dad'];
 const letters = LETTERS.filter((l) => ENABLED.includes(l.id));
 
+// "Makhraj 8 · the side edge of the tongue" → ["Makhraj 8", "The side edge of the tongue"]
+const splitMk = (mk) => {
+  const [num, ...rest] = mk.split(' · ');
+  const where = rest.join(' · ');
+  return [num, where.charAt(0).toUpperCase() + where.slice(1)];
+};
+
 export default function MakharijExplorer() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const sideRef = useRef(null);
-  const engineRef = useRef(null);
   const palRef = useRef(null);
+  const engineRef = useRef(null);
   const viewsRef = useRef([]);
   const stageRef = useRef(null);
   const [index, setIndex] = useState(0);
@@ -23,6 +34,7 @@ export default function MakharijExplorer() {
   const [hold, setHold] = useState(false);
   const [labels, setLabels] = useState(true);
   const letter = letters[index];
+  const [mkNum, mkWhere] = splitMk(letter.mk);
 
   useEffect(() => {
     const views = [createSideView(sideRef.current), createPalView(palRef.current)];
@@ -49,67 +61,132 @@ export default function MakharijExplorer() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate('/student'));
   const fullScreen = () => {
     try { document.fullscreenElement ? document.exitFullscreen() : stageRef.current.requestFullscreen().catch(() => {}); } catch { /* not supported */ }
   };
 
-  return (
-    <div className="mkx">
-      <Helmet>
-        <title>Makhārij Explorer</title>
-        <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&display=swap" rel="stylesheet" />
-      </Helmet>
-      <header><div className="in">
-        <div><h1>Makhārij Explorer</h1><p>Pick a letter and press Play to watch the tongue find its makhraj.</p></div>
-        <div className="note">Prototype for review · first-draft drawing, seven letters, sākin only</div>
-      </div></header>
+  const letterButton = (l, i, compact) => {
+    const active = i === index;
+    const [num, where] = splitMk(l.mk);
+    if (compact) {
+      return (
+        <button key={l.id} onClick={() => setIndex(i)} aria-pressed={active} aria-label={'Letter ' + l.l}
+          className={`shrink-0 rounded-md px-3 py-1.5 font-arabic text-2xl leading-none ${active ? 'bg-white text-wine-700 shadow-sm ring-1 ring-gray-200' : 'text-gray-600 hover:bg-white/70'}`}>
+          {l.l}
+        </button>
+      );
+    }
+    return (
+      <button key={l.id} onClick={() => setIndex(i)} aria-pressed={active} aria-label={'Letter ' + l.l}
+        className={`flex w-full items-center gap-3 rounded-md px-2 py-2 text-left ${active ? 'bg-white shadow-sm ring-1 ring-gray-200' : 'text-gray-600 hover:bg-white/70'}`}>
+        <span className={`w-8 text-center font-arabic text-2xl leading-none ${active ? 'text-wine-700' : ''}`}>{l.l}</span>
+        <span className="min-w-0">
+          <span className={`block ${active ? 'font-medium text-gray-900' : ''}`}>{num}</span>
+          <span className="block truncate text-xs text-gray-500">{where}</span>
+        </span>
+      </button>
+    );
+  };
 
-      <main>
-        <section className="stage" ref={stageRef} aria-label="Animation">
-          <div className="ctrl">
-            <div className="grp" role="group" aria-label="Letter">
-              {letters.map((l, i) => (
-                <button key={l.id} className="ar" style={{ fontSize: 26, minWidth: 56 }} aria-label={'Letter ' + l.l}
-                  aria-pressed={i === index} onClick={() => setIndex(i)}>{l.l}</button>
-              ))}
-            </div>
-            <div className="sep" />
-            <div className="syl ar">{letter.syl.sakin}</div>
-          </div>
-          <div className="views">
-            <div className="view" data-testid="side-view">
-              <h2>Side view</h2>
-              <svg ref={sideRef} viewBox="10 92 570 468" role="img" aria-label="Side view of the mouth and throat" />
-            </div>
-            <div className="view" data-testid="second-view">
-              <svg ref={palRef} viewBox="0 -28 360 730" role="img" aria-label="The roof of the mouth and the upper teeth seen from below" />
-            </div>
-          </div>
-          {letter.id === 'dad' && (
-            <p className="opts"><span>The picture shows ض from both sides of the tongue. It is also correct from the right side alone or the left side alone.</span></p>
-          )}
-          <div className="ctrl">
-            <button className="primary" onClick={() => engineRef.current.play()}>{playLabel}</button>
-            <span className="status" role="status">{status}</span>
-            <div className="sep" />
-            <details className="set"><summary>Settings</summary>
-              <div className="panel">
-                <label><input type="checkbox" checked={slow} onChange={(e) => setSlow(e.target.checked)} /> Slow motion</label>
-                <label><input type="checkbox" checked={hold} onChange={(e) => setHold(e.target.checked)} /> Stop at the makhraj until I press Play again</label>
-                <label><input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Show labels</label>
-                <button onClick={fullScreen}>Full screen</button>
-              </div>
-            </details>
-          </div>
-        </section>
-        <aside>
-          <div className="card"><div className="big"><div className="l">{letter.l}</div><div><b>{letter.mk}</b><small>{letter.pg}</small></div></div></div>
-          <div className="card"><h3>Where it comes from</h3><p>{letter.en}</p><p className="ar">{letter.ar}</p></div>
-          <div className="jz"><div className="ar">{letter.jar}</div><p>{letter.jen}</p></div>
-          <div className="card"><h3>In the Qur&apos;an</h3><div className="ex q">{letter.ex.map((w) => <span key={w}>{w}</span>)}</div></div>
-          <div className="card"><h3>Don&apos;t confuse it with</h3><p>{letter.cf}</p><p className="keys">Keys: space plays, 1–7 pick a letter, L shows or hides labels.</p></div>
+  return (
+    <div className="mkx mashq-vars fixed inset-0 z-40 flex flex-col bg-white font-sans text-gray-900">
+      <Helmet><title>Makhārij Explorer</title></Helmet>
+
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-gray-200 px-3 sm:px-5">
+        <button onClick={goBack} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100">
+          <ArrowLeft className="h-4 w-4" /> Back
+        </button>
+        <span className="h-5 w-px bg-gray-200" />
+        <p className="min-w-0 truncate text-sm text-gray-500">Tajwīd · <span className="font-medium text-gray-900">Makhārij Explorer</span></p>
+        <span className="ml-auto hidden text-xs text-gray-500 md:block">Keys: space plays · 1–7 letter · L labels</span>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <aside className="hidden w-72 shrink-0 overflow-y-auto border-r border-gray-200 bg-gray-50 lg:block">
+          <nav className="space-y-0.5 p-3 text-sm" aria-label="Letter">
+            <p className="px-2 pb-2 pt-1 text-xs font-medium text-gray-500">Letters · sākin</p>
+            {letters.map((l, i) => letterButton(l, i, false))}
+          </nav>
         </aside>
-      </main>
+
+        <main className="min-w-0 flex-1 overflow-y-auto bg-gray-50">
+          {/* Phones and tablets: the letters as a row */}
+          <nav className="flex gap-1 overflow-x-auto border-b border-gray-200 px-3 py-2 lg:hidden" aria-label="Letter">
+            {letters.map((l, i) => letterButton(l, i, true))}
+          </nav>
+
+          <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6 sm:py-6">
+            <div className="flex items-end justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-wine-700">{mkNum}</p>
+                <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{mkWhere}</h1>
+                <p className="mt-1 text-sm text-gray-500">{letter.pg}</p>
+              </div>
+              <p className="shrink-0 font-arabic text-4xl leading-none text-gray-900 sm:text-5xl" dir="rtl">{letter.syl.sakin}</p>
+            </div>
+
+            <section ref={stageRef} className="mkx-stage mt-5 rounded-lg border border-gray-200 bg-white" aria-label="Animation">
+              <div className="grid gap-px bg-gray-100 sm:grid-cols-[1.55fr_1fr]">
+                <figure className="m-0 bg-white p-3" data-testid="side-view">
+                  <figcaption className="mb-1 text-xs font-medium text-gray-500">Side view</figcaption>
+                  <svg ref={sideRef} viewBox="10 92 570 468" role="img" aria-label="Side view of the mouth and throat" />
+                </figure>
+                <figure className="m-0 bg-white p-3" data-testid="second-view">
+                  <figcaption className="mb-1 text-xs font-medium text-gray-500">Roof of the mouth and tongue</figcaption>
+                  <svg ref={palRef} viewBox="0 -28 360 730" role="img" className="mx-auto max-w-[300px]"
+                    aria-label="The roof of the mouth and the upper teeth seen from below" />
+                </figure>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 border-t border-gray-200 px-4 py-3">
+                <button onClick={() => engineRef.current.play()}
+                  className="min-w-[96px] rounded-md bg-wine-700 px-4 py-2 text-sm font-medium text-white hover:bg-wine-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wine-700">
+                  {playLabel}
+                </button>
+                <p className="min-w-0 flex-1 text-sm text-gray-500" role="status">{status}</p>
+                <details className="relative">
+                  <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-wine-700 [&::-webkit-details-marker]:hidden">
+                    <Settings className="h-4 w-4" /> Settings
+                  </summary>
+                  <div className="absolute bottom-12 right-0 z-10 grid w-[min(320px,86vw)] gap-1 rounded-lg border border-gray-200 bg-white p-3 text-sm shadow-lg">
+                    <label className="flex min-h-[40px] items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-wine-700" checked={slow} onChange={(e) => setSlow(e.target.checked)} /> Slow motion</label>
+                    <label className="flex min-h-[40px] items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-wine-700" checked={hold} onChange={(e) => setHold(e.target.checked)} /> Stop at the makhraj until I press Play again</label>
+                    <label className="flex min-h-[40px] items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-wine-700" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Show labels</label>
+                    <button onClick={fullScreen} className="mt-1 rounded-md border border-gray-300 px-3 py-2 text-left font-medium text-gray-700 hover:bg-gray-50">Full screen</button>
+                  </div>
+                </details>
+              </div>
+            </section>
+
+            {letter.id === 'dad' && (
+              <p className="mt-3 rounded-md border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-600">
+                The picture shows ض from both sides of the tongue. It is also correct from the right side alone or the left side alone.
+              </p>
+            )}
+
+            <section className="mt-5 grid gap-px overflow-hidden rounded-lg border border-gray-200 bg-gray-200 md:grid-cols-2">
+              <div className="bg-white p-5">
+                <h2 className="text-xs font-medium text-gray-500">Where it comes from</h2>
+                <p className="mt-2 text-sm leading-6 text-gray-700">{letter.en}</p>
+                <p className="mt-3 font-arabic text-xl leading-9 text-gray-900" dir="rtl">{letter.ar}</p>
+              </div>
+              <div className="bg-white p-5">
+                <h2 className="text-xs font-medium text-gray-500">Al-Jazariyyah</h2>
+                <p className="mt-2 font-arabic text-xl leading-9 text-gray-900" dir="rtl">{letter.jar}</p>
+                <p className="mt-1 text-sm text-gray-600">{letter.jen}</p>
+              </div>
+              <div className="bg-white p-5">
+                <h2 className="text-xs font-medium text-gray-500">In the Qur&apos;an</h2>
+                <div className="mkx-q mt-2 flex flex-wrap gap-6 text-3xl text-gray-900" dir="rtl">{letter.ex.map((w) => <span key={w}>{w}</span>)}</div>
+              </div>
+              <div className="bg-white p-5">
+                <h2 className="text-xs font-medium text-gray-500">Don&apos;t confuse it with</h2>
+                <p className="mt-2 text-sm leading-6 text-gray-700">{letter.cf}</p>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
