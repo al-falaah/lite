@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Settings } from 'lucide-react';
-import { LETTERS } from '../features/makharij/letters';
+import { LETTERS, audioSrc } from '../features/makharij/letters';
 import { createSideView } from '../features/makharij/sideView';
 import { createPalView } from '../features/makharij/palView';
 import { createFrontView } from '../features/makharij/frontView';
@@ -19,8 +19,8 @@ const splitMk = (mk) => {
   return [num, where.charAt(0).toUpperCase() + where.slice(1)];
 };
 
-// "TMP textbook p. 34 · at-Tajwīd al-Muṣawwar p. 116" → "at-Tajwīd al-Muṣawwar p. 116"
-const bookRef = (pg) => pg.split(' · ').find((x) => x.startsWith('at-Tajwīd')) || '';
+// Only at-Tajwīd al-Muṣawwar is cited on the page (owner, 2026-12-16): "… · at-Tajwīd al-Muṣawwar p. 116" → "p. 116"
+const bookPages = (pg) => (pg.split(' · ').find((x) => x.startsWith('at-Tajwīd')) || '').replace('at-Tajwīd al-Muṣawwar ', '');
 
 export default function MakharijExplorer() {
   const navigate = useNavigate();
@@ -43,7 +43,8 @@ export default function MakharijExplorer() {
   useEffect(() => {
     const views = [createSideView(sideRef.current), createPalView(palRef.current), createFrontView(frontRef.current)];
     viewsRef.current = views;
-    const engine = createEngine({ views, onStatus: setStatus, onPlayLabel: setPlayLabel });
+    const onContact = (l) => { const src = audioSrc(l.id); if (src) new Audio(src).play().catch(() => {}); };
+    const engine = createEngine({ views, onStatus: setStatus, onPlayLabel: setPlayLabel, onContact });
     engineRef.current = engine;
     return () => engine.destroy();
   }, []);
@@ -84,7 +85,7 @@ export default function MakharijExplorer() {
     return (
       <button key={l.id} onClick={() => setIndex(i)} aria-pressed={active} aria-label={'Letter ' + l.l}
         className={`flex w-full items-center gap-3 rounded-md px-2 py-2 text-left ${active ? 'bg-white shadow-sm ring-1 ring-gray-200' : 'text-gray-600 hover:bg-white/70'}`}>
-        <span className={`w-8 text-center font-arabic text-2xl leading-none ${active ? 'text-wine-700' : ''}`}>{l.l}</span>
+        <span className={`w-8 shrink-0 text-center font-arabic text-2xl leading-none ${active ? 'text-wine-700' : ''}`}>{l.l}</span>
         <span className="min-w-0">
           <span className={`block ${active ? 'font-medium text-gray-900' : ''}`}>{num}</span>
           <span className="block truncate text-xs text-gray-500">{where}</span>
@@ -125,7 +126,7 @@ export default function MakharijExplorer() {
               <div className="min-w-0">
                 <p className="text-sm font-medium text-wine-700">{mkNum}</p>
                 <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{mkWhere}</h1>
-                <p className="mt-1 text-sm text-gray-500">{letter.pg}</p>
+                <p className="mt-1 text-sm text-gray-500"><i>at-Tajwīd al-Muṣawwar</i>, Dr Ayman Rushdi Suwaid, {bookPages(letter.pg)}</p>
                 {letter.rise && (
                   <p className="mt-2 inline-flex items-center gap-2 rounded-md bg-wine-50 px-2.5 py-1 text-sm text-wine-700">
                     <span className="font-arabic" dir="rtl">اسْتِعْلَاء</span>
@@ -150,7 +151,6 @@ export default function MakharijExplorer() {
                     aria-label="The lips seen from the front" />
                 </figure>
               </div>
-              <p className="border-t border-gray-100 px-4 py-2 text-xs text-gray-500">Drawn from {bookRef(letter.pg)}</p>
               <div className="flex flex-wrap items-center gap-3 border-t border-gray-200 px-4 py-3">
                 <button onClick={() => engineRef.current.play()}
                   className="min-w-[96px] rounded-md bg-wine-700 px-4 py-2 text-sm font-medium text-white hover:bg-wine-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wine-700">
@@ -158,8 +158,8 @@ export default function MakharijExplorer() {
                 </button>
                 <p className="min-w-0 flex-1 text-sm text-gray-500" role="status">{status}</p>
                 <details className="relative">
-                  <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-wine-700 [&::-webkit-details-marker]:hidden">
-                    <Settings className="h-4 w-4" /> Settings
+                  <summary aria-label="Settings" title="Settings" className="inline-flex cursor-pointer list-none items-center rounded-md border border-gray-300 bg-white p-2 text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-wine-700 [&::-webkit-details-marker]:hidden">
+                    <Settings className="h-5 w-5" />
                   </summary>
                   <div className="absolute bottom-12 right-0 z-10 grid w-[min(320px,86vw)] gap-1 rounded-lg border border-gray-200 bg-white p-3 text-sm shadow-lg">
                     <label className="flex min-h-[40px] items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-wine-700" checked={slow} onChange={(e) => setSlow(e.target.checked)} /> Slow motion</label>

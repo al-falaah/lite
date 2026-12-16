@@ -14,5 +14,7 @@ const ISTILAA = { dad: { x: 302, top: 284 }, qaf: { x: 292, top: 259 } };
 
 export const LETTERS = [dad, dal, qaf, fa, ba, mim, waw].map((l) => ({ ...l, contact: P(l.contact), rise: ISTILAA[l.id] || null }));
 
-// Slot for the owner's recording of each sākin syllable. A missing file plays nothing.
-export const audioSrc = (id) => `/audio/makharij/${id}-sakin.mp3`;
+// The owner's recording of each sākin syllable: drop <id>-sakin.mp3 into ./audio (see the README there).
+// Only files that exist are bundled, so a letter with no recording plays nothing and makes no request.
+const AUDIO = import.meta.glob('./audio/*-sakin.mp3', { eager: true, query: '?url', import: 'default' });
+export const audioSrc = (id) => AUDIO[`./audio/${id}-sakin.mp3`] || null;

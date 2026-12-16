@@ -2,7 +2,7 @@
 // Views register a draw(pose, letter) function; the controller owns the timing.
 import { P, lerp, ease } from './pose';
 
-export function createEngine({ views, onStatus, onPlayLabel }) {
+export function createEngine({ views, onStatus, onPlayLabel, onContact }) {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cur = P({}), letter = null, anim = 0, timer = 0;
   let slow = false, hold = false, atContact = false, playing = false, dead = false;
@@ -35,6 +35,7 @@ export function createEngine({ views, onStatus, onPlayLabel }) {
     await go(P({}), 200);
     await go(letter.contact, 600);
     onStatus('At the makhraj: this is the contact for ' + letter.syl.sakin);
+    onContact?.(letter);
     if (hold) { atContact = true; onPlayLabel('Release'); playing = false; return; }
     await wait(1100);
     onStatus('Back to rest.');

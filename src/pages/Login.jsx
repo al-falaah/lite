@@ -1,6 +1,6 @@
 import { Helmet } from 'react-helmet-async';
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../services/supabase';
 import { toast } from 'sonner';
 import { Loader2, Mail, Lock, Eye, EyeOff, Home } from 'lucide-react';
@@ -8,6 +8,13 @@ import Brand from '../components/common/Brand';
 
 export default function Login() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // Students sent here from a student page (e.g. /student/makharij) go back to it after signing in.
+  // Only /student paths are accepted, so the link can't send anyone off-site.
+  const studentNext = () => {
+    const next = searchParams.get('next') || '';
+    return /^\/student(\/[\w-]+)*$/.test(next) ? next : '/student';
+  };
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -48,7 +55,7 @@ export default function Login() {
 
       if (role === 'student') {
         toast.success('Welcome back!');
-        navigate('/student');
+        navigate(studentNext());
         return;
       }
 
@@ -80,7 +87,7 @@ export default function Login() {
 
       if (studentRecord) {
         toast.success('Welcome back!');
-        navigate('/student');
+        navigate(studentNext());
         return;
       }
 

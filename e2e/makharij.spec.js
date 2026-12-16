@@ -1,0 +1,73 @@
+// Makhārij Explorer: visual parity against e2e/makharij-reference, plus keys and the enrolment gate.
+// Run: npx playwright test   (update references after an approved change: npx playwright test --update-snapshots)
+import { test, expect } from '@playwright/test';
+
+const LETTERS = ['dad', 'dal', 'qaf', 'fa', 'ba', 'mim', 'waw'];
+const LIPS = ['fa', 'ba', 'mim', 'waw']; // second view shows the lips from the front
+
+// Fail on console errors, except Vercel analytics, which only exists on Vercel.
+function watchErrors(page) {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && !/_vercel\/insights/.test(m.text() + (m.location()?.url || ''))) errors.push(m.text());
+  });
+  return errors;
+}
+
+async function openExplorer(page, { hold = true } = {}) {
+  await page.goto('/e2e/makharij');
+  await page.locator('[data-testid=side-view] svg path').first().waitFor({ state: 'attached' }); // drawn
+  await page.evaluate(() => document.fonts.ready);
+  if (hold) {
+    await page.locator('summary[aria-label=Settings]').click();
+    await page.getByLabel('Stop at the makhraj').check();
+    await page.locator('summary[aria-label=Settings]').click();
+  }
+  await page.mouse.move(0, 0);
+}
+
+test.describe('drawings match the references', () => {
+  LETTERS.forEach((id, i) => {
+    test(`${i + 1} ${id}`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await openExplorer(page);
+      await page.keyboard.press(String(i + 1));
+      const n = String(i + 1).padStart(2, '0');
+      const second = LIPS.includes(id) ? 'front' : 'pal';
+      const side = page.locator('[data-testid=side-view] svg');
+      const other = page.locator(`[data-testid=second-view] svg:visible`);
+
+      await expect(side).toHaveScreenshot(`${n}-${id}-side-rest.png`);
+      await expect(other).toHaveScreenshot(`${n}-${id}-${second}-rest.png`);
+
+      await page.keyboard.press('Space');
+      await expect(page.getByRole('button', { name: 'Release' })).toBeVisible();
+      await expect(side).toHaveScreenshot(`${n}-${id}-side-contact.png`);
+      await expect(other).toHaveScreenshot(`${n}-${id}-${second}-contact.png`);
+      await expect(page).toHaveScreenshot(`${n}-${id}-whole-page-contact.png`);
+
+      expect(errors).toEqual([]);
+    });
+  });
+});
+
+test('keys: space plays, L toggles labels, 1–7 pick a letter', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openExplorer(page);
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Release' })).toBeVisible();
+  await page.keyboard.press('l');
+  await expect(page.getByLabel('Show labels')).not.toBeChecked();
+  await page.keyboard.press('L');
+  await expect(page.getByLabel('Show labels')).toBeChecked();
+  await page.keyboard.press('3');
+  await expect(page.getByRole('button', { name: 'Letter ق' }).first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible(); // changing letter returns to rest
+  expect(errors).toEqual([]);
+});
+
+test('logged-out visitors are sent to sign in, then back', async ({ page }) => {
+  await page.goto('/student/makharij');
+  await expect(page).toHaveURL(/\/login\?next=%2Fstudent%2Fmakharij$/);
+});

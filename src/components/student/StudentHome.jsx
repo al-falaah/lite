@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarDays, Video } from 'lucide-react';
 import { PROGRAMS } from '../../config/programs';
 import { datedSchedules, fmtDue } from '../../services/courseItems';
@@ -8,6 +9,20 @@ const CARD = 'rounded-lg border border-[var(--mq-rule)] bg-white';
 const CAPTION = 'text-sm font-medium text-[var(--mq-ink-faint)]';
 const BTN_PRIMARY = 'inline-flex items-center justify-center gap-2 rounded-md bg-[var(--mq-accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--mq-accent-deep)] mashq-focus';
 const BTN_SECONDARY = 'inline-flex items-center justify-center gap-2 rounded-md border border-[var(--mq-rule-strong)] bg-white px-4 py-2 text-sm font-medium text-[var(--mq-ink)] hover:bg-[var(--mq-paper-tint)] mashq-focus';
+
+// Link to the Makhārij Explorer (enrolled students only; the page checks enrolment itself).
+function ExplorerLink({ className = '' }) {
+  return (
+    <Link to="/student/makharij" className={`flex items-center gap-4 ${CARD} p-4 hover:bg-[var(--mq-paper-tint)] mashq-focus ${className}`}>
+      <span className="w-10 flex-none text-center font-arabic text-3xl leading-none text-[var(--mq-accent)]" aria-hidden="true">ض</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-[var(--mq-ink)]">Makhārij Explorer</span>
+        <span className="block text-sm text-[var(--mq-ink-faint)]">See where each letter comes from, drawn from at-Tajwīd al-Muṣawwar.</span>
+      </span>
+      <ArrowRight className="h-4 w-4 flex-none text-[var(--mq-ink-faint)]" />
+    </Link>
+  );
+}
 
 // "1 Hour" → 60, "30 mins" → 30
 const toMinutes = (d) => {
@@ -149,6 +164,7 @@ export default function StudentHome({
             </button>
           </div>
         )}
+        <div className="px-4 pt-5"><ExplorerLink /></div>
       </div>
     );
   }
@@ -260,6 +276,7 @@ export default function StudentHome({
           )}
         </section>
 
+        <ExplorerLink className="lg:col-span-3" />
       </div>
     </div>
   );
