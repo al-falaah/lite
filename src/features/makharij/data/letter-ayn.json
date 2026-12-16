@@ -1,0 +1,92 @@
+{
+ "id": "ayn",
+ "l": "ع",
+ "syl": {
+  "sakin": "أَعْ"
+ },
+ "mk": "Makhraj 3 · the middle of the throat",
+ "pg": "at-Tajwīd al-Muṣawwar p. 99",
+ "second": "none",
+ "arcs": true,
+ "contact": {
+  "jaw": 0,
+  "round": 0,
+  "spread": 0,
+  "velum": 1,
+  "glow": 1,
+  "close": 0,
+  "lipF": 0,
+  "nasal": 0,
+  "t": [
+   [
+    128,
+    306
+   ],
+   [
+    150,
+    296
+   ],
+   [
+    185,
+    288
+   ],
+   [
+    225,
+    285
+   ],
+   [
+    265,
+    290
+   ],
+   [
+    300,
+    305
+   ],
+   [
+    322,
+    335
+   ],
+   [
+    332,
+    372
+   ],
+   [
+    330,
+    400
+   ]
+  ]
+ },
+ "glow": {
+  "x": 358,
+  "y": 384,
+  "rx": 9,
+  "ry": 10
+ },
+ "en": "The middle of the throat, the area of the epiglottis (لِسَانُ المِزْمَار). ع comes first, then ح just above it.",
+ "ar": "وَسَطُ الحَلْقِ: مَنْطِقَةُ لِسَانِ المِزْمَارِ",
+ "jar": "ثُمَّ لِأَقْصَى الْحَلْقِ هَمْزٌ هَاءُ ... ثُمَّ لِوَسْطِهِ فَعَيْنٌ حَاءُ",
+ "jen": "“Then from its middle: ʿayn and ḥā’.”",
+ "ex": [
+  "نَعۡبُدُ",
+  "ٱلۡعَٰلَمِينَ"
+ ],
+ "cf": "ح comes from the same area, just above ع. ء comes from deeper, at the vocal folds.",
+ "sideLabels": [
+  [
+   408,
+   400,
+   360,
+   384,
+   "Epiglottis",
+   "لِسَانُ المِزْمَار"
+  ],
+  [
+   408,
+   300,
+   362,
+   350,
+   "Middle of the throat",
+   "وَسَطُ الحَلْق"
+  ]
+ ]
+}

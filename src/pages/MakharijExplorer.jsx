@@ -6,11 +6,13 @@ import { LETTERS, audioSrc } from '../features/makharij/letters';
 import { createSideView } from '../features/makharij/sideView';
 import { createPalView } from '../features/makharij/palView';
 import { createFrontView } from '../features/makharij/frontView';
+import { createGlottisView } from '../features/makharij/glottisView';
 import { createEngine } from '../features/makharij/engine';
 import '../features/makharij/makharij.css';
 
 // Makhārij Explorer, in the student portal's lesson-reader layout (owner approved redesign, 2026-12-16; light only).
 const letters = LETTERS;
+const SECOND_CAPTION = { pal: 'Roof of the mouth and tongue', front: 'The lips from the front', glottis: 'The vocal folds from above' };
 
 // "Makhraj 8 · the side edge of the tongue" → ["Makhraj 8", "The side edge of the tongue"]
 const splitMk = (mk) => {
@@ -28,6 +30,7 @@ export default function MakharijExplorer() {
   const sideRef = useRef(null);
   const palRef = useRef(null);
   const frontRef = useRef(null);
+  const glottisRef = useRef(null);
   const engineRef = useRef(null);
   const viewsRef = useRef([]);
   const stageRef = useRef(null);
@@ -41,7 +44,7 @@ export default function MakharijExplorer() {
   const [mkNum, mkWhere] = splitMk(letter.mk);
 
   useEffect(() => {
-    const views = [createSideView(sideRef.current), createPalView(palRef.current), createFrontView(frontRef.current)];
+    const views = [createSideView(sideRef.current), createPalView(palRef.current), createFrontView(frontRef.current), createGlottisView(glottisRef.current)];
     viewsRef.current = views;
     const onContact = (l) => { const src = audioSrc(l.id); if (src) new Audio(src).play().catch(() => {}); };
     const engine = createEngine({ views, onStatus: setStatus, onPlayLabel: setPlayLabel, onContact });
@@ -138,17 +141,21 @@ export default function MakharijExplorer() {
             </div>
 
             <section ref={stageRef} className="mkx-stage mt-5 rounded-lg border border-gray-200 bg-white" aria-label="Animation">
-              <div className="grid gap-px bg-gray-100 sm:grid-cols-[1.55fr_1fr]">
+              <div className={`grid gap-px bg-gray-100 ${letter.second === 'none' ? '' : 'sm:grid-cols-[1.55fr_1fr]'}`}>
                 <figure className="m-0 bg-white p-3" data-testid="side-view">
                   <figcaption className="mb-1 text-xs font-medium text-gray-500">Side view</figcaption>
-                  <svg ref={sideRef} viewBox="10 92 570 468" role="img" aria-label="Side view of the mouth and throat" />
+                  <svg ref={sideRef} viewBox="10 92 570 468" role="img" aria-label="Side view of the mouth and throat"
+                    className={letter.second === 'none' ? 'mx-auto max-w-[680px]' : ''} />
                 </figure>
-                <figure className="m-0 bg-white p-3" data-testid="second-view">
-                  <figcaption className="mb-1 text-xs font-medium text-gray-500">{letter.front ? 'The lips from the front' : 'Roof of the mouth and tongue'}</figcaption>
-                  <svg ref={palRef} viewBox="0 -28 360 730" role="img" className={`mx-auto max-w-[300px] ${letter.front ? '!hidden' : ''}`}
+                {/* The book has no second picture for some letters (ع ح غ خ); then the side view stands alone. */}
+                <figure className={`m-0 bg-white p-3 ${letter.second === 'none' ? '!hidden' : ''}`} data-testid="second-view">
+                  <figcaption className="mb-1 text-xs font-medium text-gray-500">{SECOND_CAPTION[letter.second]}</figcaption>
+                  <svg ref={palRef} viewBox="0 -28 360 730" role="img" className={`mx-auto max-w-[300px] ${letter.second === 'pal' ? '' : '!hidden'}`}
                     aria-label="The roof of the mouth and the upper teeth seen from below" />
-                  <svg ref={frontRef} viewBox="0 0 360 330" role="img" className={`mx-auto max-w-[360px] ${letter.front ? '' : '!hidden'}`}
+                  <svg ref={frontRef} viewBox="0 0 360 330" role="img" className={`mx-auto max-w-[360px] ${letter.second === 'front' ? '' : '!hidden'}`}
                     aria-label="The lips seen from the front" />
+                  <svg ref={glottisRef} viewBox="0 0 360 330" role="img" className={`mx-auto max-w-[360px] ${letter.second === 'glottis' ? '' : '!hidden'}`}
+                    aria-label="The vocal folds seen from above" />
                 </figure>
               </div>
               <div className="flex flex-wrap items-center gap-3 border-t border-gray-200 px-4 py-3">

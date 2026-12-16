@@ -144,6 +144,7 @@ export function createSideView(SV) {
   /* istiʿlāʾ (ض ق): an arrow on the back of the tongue showing it rise toward the palate, at contact only.
      The page names it in a note under the title. */
   const rise = el('g', { opacity: 0 }, S);
+  const arcs = el('g', { opacity: 0, fill: 'none', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round' }, S);
   const riseArrow = el('path', { fill: 'none', stroke: '#fff', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, rise);
   [[170, 272], [215, 269], [260, 272]].forEach(([x, y]) => { for (let r = 6; r <= 18; r += 6) el('path', { d: `M${x - r} ${y + r * 0.6} Q${x} ${y - r * 0.5} ${x + r} ${y + r * 0.6}` }, waves); });
 
@@ -157,10 +158,19 @@ export function createSideView(SV) {
     a.textContent = ar;
   };
 
-  function setLetter(id) {
+  function setLetter(id, letter) {
     LG.replaceChildren();
-    SIDE_LABELS[id].forEach((a) => lab(...a));
-    SIDE_LABELS[id].forEach((a) => el('circle', { cx: a[2], cy: a[3], r: 3.5, fill: '#4a3d36' }, LG));
+    const labels = SIDE_LABELS[id] || letter?.sideLabels || [];
+    labels.forEach((a) => lab(...a));
+    labels.forEach((a) => el('circle', { cx: a[2], cy: a[3], r: 3.5, fill: '#4a3d36' }, LG));
+    // The book's sound arcs for the throat letters (al-Muṣawwar pp. 98–100): a dot at the makhraj and
+    // three arcs opening up toward the mouth.
+    arcs.replaceChildren();
+    if (letter?.arcs) {
+      const { x, y } = letter.glow;
+      el('circle', { cx: x, cy: y, r: 2.5, fill: '#fff', stroke: 'none' }, arcs);
+      for (let r = 8; r <= 24; r += 8) el('path', { d: `M${x - r} ${y - r * 0.15} Q${x - r * 0.6} ${y - r * 1.05} ${x + r * 0.15} ${y - r}` }, arcs);
+    }
   }
 
   function draw(p, letter) {
@@ -203,6 +213,7 @@ export function createSideView(SV) {
       riseArrow.setAttribute('d', `M${x} ${tip + 44} L${x} ${tip} M${x - 8} ${tip + 9} L${x} ${tip} L${x + 8} ${tip + 9}`);
     }
     rise.setAttribute('opacity', letter.rise ? p.glow.toFixed(3) : 0);
+    arcs.setAttribute('opacity', letter.arcs ? p.glow.toFixed(3) : 0);
   }
 
   const showLabels = (on) => { LG.style.display = on ? '' : 'none'; };

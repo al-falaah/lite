@@ -3,7 +3,8 @@ import shapes from './data/shapes.json';
 
 export const { REST, BOTTOM, TEETH_ROW, SIDE_LABELS, PAL_LABELS, FCAP } = shapes;
 
-export const base = { t: REST, jaw: 0, round: 0, spread: 0, velum: 1, glow: 0, close: 0, lipF: 0, nasal: 0 };
+// glottis: 0 = vocal folds apart (rest), 1 = closed together (ء); ه is partly open (al-Muṣawwar p. 98).
+export const base = { t: REST, jaw: 0, round: 0, spread: 0, velum: 1, glow: 0, close: 0, lipF: 0, nasal: 0, glottis: 0 };
 export const P = (o) => Object.assign({}, base, o);
 
 export const lerp = (a, b, t) => ({
@@ -16,6 +17,7 @@ export const lerp = (a, b, t) => ({
   close: a.close + (b.close - a.close) * t,
   lipF: a.lipF + (b.lipF - a.lipF) * t,
   nasal: a.nasal + (b.nasal - a.nasal) * t,
+  glottis: a.glottis + (b.glottis - a.glottis) * t,
 });
 
 export const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2);

@@ -2,8 +2,12 @@
 // Run: npx playwright test   (update references after an approved change: npx playwright test --update-snapshots)
 import { test, expect } from '@playwright/test';
 
-const LETTERS = ['dad', 'dal', 'qaf', 'fa', 'ba', 'mim', 'waw'];
-const LIPS = ['fa', 'ba', 'mim', 'waw']; // second view shows the lips from the front
+// [id, letter, second picture]. Order = the explorer's list (keys 1–7 reach the first seven).
+const LETTERS = [
+  ['dad', 'ض', 'pal'], ['dal', 'د', 'pal'], ['qaf', 'ق', 'pal'], ['fa', 'ف', 'front'], ['ba', 'ب', 'front'],
+  ['mim', 'م', 'front'], ['waw', 'و', 'front'],
+  ['hamza', 'ء', 'glottis'], ['ha', 'ه', 'glottis'], ['ayn', 'ع', null], ['hha', 'ح', null], ['ghayn', 'غ', null], ['kha', 'خ', null],
+];
 
 // Fail on console errors, except Vercel analytics, which only exists on Vercel.
 function watchErrors(page) {
@@ -29,23 +33,24 @@ async function openExplorer(page, { hold = true } = {}) {
 }
 
 test.describe('drawings match the references', () => {
-  LETTERS.forEach((id, i) => {
+  LETTERS.forEach(([id, letter, second], i) => {
     test(`${i + 1} ${id}`, async ({ page }) => {
       const errors = watchErrors(page);
       await openExplorer(page);
-      await page.keyboard.press(String(i + 1));
+      if (i < 7) await page.keyboard.press(String(i + 1));
+      else { await page.locator('aside').getByRole('button', { name: 'Letter ' + letter }).click(); await page.mouse.move(0, 0); }
       const n = String(i + 1).padStart(2, '0');
-      const second = LIPS.includes(id) ? 'front' : 'pal';
       const side = page.locator('[data-testid=side-view] svg');
       const other = page.locator(`[data-testid=second-view] svg:visible`);
 
       await expect(side).toHaveScreenshot(`${n}-${id}-side-rest.png`);
-      await expect(other).toHaveScreenshot(`${n}-${id}-${second}-rest.png`);
+      if (second) await expect(other).toHaveScreenshot(`${n}-${id}-${second}-rest.png`);
+      else await expect(page.locator('[data-testid=second-view]')).toBeHidden();
 
       await page.keyboard.press('Space');
       await expect(page.getByRole('button', { name: 'Release' })).toBeVisible();
       await expect(side).toHaveScreenshot(`${n}-${id}-side-contact.png`);
-      await expect(other).toHaveScreenshot(`${n}-${id}-${second}-contact.png`);
+      if (second) await expect(other).toHaveScreenshot(`${n}-${id}-${second}-contact.png`);
       await expect(page).toHaveScreenshot(`${n}-${id}-whole-page-contact.png`);
 
       expect(errors).toEqual([]);

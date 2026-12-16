@@ -146,7 +146,7 @@ export function createPalView(PV) {
 
   function setLetter(id) {
     PL.replaceChildren();
-    PAL_LABELS[id].filter(([, , s]) => !/tongue/.test(s)).forEach(([x, y, s]) => pt(x, y, s));
+    (PAL_LABELS[id] || []).filter(([, , s]) => !/tongue/.test(s)).forEach(([x, y, s]) => pt(x, y, s));
     if (TONGUE_LABELS[id]) tongueLabel(...TONGUE_LABELS[id]);
   }
 

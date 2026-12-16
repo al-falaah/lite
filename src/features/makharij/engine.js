@@ -47,7 +47,7 @@ export function createEngine({ views, onStatus, onPlayLabel, onContact }) {
     cancelAnimationFrame(anim); clearTimeout(timer);
     letter = l; atContact = false; playing = false;
     onPlayLabel('Play'); onStatus('Press Play to see this letter move to its makhraj.');
-    views.forEach((v) => v.setLetter(l.id));
+    views.forEach((v) => v.setLetter(l.id, l));
     draw(P({}));
   }
 
