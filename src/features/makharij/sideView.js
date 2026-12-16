@@ -41,20 +41,28 @@ export function createSideView(SV) {
   /* head and neck, without the lips (they move, see below) */
   el('path', { d: B([[98, 80], [180, 60], [260, 100], [310, 170], [337, 190], [353, 213], [367, 240], [373, 270], [380, 310], [387, 343], [400, 437], [410, 503], [417, 537], [420, 580], [262, 580], [260, 530], [252, 495], [236, 472], [205, 461], [175, 456], [140, 453], [110, 447], [90, 433], [82, 417], [80, 400], [83, 380], [88, 362], [104, 352], [113, 335], [113, 300], [110, 262], [100, 230], [75, 223], [67, 217], [47, 213], [35, 207], [25, 193], [22, 180], [24, 167], [33, 153], [45, 140], [63, 120], [82, 100]]), fill: skin, stroke: skinS, 'stroke-width': 1.5 }, S);
   /* nasal passage, running back over the palate and down the back of the throat */
-  el('path', { d: B([[90, 205], [133, 198], [180, 201], [230, 210], [280, 220], [320, 237], [347, 260], [362, 287], [368, 313], [358, 312], [350, 282], [330, 258], [300, 240], [283, 232], [247, 223], [180, 213], [133, 204], [96, 211]]), fill: nasal, stroke: mucosa, 'stroke-width': 1.5 }, S);
+  el('path', { d: B([[90, 205], [133, 198], [180, 201], [230, 210], [280, 220], [320, 237], [347, 260], [362, 287], [368, 313], [358, 312], [350, 282], [330, 258], [300, 240], [283, 232], [247, 223], [180, 213], [133, 204], [96, 211]]), fill: nasal, stroke: mucosa, 'stroke-width': 1.5, 'data-part': 'nasal' }, S);
   /* mouth and throat (air) */
-  el('path', { d: 'M112 292 L121 266 C140 248 165 233 190 230 C220 228 260 236 290 247 C325 258 352 280 362 318 C368 350 371 400 369 440 L352 470 L330 470 L328 404 L300 404 L240 380 L160 350 L126 322 Z', fill: cavity }, S);
+  el('path', { d: 'M112 292 L121 266 C140 248 165 233 190 230 C220 228 260 236 290 247 C325 258 352 280 362 318 C368 350 371 400 369 440 L352 470 L330 470 L328 404 L300 404 L240 380 L160 350 L126 322 Z', fill: cavity, 'data-part': 'cavity' }, S);
   el('path', { d: 'M345 228 C366 250 372 290 373 330 C374 390 376 440 377 468', fill: 'none', stroke: '#9a7bc4', 'stroke-width': 12, 'stroke-linecap': 'round', opacity: 0.85 }, S);
   /* below the tongue: floor of the mouth, hyoid, epiglottis, larynx, windpipe and oesophagus */
-  el('path', { d: 'M158 392 C195 396 228 402 254 414 L252 440 C222 442 190 440 158 434 Z', fill: '#e48f96', stroke: '#c4707a', 'stroke-width': 1 }, S);
-  for (const y of [404, 414, 424]) el('path', { d: `M164 ${y} C200 ${y + 2} 228 ${y + 6} 250 ${y + 14}`, fill: 'none', stroke: '#c4707a', 'stroke-width': 0.8, opacity: 0.6 }, S);
+  el('path', { d: 'M158 392 C195 396 228 402 254 414 L253 426 C222 418 190 413 158 412 Z', fill: '#e48f96', stroke: '#c4707a', 'stroke-width': 1 }, S);
+  for (const y of [399, 405]) el('path', { d: `M164 ${y} C200 ${y + 2} 228 ${y + 6} 250 ${y + 13}`, fill: 'none', stroke: '#c4707a', 'stroke-width': 0.8, opacity: 0.6 }, S);
+  el('path', { d: 'M158 412 C190 413 222 418 253 426 L252 440 C222 442 190 440 158 434 Z', fill: '#eda5ae', stroke: '#c4707a', 'stroke-width': 1 }, S);
+  for (const x of [175, 195, 215, 235]) el('path', { d: `M${x} ${416 + (x - 158) * 0.08} q3 6 0 ${16 - (x - 158) * 0.04}`, fill: 'none', stroke: '#e48f96', 'stroke-width': 1, opacity: 0.8 }, S);
   el('path', { d: 'M352 410 C338 440 318 470 300 505 L300 580 L368 580 L368 470 C368 440 369 420 368 400 Z', fill: '#e48f96', stroke: '#c4707a', 'stroke-width': 1 }, S);
   el('path', { d: 'M368 474 C372 468 382 468 386 474 L394 580 L368 580 Z', fill: '#d27a86', stroke: '#c4707a', 'stroke-width': 1 }, S);
   el('path', { d: 'M262 430 L330 418 C318 440 306 465 296 492 L282 488 C276 470 270 450 262 430 Z', fill: 'url(#mkx-bone)', stroke: '#cdb06a', 'stroke-width': 1 }, S);
+  el('path', { d: 'M256 438 L266 436 L274 580 L262 580 Z', fill: '#eda5ae', stroke: '#c4707a', 'stroke-width': 0.8 }, S);
   el('path', { d: 'M250 420 C255 412 272 410 277 416 C274 424 266 426 262 432 C262 440 254 444 249 438 C246 430 246 425 250 420 Z', fill: '#efdfc0', stroke: '#cdb06a', 'stroke-width': 1 }, S);
   el('path', { d: 'M282 488 L300 494 L306 580 L274 580 Z', fill: '#f0d9a0', stroke: '#cdb06a', 'stroke-width': 1 }, S);
   for (let y = 500; y < 580; y += 12) el('line', { x1: 278, y1: y, x2: 302, y2: y, stroke: '#cdb06a', 'stroke-width': 1.2 }, S);
-  el('path', { d: 'M362 372 C366 380 362 395 352 410 C340 430 322 460 300 500 L292 497 C312 458 330 425 344 402 C352 388 355 378 362 372 Z', fill: '#f3dfa0', stroke: '#cdb06a', 'stroke-width': 1 }, S);
+  const epi = 'M362 372 C366 380 362 395 352 410 C340 430 322 460 300 500 L292 497 C312 458 330 425 344 402 C352 388 355 378 362 372 Z';
+  el('path', { d: epi, fill: '#eda5ae', stroke: '#eda5ae', 'stroke-width': 6, 'stroke-linejoin': 'round' }, S);
+  el('path', { d: epi, fill: '#f3dfa0', stroke: '#cdb06a', 'stroke-width': 1 }, S);
+  /* vocal folds, seen as pale bulges inside the larynx */
+  el('ellipse', { cx: 361, cy: 468, rx: 4, ry: 10, fill: '#f0b3bd', opacity: 0.45 }, S);
+  el('ellipse', { cx: 359, cy: 498, rx: 3, ry: 7, fill: '#f0b3bd', opacity: 0.35 }, S);
   /* upper jaw and hard palate (bone), with its lining */
   el('path', { d: B([[95, 210], [133, 204], [180, 213], [247, 223], [283, 232], [286, 239], [260, 236], [213, 230], [190, 228], [167, 232], [150, 240], [135, 252], [121, 264], [112, 262], [108, 250], [102, 230], [97, 215]]), fill: 'url(#mkx-bone)', stroke: '#cdb06a', 'stroke-width': 1 }, S);
   el('path', { d: 'M121 266 C135 254 150 243 170 236 C190 231 215 232 240 237 C262 239 276 240 288 242', fill: 'none', stroke: mucosa, 'stroke-width': 3 }, S);
@@ -80,7 +88,9 @@ export function createSideView(SV) {
   ROW.forEach(([k, cx, w, h]) => crown(k, cx, w, UE - h, UE, S));
   /* scalloped gum over the necks of the teeth */
   el('path', { d: 'M110 ' + (UE - ROW[0][3] - 5) + ' L110 ' + (UE - ROW[0][3] + 1) + ' Q116 ' + (UE - ROW[0][3] - 4) + ' 120.5 ' + (UE - ROW[0][3] + 2) + ' ' + ROW.map(([, cx, w, h]) => `L${cx - w / 2} ${UE - h + 2} Q${cx} ${UE - h - 3} ${cx + w / 2} ${UE - h + 2}`).join(' ') + ` L${ROW.at(-1)[1] + ROW.at(-1)[2] / 2} ${UE - ROW.at(-1)[3] - 5} Q200 ${UE - 20} 110 ${UE - ROW[0][3] - 6} Z`, fill: '#e88c9c', stroke: '#c95d70', 'stroke-width': 1 }, S);
-  const velum = el('path', { fill: 'none', stroke: '#e48b99', 'stroke-width': 14, 'stroke-linecap': 'round' }, S);
+  const velumG = el('g', {}, S);
+  const velum = el('path', { fill: 'none', stroke: '#eda5ae', 'stroke-width': 16, 'stroke-linecap': 'round' }, velumG);
+  const velumCore = el('path', { fill: 'none', stroke: '#c95d70', 'stroke-width': 7, 'stroke-linecap': 'round' }, velumG);
   el('path', { d: 'M120 262 C121.5 270 121 277 119 284 L113.5 285 C111.5 278 110.5 270 112 262 Z', fill: 'url(#mkx-toothSide)', stroke: '#c9b99c', 'stroke-width': 1 }, S);
 
   /* lower jaw: bone, tooth and lip move together */
@@ -103,6 +113,16 @@ export function createSideView(SV) {
   }
   for (let y = 300; y < 400; y += 22) el('path', { d: `M120 ${y} C200 ${y - 10} 280 ${y + 4} 340 ${y + 20}`, stroke: '#c4545c', opacity: 0.4 }, fib);
 
+  /* the base of the tongue: drawn after the moving tongue, its top edge sits 1 unit inside the tongue's
+     underside (which only moves with the jaw), so tongue and base read as one body down to the floor */
+  const baseTop = BOTTOM.slice(1, -1).reverse().map(([x, y]) => [x, y - 1]); // from under the tip's back, not the tip
+  const baseD = 'M' + baseTop.map((q) => q.join(' ')).join(' L') + ' L340 398 C346 404 340 414 322 416 L278 414 L254 412 C228 402 195 396 166 393 L164 373 L158 350 Z';
+  el('path', { d: baseD }, el('clipPath', { id: 'mkx-bclip' }, defs));
+  const base = el('g', {}, S);
+  el('path', { d: baseD, fill: tongueC }, base);
+  const baseFib = el('g', { 'clip-path': 'url(#mkx-bclip)', fill: 'none', stroke: '#ef9aa0', 'stroke-width': 1.2, opacity: 0.45 }, base);
+  for (let i = 0; i < 7; i++) { const a = -0.25 - i * 0.22; el('path', { d: `M168 392 q${Math.cos(a) * 60} ${Math.sin(a) * 30} ${Math.cos(a) * 150} ${Math.sin(a) * 60}` }, baseFib); }
+  el('path', { d: 'M340 398 C346 404 340 414 322 416 L278 414', fill: 'none', stroke: tongueS, 'stroke-width': 1.5 }, base);
   const upLip = el('path', { fill: skin }, S);
   const upLipEdge = el('path', { fill: 'none', stroke: skinS, 'stroke-width': 1.5 }, S);
   const glow = el('ellipse', { fill: hi, opacity: 0, filter: 'url(#mkx-blur)' }, S);
@@ -156,7 +176,8 @@ export function createSideView(SV) {
     qafWaves.setAttribute('opacity', letter.id === 'qaf' ? p.glow.toFixed(3) : 0);
     const tip = p.velum;
     const dw = 1 - tip; // 0 = raised against the throat wall (book p. 107), 1 = lowered for the nose
-    velum.setAttribute('d', `M284 239 C${320 - 15 * dw} ${248 + 7 * dw} ${352 - 30 * dw} ${262 + 18 * dw} ${358 - 34 * dw} ${312 + 14 * dw}`);
+    const vd = `M284 239 C${320 - 15 * dw} ${248 + 7 * dw} ${352 - 30 * dw} ${262 + 18 * dw} ${358 - 34 * dw} ${312 + 14 * dw}`;
+    velum.setAttribute('d', vd); velumCore.setAttribute('d', vd);
     const g = letter.glow;
     for (const e of [glow, glowRing]) { e.setAttribute('cx', g.x); e.setAttribute('cy', g.y); e.setAttribute('rx', g.rx); e.setAttribute('ry', g.ry); }
     glow.setAttribute('opacity', (p.glow * 0.45).toFixed(3));
