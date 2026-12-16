@@ -21,7 +21,7 @@ const openCurve = (pts) => {
   return d;
 };
 
-const skin = '#f3d6c1', skinS = '#d9b79e', cavity = '#fbe7ea', nasal = '#fbe7ea', mucosa = '#e9b8c0';
+const skin = '#f3d6c1', skinS = '#d9b79e', cavity = '#8e3442', nasal = '#a8404e' /* dark air spaces, as in the book (owner approved, 2026-12-16) */, mucosa = '#e9b8c0';
 const tongueC = '#dc6a70', tongueS = '#a9424c', hi = '#7a2e39';
 
 export function createSideView(SV) {
