@@ -10,6 +10,7 @@ const LETTERS = [
   ['kaf', 'ك', 'pal'], ['jim', 'ج', 'pal'], ['shin', 'ش', 'pal'], ['ya', 'ي', 'pal'],
   ['lam', 'ل', 'pal'], ['nun', 'ن', 'pal'], ['ra', 'ر', 'pal'], ['tah', 'ط', 'pal'], ['ta', 'ت', 'pal'],
   ['sad', 'ص', null], ['sin', 'س', null], ['zay', 'ز', null], ['zah', 'ظ', 'pal'], ['dhal', 'ذ', 'pal'], ['tha', 'ث', 'pal'],
+  ['alif', 'ا', 'glottis'], ['madd-waw', 'و, madd', 'glottis'], ['madd-ya', 'ي, madd', 'glottis'],
 ];
 
 // Fail on console errors, except Vercel analytics, which only exists on Vercel.
@@ -41,7 +42,7 @@ test.describe('drawings match the references', () => {
       const errors = watchErrors(page);
       await openExplorer(page);
       if (i < 7) await page.keyboard.press(String(i + 1));
-      else { await page.locator('aside').getByRole('button', { name: 'Letter ' + letter }).click(); await page.mouse.move(0, 0); }
+      else { await page.locator('aside').getByRole('button', { name: 'Letter ' + letter, exact: true }).click(); await page.mouse.move(0, 0); }
       const n = String(i + 1).padStart(2, '0');
       const side = page.locator('[data-testid=side-view] svg');
       const other = page.locator(`[data-testid=second-view] svg:visible`);

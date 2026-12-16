@@ -1,6 +1,7 @@
 // Letters in key order (1–7 first). The first seven come from the handover JSON files; the rest are
 // drawn from at-Tajwīd al-Muṣawwar in batches (owner, 2026-12-16). Batch 1, the throat: pp. 98–100.
 // Batch 2, the back and middle of the tongue: pp. 102–106. Batch 3, the tip of the tongue: pp. 109–118.
+// Batch 4, the madd letters from al-jawf: pp. 89–96.
 import dad from './data/letter-dad.json';
 import dal from './data/letter-dal.json';
 import qaf from './data/letter-qaf.json';
@@ -29,6 +30,9 @@ import zay from './data/letter-zay.json';
 import zah from './data/letter-zah.json';
 import dhal from './data/letter-dhal.json';
 import tha from './data/letter-tha.json';
+import alif from './data/letter-alif.json';
+import maddWaw from './data/letter-madd-waw.json';
+import maddYa from './data/letter-madd-ya.json';
 import { P } from './pose';
 
 // Letters of istiʿlāʾ (خص ضغط قظ): the back of the tongue rises toward the palate. Drawn for ض ق غ خ ط ص ظ.
@@ -38,7 +42,7 @@ const ISTILAA = { dad: { x: 302, top: 284 }, qaf: { x: 292, top: 259 }, ghayn: {
 
 // second: which picture sits beside the side view: the palate and tongue, the lips from the front,
 // the vocal folds from above, or none (the book has no second picture for that letter).
-export const LETTERS = [dad, dal, qaf, fa, ba, mim, waw, hamza, ha, ayn, hha, ghayn, kha, kaf, jim, shin, ya, lam, nun, ra, tah, ta, sad, sin, zay, zah, dhal, tha].map((l) => ({
+export const LETTERS = [dad, dal, qaf, fa, ba, mim, waw, hamza, ha, ayn, hha, ghayn, kha, kaf, jim, shin, ya, lam, nun, ra, tah, ta, sad, sin, zay, zah, dhal, tha, alif, maddWaw, maddYa].map((l) => ({
   ...l, contact: P(l.contact), rise: ISTILAA[l.id] || null, second: l.second || (l.front ? 'front' : 'pal'),
 }));
 

@@ -79,14 +79,14 @@ export default function MakharijExplorer() {
     const [num, where] = splitMk(l.mk);
     if (compact) {
       return (
-        <button key={l.id} onClick={() => setIndex(i)} aria-pressed={active} aria-label={'Letter ' + l.l}
+        <button key={l.id} onClick={() => setIndex(i)} aria-pressed={active} aria-label={'Letter ' + l.l + (l.jawf && l.id !== 'alif' ? ', madd' : '')}
           className={`shrink-0 rounded-md px-3 py-1.5 font-arabic text-2xl leading-none ${active ? 'bg-white text-wine-700 shadow-sm ring-1 ring-gray-200' : 'text-gray-600 hover:bg-white/70'}`}>
           {l.l}
         </button>
       );
     }
     return (
-      <button key={l.id} onClick={() => setIndex(i)} aria-pressed={active} aria-label={'Letter ' + l.l}
+      <button key={l.id} onClick={() => setIndex(i)} aria-pressed={active} aria-label={'Letter ' + l.l + (l.jawf && l.id !== 'alif' ? ', madd' : '')}
         className={`flex w-full items-center gap-3 rounded-md px-2 py-2 text-left ${active ? 'bg-white shadow-sm ring-1 ring-gray-200' : 'text-gray-600 hover:bg-white/70'}`}>
         <span className={`w-8 shrink-0 text-center font-arabic text-2xl leading-none ${active ? 'text-wine-700' : ''}`}>{l.l}</span>
         <span className="min-w-0">
