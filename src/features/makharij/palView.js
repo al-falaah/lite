@@ -120,6 +120,10 @@ export function createPalView(PV) {
     dal: { _: grp(band(-1, 0, 1, press, 14), band(1, 0, 1, press, 14), onEdge(press, 40, 'mkx-ttip', 0.9)) },
     // ق: أقصى اللسان, just in front of the fade (the prototype's ellipse sat in the faded part).
     qaf: { _: grp(el('rect', { x: 120, y: backY + 6, width: 120, height: 22, rx: 11, fill: press, opacity: 0.85 }), el('ellipse', { cx: 180, cy: AQSA + 8, rx: 60, ry: 16, fill: press, opacity: 0.85 })) },
+    // ك (p. 102): where the soft palate meets the bony palate, and the back of the tongue a little forward of ق.
+    kaf: { _: grp(el('rect', { x: 120, y: backY - 11, width: 120, height: 22, rx: 11, fill: press, opacity: 0.85 }), el('ellipse', { cx: 180, cy: AQSA - 24, rx: 62, ry: 16, fill: press, opacity: 0.85 })) },
+    // ج ش ي (pp. 103–106): the middle of the palate and the middle of the tongue.
+    mid: { _: grp(el('ellipse', { cx: 180, cy: 184, rx: 40, ry: 30, fill: press, opacity: 0.85 }), el('ellipse', { cx: 180, cy: TY + 125, rx: 44, ry: 34, fill: press, opacity: 0.85 })) },
   };
   const PL = el('g', { 'font-family': 'Hanken Grotesk, sans-serif', 'font-size': 14, 'font-weight': 600, fill: '#4a3d36', 'text-anchor': 'middle' }, PV);
   const pt = (x, y, s) => { const t = el('text', { x, y }, PL); t.textContent = s; };
@@ -142,12 +146,15 @@ export function createPalView(PV) {
     dad: [['Side edge', 'of the tongue'], TY + 36, [268, TY + 112]],
     dal: [['Tip of', 'the tongue'], TY + 14, [214, TY + 38]],
     qaf: [['Back of', 'the tongue'], AQSA - 30, [232, AQSA + 8]],
+    kaf: [['Back of', 'the tongue'], AQSA - 34, [236, AQSA - 24]],
+    mid: [['Middle of', 'the tongue'], TY + 70, [218, TY + 125]],
   };
 
-  function setLetter(id) {
+  function setLetter(id, letter) {
     PL.replaceChildren();
-    (PAL_LABELS[id] || []).filter(([, , s]) => !/tongue/.test(s)).forEach(([x, y, s]) => pt(x, y, s));
-    if (TONGUE_LABELS[id]) tongueLabel(...TONGUE_LABELS[id]);
+    (PAL_LABELS[id] || letter?.palLabels || []).filter(([, , s]) => !/tongue/.test(s)).forEach(([x, y, s]) => pt(x, y, s));
+    const tl = TONGUE_LABELS[id] || TONGUE_LABELS[letter?.zones];
+    if (tl) tongueLabel(...tl);
   }
 
   function draw(p, letter) {

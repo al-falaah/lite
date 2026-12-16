@@ -166,7 +166,12 @@ export function createSideView(SV) {
     // The book's sound arcs for the throat letters (al-Muṣawwar pp. 98–100): a dot at the makhraj and
     // three arcs opening up toward the mouth.
     arcs.replaceChildren();
-    if (letter?.arcs) {
+    if (letter?.arcs && typeof letter.arcs === 'object') {
+      // On the palate (pp. 102–105): the dot sits on the palate and the arcs open down and forward into the mouth.
+      const { x, y } = letter.arcs;
+      el('circle', { cx: x, cy: y, r: 2.5, fill: '#fff', stroke: 'none' }, arcs);
+      for (let r = 10; r <= 30; r += 10) el('path', { d: `M${x - r} ${y - r * 0.1} A${r} ${r} 0 0 0 ${x - r * 0.1} ${y + r}` }, arcs);
+    } else if (letter?.arcs) {
       const { x, y } = letter.glow;
       el('circle', { cx: x, cy: y, r: 2.5, fill: '#fff', stroke: 'none' }, arcs);
       for (let r = 8; r <= 24; r += 8) el('path', { d: `M${x - r} ${y - r * 0.15} Q${x - r * 0.6} ${y - r * 1.05} ${x + r * 0.15} ${y - r}` }, arcs);

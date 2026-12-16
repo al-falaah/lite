@@ -1,0 +1,102 @@
+{
+ "id": "shin",
+ "l": "ش",
+ "syl": {
+  "sakin": "أَشْ"
+ },
+ "mk": "Makhraj 7 · the middle of the tongue",
+ "pg": "at-Tajwīd al-Muṣawwar pp. 104, 106",
+ "zones": "mid",
+ "contact": {
+  "t": [
+   [
+    128,
+    302
+   ],
+   [
+    150,
+    273
+   ],
+   [
+    185,
+    240
+   ],
+   [
+    225,
+    243
+   ],
+   [
+    262,
+    259
+   ],
+   [
+    300,
+    289
+   ],
+   [
+    322,
+    334
+   ],
+   [
+    332,
+    372
+   ],
+   [
+    330,
+    400
+   ]
+  ],
+  "jaw": 4,
+  "round": 0,
+  "spread": 0,
+  "velum": 1,
+  "glow": 1,
+  "close": 0,
+  "lipF": 0,
+  "nasal": 0
+ },
+ "glow": {
+  "x": 205,
+  "y": 236,
+  "rx": 26,
+  "ry": 8
+ },
+ "arcs": {
+  "x": 232,
+  "y": 238
+ },
+ "en": "The middle of the tongue rises toward the middle of the palate, leaving a narrow gap.",
+ "ar": "مِنْ وَسَطِ اللِّسَانِ مَعَ وَسَطِ الْحَنَكِ الْأَعْلَى",
+ "jar": "أَسْفَلُ وَالْوَسْطُ فَجِيمُ الشِّينُ يَا",
+ "jen": "“…and from the middle: ج ش ي.”",
+ "ex": [
+  "نَشۡرَحۡ",
+  "يَشۡكُرۡ"
+ ],
+ "cf": "ج comes from the same place with the tongue closed on the palate; ي with a wider gap (p. 106).",
+ "sideLabels": [
+  [
+   408,
+   196,
+   205,
+   233,
+   "Middle of the palate",
+   "وَسَطُ الحَنَكِ الأَعْلَى"
+  ],
+  [
+   408,
+   286,
+   205,
+   255,
+   "Middle of the tongue",
+   "وَسَطُ اللِّسَان"
+  ]
+ ],
+ "palLabels": [
+  [
+   180,
+   142,
+   "Middle of the palate"
+  ]
+ ]
+}
