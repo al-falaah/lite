@@ -5,12 +5,12 @@ import { ArrowLeft, Settings } from 'lucide-react';
 import { LETTERS } from '../features/makharij/letters';
 import { createSideView } from '../features/makharij/sideView';
 import { createPalView } from '../features/makharij/palView';
+import { createFrontView } from '../features/makharij/frontView';
 import { createEngine } from '../features/makharij/engine';
 import '../features/makharij/makharij.css';
 
 // Makhārij Explorer, in the student portal's lesson-reader layout (owner approved redesign, 2026-12-16; light only).
-const ENABLED = ['dad'];
-const letters = LETTERS.filter((l) => ENABLED.includes(l.id));
+const letters = LETTERS;
 
 // "Makhraj 8 · the side edge of the tongue" → ["Makhraj 8", "The side edge of the tongue"]
 const splitMk = (mk) => {
@@ -19,11 +19,15 @@ const splitMk = (mk) => {
   return [num, where.charAt(0).toUpperCase() + where.slice(1)];
 };
 
+// "TMP textbook p. 34 · at-Tajwīd al-Muṣawwar p. 116" → "at-Tajwīd al-Muṣawwar p. 116"
+const bookRef = (pg) => pg.split(' · ').find((x) => x.startsWith('at-Tajwīd')) || '';
+
 export default function MakharijExplorer() {
   const navigate = useNavigate();
   const location = useLocation();
   const sideRef = useRef(null);
   const palRef = useRef(null);
+  const frontRef = useRef(null);
   const engineRef = useRef(null);
   const viewsRef = useRef([]);
   const stageRef = useRef(null);
@@ -37,7 +41,7 @@ export default function MakharijExplorer() {
   const [mkNum, mkWhere] = splitMk(letter.mk);
 
   useEffect(() => {
-    const views = [createSideView(sideRef.current), createPalView(palRef.current)];
+    const views = [createSideView(sideRef.current), createPalView(palRef.current), createFrontView(frontRef.current)];
     viewsRef.current = views;
     const engine = createEngine({ views, onStatus: setStatus, onPlayLabel: setPlayLabel });
     engineRef.current = engine;
@@ -122,6 +126,12 @@ export default function MakharijExplorer() {
                 <p className="text-sm font-medium text-wine-700">{mkNum}</p>
                 <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{mkWhere}</h1>
                 <p className="mt-1 text-sm text-gray-500">{letter.pg}</p>
+                {letter.rise && (
+                  <p className="mt-2 inline-flex items-center gap-2 rounded-md bg-wine-50 px-2.5 py-1 text-sm text-wine-700">
+                    <span className="font-arabic" dir="rtl">اسْتِعْلَاء</span>
+                    <span>Istiʿlāʾ letter: the back of the tongue rises toward the palate, so {letter.l} is heavy.</span>
+                  </p>
+                )}
               </div>
               <p className="shrink-0 font-arabic text-4xl leading-none text-gray-900 sm:text-5xl" dir="rtl">{letter.syl.sakin}</p>
             </div>
@@ -133,11 +143,14 @@ export default function MakharijExplorer() {
                   <svg ref={sideRef} viewBox="10 92 570 468" role="img" aria-label="Side view of the mouth and throat" />
                 </figure>
                 <figure className="m-0 bg-white p-3" data-testid="second-view">
-                  <figcaption className="mb-1 text-xs font-medium text-gray-500">Roof of the mouth and tongue</figcaption>
-                  <svg ref={palRef} viewBox="0 -28 360 730" role="img" className="mx-auto max-w-[300px]"
+                  <figcaption className="mb-1 text-xs font-medium text-gray-500">{letter.front ? 'The lips from the front' : 'Roof of the mouth and tongue'}</figcaption>
+                  <svg ref={palRef} viewBox="0 -28 360 730" role="img" className={`mx-auto max-w-[300px] ${letter.front ? '!hidden' : ''}`}
                     aria-label="The roof of the mouth and the upper teeth seen from below" />
+                  <svg ref={frontRef} viewBox="0 0 360 330" role="img" className={`mx-auto max-w-[360px] ${letter.front ? '' : '!hidden'}`}
+                    aria-label="The lips seen from the front" />
                 </figure>
               </div>
+              <p className="border-t border-gray-100 px-4 py-2 text-xs text-gray-500">Drawn from {bookRef(letter.pg)}</p>
               <div className="flex flex-wrap items-center gap-3 border-t border-gray-200 px-4 py-3">
                 <button onClick={() => engineRef.current.play()}
                   className="min-w-[96px] rounded-md bg-wine-700 px-4 py-2 text-sm font-medium text-white hover:bg-wine-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wine-700">

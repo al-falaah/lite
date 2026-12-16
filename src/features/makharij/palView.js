@@ -75,6 +75,7 @@ export function createPalView(PV) {
   const DADNA = TY + 71.8, AQSA = TY + 212.7; // أدنى الحافة and أقصى الحافة: where the side edge starts and ends
   el('path', { d: TP, fill: 'black' }, el('clipPath', { id: 'mkx-ttop' }, PD));
   el('rect', { x: 0, y: TY, width: 360, height: DADNA - TY }, el('clipPath', { id: 'mkx-tfront' }, PD));
+  el('rect', { x: 0, y: TY, width: 360, height: 52 }, el('clipPath', { id: 'mkx-ttip' }, PD)); // د: the tip only
   el('rect', { x: 0, y: DADNA, width: 360, height: AQSA - DADNA }, el('clipPath', { id: 'mkx-tsides' }, PD));
   const fadeG = el('linearGradient', { id: 'mkx-tfadeg', x1: 0, y1: TY + 228, x2: 0, y2: TY + 270, gradientUnits: 'userSpaceOnUse' }, PD);
   el('stop', { offset: 0, 'stop-color': '#fff' }, fadeG);
@@ -115,8 +116,10 @@ export function createPalView(PV) {
   // ض is shown from both sides only (owner, 2026-12-15); the page notes that one side alone is also correct.
   const ZONES = {
     dad: { _: grp(front(), onEdge(touch, 50, 'mkx-tfront', 0.95), band(-1, 3, 7, press, 16), band(1, 3, 7, press, 16), onEdge(press, 40, 'mkx-tsides', 0.9)) },
-    dal: { _: grp(band(-1, 0, 1, press, 14), band(1, 0, 1, press, 14), el('ellipse', { cx: 180, cy: TY + 22, rx: 24, ry: 12, fill: press, opacity: 0.85 })) },
-    qaf: { _: grp(el('rect', { x: 120, y: backY + 6, width: 120, height: 22, rx: 11, fill: press, opacity: 0.85 }), el('ellipse', { cx: 180, cy: TY + 258, rx: 52, ry: 20, fill: press, opacity: 0.85 })) },
+    // د: the tip of the tongue, on its outline like ض's zones (the prototype's ellipse sat above the redrawn tip).
+    dal: { _: grp(band(-1, 0, 1, press, 14), band(1, 0, 1, press, 14), onEdge(press, 40, 'mkx-ttip', 0.9)) },
+    // ق: أقصى اللسان, just in front of the fade (the prototype's ellipse sat in the faded part).
+    qaf: { _: grp(el('rect', { x: 120, y: backY + 6, width: 120, height: 22, rx: 11, fill: press, opacity: 0.85 }), el('ellipse', { cx: 180, cy: AQSA + 8, rx: 60, ry: 16, fill: press, opacity: 0.85 })) },
   };
   const PL = el('g', { 'font-family': 'Hanken Grotesk, sans-serif', 'font-size': 14, 'font-weight': 600, fill: '#4a3d36', 'text-anchor': 'middle' }, PV);
   const pt = (x, y, s) => { const t = el('text', { x, y }, PL); t.textContent = s; };
@@ -128,17 +131,23 @@ export function createPalView(PV) {
 
   // ض's tongue label sits outside the tongue, top right, with a pointer to the right side band
   // (owner approved, 2026-12-15).
-  const tongueLabel = () => {
+  // د and ق use the same pattern (2026-12-16), so no tongue label sits on the tongue.
+  const tongueLabel = (lines, ty, [x2, y2]) => {
     const g = el('g', {}, PL);
-    el('line', { x1: 300, y1: TY + 62, x2: 268, y2: TY + 112, stroke: '#4a3d36', 'stroke-width': 1 }, g);
-    el('circle', { cx: 268, cy: TY + 112, r: 3, fill: '#4a3d36' }, g);
-    for (const [dy, t] of [[36, 'Side edge'], [52, 'of the tongue']]) el('text', { x: 306, y: TY + dy, 'font-size': 13 }, g).textContent = t;
+    el('line', { x1: 300, y1: ty + (lines.length - 1) * 16 + 10, x2, y2, stroke: '#4a3d36', 'stroke-width': 1 }, g);
+    el('circle', { cx: x2, cy: y2, r: 3, fill: '#4a3d36' }, g);
+    lines.forEach((t, k) => { el('text', { x: 306, y: ty + 16 * k, 'font-size': 13 }, g).textContent = t; });
+  };
+  const TONGUE_LABELS = {
+    dad: [['Side edge', 'of the tongue'], TY + 36, [268, TY + 112]],
+    dal: [['Tip of', 'the tongue'], TY + 14, [214, TY + 38]],
+    qaf: [['Back of', 'the tongue'], AQSA - 30, [232, AQSA + 8]],
   };
 
   function setLetter(id) {
     PL.replaceChildren();
-    PAL_LABELS[id].filter(([, , s]) => !(id === 'dad' && s === 'Side edge of the tongue')).forEach(([x, y, s]) => pt(x, y, s));
-    if (id === 'dad') tongueLabel();
+    PAL_LABELS[id].filter(([, , s]) => !/tongue/.test(s)).forEach(([x, y, s]) => pt(x, y, s));
+    if (TONGUE_LABELS[id]) tongueLabel(...TONGUE_LABELS[id]);
   }
 
   function draw(p, letter) {

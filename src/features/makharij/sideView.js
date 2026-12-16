@@ -40,6 +40,9 @@ export function createSideView(SV) {
   const B = (pts) => smooth(pts);
   /* head and neck, without the lips (they move, see below) */
   el('path', { d: B([[98, 80], [180, 60], [260, 100], [310, 170], [337, 190], [353, 213], [367, 240], [373, 270], [380, 310], [387, 343], [400, 437], [410, 503], [417, 537], [420, 580], [262, 580], [260, 530], [252, 495], [236, 472], [205, 461], [175, 456], [140, 453], [110, 447], [90, 433], [82, 417], [80, 400], [83, 380], [88, 362], [104, 352], [113, 335], [113, 300], [110, 262], [100, 230], [75, 223], [67, 217], [47, 213], [35, 207], [25, 193], [22, 180], [24, 167], [33, 153], [45, 140], [63, 120], [82, 100]]), fill: skin, stroke: skinS, 'stroke-width': 1.5 }, S);
+  /* nasal cavity: shown only for the ghunnah (م), filled as in at-Tajwīd al-Muṣawwar p. 122 */
+  const nasalCav = el('g', { opacity: 0 }, S);
+  el('path', { d: B([[40, 205], [34, 190], [38, 172], [50, 152], [68, 128], [90, 105], [120, 92], [170, 88], [225, 105], [270, 140], [310, 182], [340, 212], [355, 250], [347, 260], [320, 237], [280, 220], [230, 210], [180, 201], [133, 198], [90, 205], [60, 208]]), fill: nasal, stroke: mucosa, 'stroke-width': 1.5 }, nasalCav);
   /* nasal passage, running back over the palate and down the back of the throat */
   el('path', { d: B([[90, 205], [133, 198], [180, 201], [230, 210], [280, 220], [320, 237], [347, 260], [362, 287], [368, 313], [358, 312], [350, 282], [330, 258], [300, 240], [283, 232], [247, 223], [180, 213], [133, 204], [96, 211]]), fill: nasal, stroke: mucosa, 'stroke-width': 1.5, 'data-part': 'nasal' }, S);
   /* mouth and throat (air) */
@@ -130,11 +133,18 @@ export function createSideView(SV) {
   const qafWaves = el('g', { opacity: 0, fill: 'none', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round' }, S);
   for (let r = 6; r <= 18; r += 6) el('path', { d: `M${300 - r} ${262 - r * 0.2} Q${304} ${250 - r} ${300 + r} ${262 - r * 0.9}` }, qafWaves);
   const lipWaves = el('g', { opacity: 0, fill: 'none', stroke: '#7a2e39', 'stroke-width': 2, 'stroke-linecap': 'round' }, SV);
-  for (let r = 8; r <= 24; r += 8) el('path', { d: `M${64 - r * 0.4} ${300 - r} Q${56 - r} 300 ${64 - r * 0.4} ${300 + r}` }, lipWaves);
+  for (let r = 8; r <= 24; r += 8) el('path', { d: `M${54 - r * 0.4} ${297 - r} Q${46 - r} 297 ${54 - r * 0.4} ${297 + r}` }, lipWaves);
   const noseWaves = el('g', { opacity: 0, fill: 'none', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round' }, S);
-  [[180, 205], [230, 200], [280, 206]].forEach(([x, y]) => { for (let r = 6; r <= 18; r += 6) el('path', { d: `M${x - r} ${y + r * 0.6} Q${x} ${y - r * 0.5} ${x + r} ${y + r * 0.6}` }, noseWaves); });
-  const nasalGlow = el('ellipse', { cx: 235, cy: 205, rx: 100, ry: 22, fill: '#9a7bc4', opacity: 0, filter: 'url(#mkx-blur)' }, S);
+  // the book's arcs: a dot with three arcs on its front side, in the nose, mid-cavity and at the back
+  [[66, 176], [150, 140], [250, 160]].forEach(([x, y]) => {
+    el('circle', { cx: x, cy: y, r: 2.5, fill: '#fff', stroke: 'none' }, noseWaves);
+    for (let r = 7; r <= 21; r += 7) el('path', { d: `M${x - r * 0.35} ${y - r} Q${x - r * 1.25} ${y} ${x - r * 0.35} ${y + r}` }, noseWaves);
+  });
   const waves = el('g', { opacity: 0, fill: 'none', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round' }, S);
+  /* istiʿlāʾ (ض ق): an arrow on the back of the tongue showing it rise toward the palate, at contact only.
+     The page names it in a note under the title. */
+  const rise = el('g', { opacity: 0 }, S);
+  const riseArrow = el('path', { fill: 'none', stroke: '#fff', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, rise);
   [[170, 272], [215, 269], [260, 272]].forEach(([x, y]) => { for (let r = 6; r <= 18; r += 6) el('path', { d: `M${x - r} ${y + r * 0.6} Q${x} ${y - r * 0.5} ${x + r} ${y + r * 0.6}` }, waves); });
 
   /* labels */
@@ -159,18 +169,22 @@ export function createSideView(SV) {
     tongue.setAttribute('d', smooth(top.concat(bot.slice(1, -1))));
     jawG.setAttribute('transform', `translate(${-4 * p.round} ${p.jaw})`);
     const r = p.round, s = p.spread, c = p.close;
-    // Lips: the book's shapes. round pushes them forward, close brings them together, spread draws the corner back.
-    const dn = 2 * r + 4 * c;
+    // Lips: the book's shapes. Moves measured from at-Tajwīd al-Muṣawwar against p. 107 (rest):
+    // close (ب م, pp. 121–122): upper lip down 6, lower lip up 10, so they meet with no gap.
+    // lipF (ف, p. 119): upper lip up 6; lower lip up 25 and back 14, under the edges of the upper front teeth.
+    // round (و, p. 120): both lip edges forward 10–12 and nearly closed, a small opening.
+    const f = p.lipF;
+    const dn = 2 * r + 6 * c - 6 * f;
     // Only the outer edge of each lip is outlined, so the lips read as part of the face.
-    const upFront = [[75, 223], [78, 237], [76, 253], [71 - 7 * r, 262], [69 - 8 * r, 273], [75 - 7 * r, 285 + dn], [87 - 5 * r, 291 + dn], [103, 293 + dn], [111 + 2 * s, 292 + dn]];
+    const upFront = [[75, 223], [78, 237], [76, 253], [71 - 7 * r, 262], [69 - 10 * r, 273 + r], [75 - 14 * r, 285 + dn], [87 - 14 * r, 291 + dn], [103 - 9 * r, 293 + dn], [111 + 2 * s, 292 + dn]];
     upLip.setAttribute('d', smooth([...upFront, [111, 262], [100, 232], [85, 224]]));
     upLipEdge.setAttribute('d', openCurve(upFront));
-    const lowFront = [[111 + 2 * s, 311 - 3 * r], [100, 309 - 3 * r], [88 - 5 * r, 312 - 3 * r], [79 - 5 * r, 318 - 2 * r], [74 - 5 * r, 328], [75 - 4 * r, 340], [81, 350], [89, 358]];
+    const lowFront = [[111 + 2 * s, 311 - 3 * r], [100 - 6 * r, 309 - 6 * r], [88 - 12 * r, 312 - 6 * r], [79 - 10 * r, 318 - 4 * r], [74 - 6 * r, 328], [75 - 4 * r, 340], [81, 350], [89, 358]];
     lowLip.setAttribute('d', smooth([...lowFront, [102, 356], [113, 345], [114, 325]]));
     lowLipEdge.setAttribute('d', openCurve(lowFront));
-    const lt = `translate(${6 * p.lipF - 1 * c} ${-24 * p.lipF - 10 * c})`;
+    const lt = `translate(${14 * f - 3 * c} ${-25 * f - 10 * c - 8 * r})`;
     lowLip.setAttribute('transform', lt); lowLipEdge.setAttribute('transform', lt);
-    nasalGlow.setAttribute('opacity', (p.nasal * p.glow * 0.6).toFixed(3));
+    nasalCav.setAttribute('opacity', (p.nasal * p.glow).toFixed(3));
     noseWaves.setAttribute('opacity', (p.nasal * p.glow).toFixed(3));
     lipWaves.setAttribute('opacity', letter.id === 'waw' ? p.glow.toFixed(3) : 0);
     qafWaves.setAttribute('opacity', letter.id === 'qaf' ? p.glow.toFixed(3) : 0);
@@ -184,6 +198,11 @@ export function createSideView(SV) {
     LG.setAttribute('opacity', p.glow.toFixed(3));
     waves.setAttribute('opacity', letter.waves ? (p.glow * 0.9).toFixed(3) : 0);
     glowRing.setAttribute('opacity', p.glow.toFixed(3));
+    if (letter.rise) {
+      const { x, top } = letter.rise, tip = top + 12;
+      riseArrow.setAttribute('d', `M${x} ${tip + 44} L${x} ${tip} M${x - 8} ${tip + 9} L${x} ${tip} L${x + 8} ${tip + 9}`);
+    }
+    rise.setAttribute('opacity', letter.rise ? p.glow.toFixed(3) : 0);
   }
 
   const showLabels = (on) => { LG.style.display = on ? '' : 'none'; };
