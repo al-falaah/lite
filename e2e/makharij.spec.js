@@ -8,6 +8,8 @@ const LETTERS = [
   ['mim', 'م', 'front'], ['waw', 'و', 'front'],
   ['hamza', 'ء', 'glottis'], ['ha', 'ه', 'glottis'], ['ayn', 'ع', null], ['hha', 'ح', null], ['ghayn', 'غ', null], ['kha', 'خ', null],
   ['kaf', 'ك', 'pal'], ['jim', 'ج', 'pal'], ['shin', 'ش', 'pal'], ['ya', 'ي', 'pal'],
+  ['lam', 'ل', 'pal'], ['nun', 'ن', 'pal'], ['ra', 'ر', 'pal'], ['tah', 'ط', 'pal'], ['ta', 'ت', 'pal'],
+  ['sad', 'ص', null], ['sin', 'س', null], ['zay', 'ز', null], ['zah', 'ظ', 'pal'], ['dhal', 'ذ', 'pal'], ['tha', 'ث', 'pal'],
 ];
 
 // Fail on console errors, except Vercel analytics, which only exists on Vercel.

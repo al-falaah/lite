@@ -1,0 +1,98 @@
+{
+ "id": "nun",
+ "l": "ن",
+ "syl": {
+  "sakin": "أَنْ"
+ },
+ "mk": "Makhraj 10 · the tip of the tongue, a little below ل",
+ "pg": "at-Tajwīd al-Muṣawwar p. 112",
+ "zones": "dal",
+ "contact": {
+  "t": [
+   [
+    120,
+    274
+   ],
+   [
+    138,
+    268
+   ],
+   [
+    172,
+    282
+   ],
+   [
+    212,
+    290
+   ],
+   [
+    255,
+    296
+   ],
+   [
+    296,
+    308
+   ],
+   [
+    322,
+    336
+   ],
+   [
+    332,
+    372
+   ],
+   [
+    330,
+    400
+   ]
+  ],
+  "jaw": 3,
+  "round": 0,
+  "spread": 0,
+  "velum": 0,
+  "glow": 1,
+  "close": 0,
+  "lipF": 0,
+  "nasal": 1
+ },
+ "glow": {
+  "x": 119,
+  "y": 268,
+  "rx": 10,
+  "ry": 8
+ },
+ "en": "The tip of the tongue meets the gums above it, a little below the makhraj of ل. A ghunnah goes with it, from al-khayshūm.",
+ "ar": "مِنْ طَرَفِ اللِّسَانِ مَعَ مَا يُحَاذِيهِ مِنَ اللِّثَةِ تَحْتَ مَخْرَجِ اللَّامِ بِقَلِيلٍ، وَيُصَاحِبُهَا غُنَّةٌ مِنَ الْخَيْشُومِ",
+ "jar": "وَٱلنُّونُ مِنْ طَرَفِهِ تَحْتُ ٱجْعَلُوا",
+ "jen": "“And the ن: from its tip; put it below (ل).”",
+ "ex": [
+  "أَنۡعَمۡتَ",
+  "يَنۡهَىٰ"
+ ],
+ "cf": "ل uses the front edges as well as the tip, a little above. م also carries a ghunnah, from the lips.",
+ "sideLabels": [
+  [
+   408,
+   200,
+   118,
+   264,
+   "Gums",
+   "اللِّثَة"
+  ],
+  [
+   408,
+   290,
+   124,
+   277,
+   "Tip of the tongue",
+   "طَرَفُ اللِّسَان"
+  ]
+ ],
+ "palLabels": [
+  [
+   180,
+   126,
+   "Gums of the front teeth"
+  ]
+ ]
+}

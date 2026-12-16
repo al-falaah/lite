@@ -123,6 +123,11 @@ export function createPalView(PV) {
     // ك (p. 102): where the soft palate meets the bony palate, and the back of the tongue a little forward of ق.
     kaf: { _: grp(el('rect', { x: 120, y: backY - 11, width: 120, height: 22, rx: 11, fill: press, opacity: 0.85 }), el('ellipse', { cx: 180, cy: AQSA - 24, rx: 62, ry: 16, fill: press, opacity: 0.85 })) },
     // ج ش ي (pp. 103–106): the middle of the palate and the middle of the tongue.
+    // ل (pp. 109–110): the gums of the front teeth, to the canines, and the front of the tongue's edge
+    // from أدنى الحافة round the tip.
+    lam: { _: grp(band(-1, 0, 2, press, 16), band(1, 0, 2, press, 16), onEdge(press, 50, 'mkx-tfront', 0.9)) },
+    // ظ ذ ث (p. 118): the edges of the upper front teeth, and the tip of the tongue.
+    edge: { _: grp(el('path', { d: pathOf([...Array.from({ length: 8 }, (_, k) => archAt(TEETH.find((t) => t.side === 1 && t.i === 1).th * (1 - k / 7), -1)), ...Array.from({ length: 8 }, (_, k) => archAt(TEETH.find((t) => t.side === 1 && t.i === 1).th * k / 7, 1))]), fill: 'none', stroke: press, 'stroke-width': 12, 'stroke-linecap': 'round', opacity: 0.85 }), onEdge(press, 40, 'mkx-ttip', 0.9)) },
     mid: { _: grp(el('ellipse', { cx: 180, cy: 184, rx: 40, ry: 30, fill: press, opacity: 0.85 }), el('ellipse', { cx: 180, cy: TY + 125, rx: 44, ry: 34, fill: press, opacity: 0.85 })) },
   };
   const PL = el('g', { 'font-family': 'Hanken Grotesk, sans-serif', 'font-size': 14, 'font-weight': 600, fill: '#4a3d36', 'text-anchor': 'middle' }, PV);
@@ -147,6 +152,8 @@ export function createPalView(PV) {
     dal: [['Tip of', 'the tongue'], TY + 14, [214, TY + 38]],
     qaf: [['Back of', 'the tongue'], AQSA - 30, [232, AQSA + 8]],
     kaf: [['Back of', 'the tongue'], AQSA - 34, [236, AQSA - 24]],
+    lam: [['Front edges', 'and tip'], TY + 36, [262, TY + 70]],
+    edge: [['Tip of', 'the tongue'], TY + 14, [214, TY + 38]],
     mid: [['Middle of', 'the tongue'], TY + 70, [218, TY + 125]],
   };
 

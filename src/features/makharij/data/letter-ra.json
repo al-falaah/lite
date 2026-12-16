@@ -1,0 +1,98 @@
+{
+ "id": "ra",
+ "l": "ر",
+ "syl": {
+  "sakin": "أَرْ"
+ },
+ "mk": "Makhraj 11 · the tip of the tongue with a little of its top",
+ "pg": "at-Tajwīd al-Muṣawwar pp. 113–115",
+ "zones": "dal",
+ "contact": {
+  "t": [
+   [
+    119,
+    276
+   ],
+   [
+    136,
+    266
+   ],
+   [
+    168,
+    280
+   ],
+   [
+    205,
+    296
+   ],
+   [
+    245,
+    286
+   ],
+   [
+    285,
+    260
+   ],
+   [
+    318,
+    282
+   ],
+   [
+    332,
+    355
+   ],
+   [
+    330,
+    400
+   ]
+  ],
+  "jaw": 3,
+  "round": 0,
+  "spread": 0,
+  "velum": 1,
+  "glow": 1,
+  "close": 0,
+  "lipF": 0,
+  "nasal": 0
+ },
+ "glow": {
+  "x": 118,
+  "y": 270,
+  "rx": 10,
+  "ry": 8
+ },
+ "en": "The tip of the tongue, with a little of its top, meets the gums near the makhraj of ن. A small gap stays open for part of the sound; without it the makhraj closes completely and the ر repeats (pp. 113–114). In أَرْ the ر is heavy: the middle of the tongue dips and the back rises (p. 115).",
+ "ar": "مِنْ طَرَفِ اللِّسَانِ مَعَ مَا يُحَاذِيهِ مِنَ اللِّثَةِ قَرِيبًا مِنْ مَخْرَجِ النُّونِ",
+ "jar": "وَٱلرَّا يُدَانِيهِ لِظَهْرٍ أَدْخَلُ",
+ "jen": "“And the ر is close to it (ن), further in, toward the top of the tongue.”",
+ "ex": [
+  "ٱلۡأَرۡضِ",
+  "تَرۡمِيهِم"
+ ],
+ "cf": "ن is just beside it. ل uses the front edges of the tongue as well as the tip.",
+ "sideLabels": [
+  [
+   408,
+   200,
+   117,
+   265,
+   "Gums",
+   "اللِّثَة"
+  ],
+  [
+   408,
+   290,
+   122,
+   279,
+   "Tip and top of the tongue",
+   "طَرَفُ اللِّسَانِ وَظَهْرُه"
+  ]
+ ],
+ "palLabels": [
+  [
+   180,
+   126,
+   "Gums of the front teeth"
+  ]
+ ]
+}
