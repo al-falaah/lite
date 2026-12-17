@@ -3,6 +3,7 @@ import { Helmet } from 'react-helmet-async';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { supabase } from '../../services/supabase';
+import { isActiveTeacher } from './access';
 
 // Enrolled students and active teachers (handover rule 11; teachers added by the owner, 2026-12-16).
 // Students are enrolled after payment, so any active enrolment unlocks the page. Logged-out visitors
@@ -17,10 +18,7 @@ export default function RequireEnrolment({ children }) {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.user) { if (live) setAccess('login'); return; }
-        // Same lookup as the teacher portal: by login, then by email.
-        let { data: teacher } = await supabase.from('teachers').select('is_active').eq('auth_user_id', session.user.id).maybeSingle();
-        if (!teacher) ({ data: teacher } = await supabase.from('teachers').select('is_active').eq('email', session.user.email).maybeSingle());
-        if (teacher?.is_active) { if (live) setAccess('ok'); return; }
+        if (await isActiveTeacher(session.user)) { if (live) setAccess('ok'); return; }
         const { data: student } = await supabase.from('students').select('id').eq('email', session.user.email).maybeSingle();
         if (!student) { if (live) setAccess('none'); return; }
         const { count } = await supabase.from('enrollments').select('id', { count: 'exact', head: true })

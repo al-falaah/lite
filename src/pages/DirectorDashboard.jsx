@@ -12,6 +12,7 @@ import { PROGRAMS } from '../config/programs';
 import DirectorPlanner from '../components/director/DirectorPlanner';
 import PricingSettings from '../components/director/PricingSettings';
 import ReferralLeaderboard from '../components/director/ReferralLeaderboard';
+import { isActiveTeacher } from '../features/makharij/access';
 
 const TABS = ['overview', 'calendar', 'planner', 'referrals', 'settings'];
 const PERIODS = [
@@ -64,6 +65,31 @@ async function fetchClasses(days) {
   const { count } = await supabase.from('class_schedules').select('id', { count: 'exact', head: true })
     .eq('status', 'completed').gte('completed_at', from);
   return { done: count || 0 };
+}
+
+// Link to the Makhārij Explorer, only for directors who are also active teachers
+// (the explorer is a teaching tool: enrolled students and active teachers; owner, 2026-12-17).
+function ExplorerLink() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    let live = true;
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => (session?.user ? isActiveTeacher(session.user) : false))
+      .then((ok) => { if (live) setShow(ok); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, []);
+  if (!show) return null;
+  return (
+    <Link to="/student/makharij" className={`mt-6 flex items-center gap-4 ${CARD} p-4 hover:bg-gray-50`}>
+      <span className="w-10 flex-none text-center font-arabic text-3xl leading-none text-wine-700" aria-hidden="true">ض</span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 text-sm font-medium text-gray-900">Makhārij Explorer <span className="rounded-full bg-wine-700 px-2 py-0.5 text-[11px] font-semibold leading-none text-white">New</span></span>
+        <span className="block text-sm text-gray-500">See where each letter comes from, drawn from at-Tajwīd al-Muṣawwar.</span>
+      </span>
+      <span className="flex-none text-gray-300" aria-hidden="true">›</span>
+    </Link>
+  );
 }
 
 function Overview() {
@@ -139,6 +165,8 @@ function Overview() {
         </div>
         <Segmented size="sm" value={days} onChange={setDays} options={PERIODS} ariaLabel="Period" />
       </div>
+
+      <ExplorerLink />
 
       {failed ? (
         <p className="mt-6 text-sm text-red-700">Could not load the overview. Refresh to try again.</p>
