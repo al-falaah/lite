@@ -185,7 +185,7 @@ export default function MakharijExplorer() {
                 {letter.rise && (
                   <p className="mt-2 inline-flex items-center gap-2 rounded-md bg-wine-50 px-2.5 py-1 text-sm text-wine-700">
                     <span className="font-arabic" dir="rtl">اسْتِعْلَاء</span>
-                    <span>A letter of istiʿlāʾ: the back of the tongue rises toward the palate, so {letter.l} is pronounced heavy.</span>
+                    <span>Istiʿlāʾ: the back of the tongue rises, so {letter.l} is heavy.</span>
                   </p>
                 )}
               </div>
@@ -232,7 +232,7 @@ export default function MakharijExplorer() {
 
             {letter.id === 'dad' && (
               <p className="mt-3 rounded-md border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-600">
-                The illustration shows ض articulated from both sides of the tongue. Articulation from the right side alone, or from the left side alone, is also correct.
+                ض can be said from both sides of the tongue, as shown, or from one side only.
               </p>
             )}
 
@@ -252,7 +252,7 @@ export default function MakharijExplorer() {
                 <div className="mt-2 flex flex-wrap gap-6 font-quran text-3xl leading-[1.9] text-gray-900" dir="rtl">{letter.ex.map((w) => <span key={w}>{toMushafFont(w)}</span>)}</div>
               </div>
               <div className="bg-white p-5">
-                <h2 className="text-xs font-medium text-gray-500">Distinguish it from</h2>
+                <h2 className="text-xs font-medium text-gray-500">Compare with</h2>
                 <p className="mt-2 text-sm leading-6 text-gray-700"><QuranText text={letter.cf} /></p>
               </div>
             </section>
