@@ -64,7 +64,16 @@ export default function MakharijExplorer() {
 
   useEffect(() => { engineRef.current.setLetter(letter); }, [letter]);
   useEffect(() => {
-    document.querySelectorAll(`[data-letter="${letter.id}"]`).forEach((b) => b.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }));
+    // Scroll only the letter list (the sidebar, or the row on phones), never the page around it.
+    document.querySelectorAll(`[data-letter="${letter.id}"]`).forEach((b) => {
+      const box = b.closest('[data-letter-list]');
+      if (!box || !b.offsetParent) return;
+      const r = b.getBoundingClientRect(), c = box.getBoundingClientRect();
+      if (r.top < c.top) box.scrollTop -= c.top - r.top + 8;
+      else if (r.bottom > c.bottom) box.scrollTop += r.bottom - c.bottom + 8;
+      if (r.left < c.left) box.scrollLeft -= c.left - r.left + 8;
+      else if (r.right > c.right) box.scrollLeft += r.right - c.right + 8;
+    });
   }, [letter]);
   useEffect(() => { engineRef.current.setSlow(slow); }, [slow]);
   useEffect(() => { engineRef.current.setHold(hold); }, [hold]);
@@ -130,7 +139,7 @@ export default function MakharijExplorer() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-72 shrink-0 overflow-y-auto border-r border-gray-200 bg-gray-50 lg:block">
+        <aside data-letter-list className="hidden w-72 shrink-0 overflow-y-auto border-r border-gray-200 bg-gray-50 lg:block">
           <nav className="space-y-0.5 p-3 text-sm" aria-label="Letter">
             <p className="px-2 pb-1 pt-1 text-xs font-medium text-gray-500">Letters · sākin</p>
             {GROUPS.map((g) => (
@@ -158,7 +167,7 @@ export default function MakharijExplorer() {
 
         <main className="min-w-0 flex-1 overflow-y-auto bg-gray-50">
           {/* Phones and tablets: the letters as a row */}
-          <nav className="flex gap-1 overflow-x-auto border-b border-gray-200 px-3 py-2 lg:hidden" aria-label="Letter">
+          <nav data-letter-list className="flex gap-1 overflow-x-auto border-b border-gray-200 px-3 py-2 lg:hidden" aria-label="Letter">
             {GROUPS.map((g) => (
               <div key={g.key} role="group" aria-label={`${g.name}, ${g.where}`} className="flex shrink-0 items-center gap-1">
                 <span className="shrink-0 pl-2 pr-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">{g.name}</span>
