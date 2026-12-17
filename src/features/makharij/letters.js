@@ -1,5 +1,5 @@
-// Letters in key order (1–7 first). The first seven come from the handover JSON files; the rest are
-// drawn from at-Tajwīd al-Muṣawwar in batches (owner, 2026-12-16). Batch 1, the throat: pp. 98–100.
+// The first seven letters come from the handover JSON files; the rest are drawn from at-Tajwīd al-Muṣawwar in
+// batches (owner, 2026-12-16). Batch 1, the throat: pp. 98–100.
 // Batch 2, the back and middle of the tongue: pp. 102–106. Batch 3, the tip of the tongue: pp. 109–118.
 // Batch 4, the madd letters from al-jawf: pp. 89–96.
 import dad from './data/letter-dad.json';
@@ -42,9 +42,23 @@ const ISTILAA = { dad: { x: 302, top: 284 }, qaf: { x: 292, top: 259 }, ghayn: {
 
 // second: which picture sits beside the side view: the palate and tongue, the lips from the front,
 // the vocal folds from above, or none (the book has no second picture for that letter).
-export const LETTERS = [dad, dal, qaf, fa, ba, mim, waw, hamza, ha, ayn, hha, ghayn, kha, kaf, jim, shin, ya, lam, nun, ra, tah, ta, sad, sin, zay, zah, dhal, tha, alif, maddWaw, maddYa].map((l) => ({
+const ALL = [dad, dal, qaf, fa, ba, mim, waw, hamza, ha, ayn, hha, ghayn, kha, kaf, jim, shin, ya, lam, nun, ra, tah, ta, sad, sin, zay, zah, dhal, tha, alif, maddWaw, maddYa].map((l) => ({
   ...l, contact: P(l.contact), rise: ISTILAA[l.id] || null, second: l.second || (l.front ? 'front' : 'pal'),
 }));
+
+// The sidebar groups the letters by area, in the book's order (al-jawf to the lips), and within each area by makhraj
+// (owner approved the grouping, 2026-12-17). Al-khayshūm has no letter of its own (the ghunnah is shown with م and ن).
+export const GROUPS = [
+  { key: 'jawf', name: 'Al-jawf', ar: 'الجَوْف', where: 'the open space of the mouth and throat', ids: ['alif', 'madd-waw', 'madd-ya'] },
+  { key: 'halq', name: 'Al-ḥalq', ar: 'الحَلْق', where: 'the throat', ids: ['hamza', 'ha', 'ayn', 'hha', 'ghayn', 'kha'] },
+  { key: 'lisan', name: 'Al-lisān', ar: 'اللِّسَان', where: 'the tongue', ids: ['qaf', 'kaf', 'jim', 'shin', 'ya', 'dad', 'lam', 'nun', 'ra', 'tah', 'dal', 'ta', 'sad', 'sin', 'zay', 'zah', 'dhal', 'tha'] },
+  { key: 'shafatan', name: 'Ash-shafatān', ar: 'الشَّفَتَان', where: 'the lips', ids: ['fa', 'waw', 'ba', 'mim'] },
+];
+const byId = Object.fromEntries(ALL.map((l) => [l.id, l]));
+export const LETTERS = GROUPS.flatMap((g) => g.ids.map((id) => ({ ...byId[id], group: g.key })));
+if (LETTERS.length !== ALL.length) throw new Error('Makhārij Explorer: every letter must be in one group');
+// Index of each area's first letter, for keys 1–4.
+export const GROUP_START = GROUPS.map((g) => LETTERS.findIndex((l) => l.group === g.key));
 
 // The owner's recording of each sākin syllable: drop <id>-sakin.mp3 into ./audio (see the README there).
 // Only files that exist are bundled, so a letter with no recording plays nothing and makes no request.

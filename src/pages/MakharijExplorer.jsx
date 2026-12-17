@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Settings } from 'lucide-react';
 import { toMushafFont } from '../utils/quran';
 import QuranText from '../components/common/QuranText';
-import { LETTERS, audioSrc } from '../features/makharij/letters';
+import { LETTERS, GROUPS, GROUP_START, audioSrc } from '../features/makharij/letters';
 import { createSideView } from '../features/makharij/sideView';
 import { createPalView } from '../features/makharij/palView';
 import { createFrontView } from '../features/makharij/frontView';
@@ -14,6 +14,7 @@ import '../features/makharij/makharij.css';
 
 // Makhārij Explorer, in the student portal's lesson-reader layout (owner approved redesign, 2026-12-16; light only).
 const letters = LETTERS;
+const START = letters.findIndex((l) => l.id === 'dad'); // the page opens on ض, as in the handover
 const SECOND_CAPTION = { pal: 'Roof of the mouth and tongue', front: 'The lips from the front', glottis: 'The vocal folds from above' };
 
 // "Makhraj 8 · the side edge of the tongue" → ["Makhraj 8", "The side edge of the tongue"]
@@ -36,7 +37,7 @@ export default function MakharijExplorer() {
   const engineRef = useRef(null);
   const viewsRef = useRef([]);
   const stageRef = useRef(null);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(START);
   const [status, setStatus] = useState('Press Play to show the articulation of this letter.');
   const [playLabel, setPlayLabel] = useState('Play');
   const [slow, setSlow] = useState(false);
@@ -55,16 +56,22 @@ export default function MakharijExplorer() {
   }, []);
 
   useEffect(() => { engineRef.current.setLetter(letter); }, [letter]);
+  useEffect(() => {
+    document.querySelectorAll(`[data-letter="${letter.id}"]`).forEach((b) => b.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }));
+  }, [letter]);
   useEffect(() => { engineRef.current.setSlow(slow); }, [slow]);
   useEffect(() => { engineRef.current.setHold(hold); }, [hold]);
   useEffect(() => { viewsRef.current.forEach((v) => v.showLabels(labels)); }, [labels]);
 
-  // Keys: space plays, 1–7 pick a letter, L shows or hides labels.
+  // Keys: space plays, ↑ ↓ move to the previous or next letter, 1–4 jump to the first letter of each area,
+  // L shows or hides labels.
   useEffect(() => {
     const onKey = (e) => {
-      if (e.target.tagName === 'INPUT') return;
+      if (e.target.tagName === 'INPUT' || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === ' ') { e.preventDefault(); engineRef.current.play(); }
-      else if (e.key.length === 1 && '1234567'.includes(e.key)) { const i = +e.key - 1; if (i < letters.length) setIndex(i); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); setIndex((i) => Math.min(letters.length - 1, i + 1)); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); setIndex((i) => Math.max(0, i - 1)); }
+      else if (e.key.length === 1 && e.key >= '1' && e.key <= String(GROUPS.length)) setIndex(GROUP_START[+e.key - 1]);
       else if (e.key === 'l' || e.key === 'L') setLabels((v) => !v);
     };
     window.addEventListener('keydown', onKey);
@@ -81,14 +88,14 @@ export default function MakharijExplorer() {
     const [num, where] = splitMk(l.mk);
     if (compact) {
       return (
-        <button key={l.id} onClick={() => setIndex(i)} aria-pressed={active} aria-label={'Letter ' + l.l + (l.jawf && l.id !== 'alif' ? ', madd' : '')}
+        <button key={l.id} data-letter={l.id} onClick={() => setIndex(i)} aria-pressed={active} aria-label={'Letter ' + l.l + (l.jawf && l.id !== 'alif' ? ', madd' : '')}
           className={`shrink-0 rounded-md px-3 py-1.5 font-arabic text-2xl leading-none ${active ? 'bg-white text-wine-700 shadow-sm ring-1 ring-gray-200' : 'text-gray-600 hover:bg-white/70'}`}>
           {l.l}
         </button>
       );
     }
     return (
-      <button key={l.id} onClick={() => setIndex(i)} aria-pressed={active} aria-label={'Letter ' + l.l + (l.jawf && l.id !== 'alif' ? ', madd' : '')}
+      <button key={l.id} data-letter={l.id} onClick={() => setIndex(i)} aria-pressed={active} aria-label={'Letter ' + l.l + (l.jawf && l.id !== 'alif' ? ', madd' : '')}
         className={`flex w-full items-center gap-3 rounded-md px-2 py-2 text-left ${active ? 'bg-white shadow-sm ring-1 ring-gray-200' : 'text-gray-600 hover:bg-white/70'}`}>
         <span className={`w-8 shrink-0 text-center font-arabic text-2xl leading-none ${active ? 'text-wine-700' : ''}`}>{l.l}</span>
         <span className="min-w-0">
@@ -109,21 +116,34 @@ export default function MakharijExplorer() {
         </button>
         <span className="h-5 w-px bg-gray-200" />
         <p className="min-w-0 truncate text-sm text-gray-500">Tajwīd · <span className="font-medium text-gray-900">Makhārij Explorer</span></p>
-        <span className="ml-auto hidden text-xs text-gray-500 md:block">Keys: space plays · 1–7 letter · L labels</span>
+        <span className="ml-auto hidden text-xs text-gray-500 md:block">Keys: space plays · ↑ ↓ letter · 1–4 area · L labels</span>
       </header>
 
       <div className="flex min-h-0 flex-1">
         <aside className="hidden w-72 shrink-0 overflow-y-auto border-r border-gray-200 bg-gray-50 lg:block">
           <nav className="space-y-0.5 p-3 text-sm" aria-label="Letter">
-            <p className="px-2 pb-2 pt-1 text-xs font-medium text-gray-500">Letters · sākin</p>
-            {letters.map((l, i) => letterButton(l, i, false))}
+            <p className="px-2 pb-1 pt-1 text-xs font-medium text-gray-500">Letters · sākin</p>
+            {GROUPS.map((g) => (
+              <div key={g.key} role="group" aria-label={`${g.name}, ${g.where}`}>
+                <p className="flex items-baseline gap-2 px-2 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  {g.name}<span className="font-arabic text-sm normal-case tracking-normal text-gray-400" dir="rtl">{g.ar}</span>
+                  <span className="truncate font-normal normal-case tracking-normal text-gray-400">· {g.where}</span>
+                </p>
+                {letters.map((l, i) => (l.group === g.key ? letterButton(l, i, false) : null))}
+              </div>
+            ))}
           </nav>
         </aside>
 
         <main className="min-w-0 flex-1 overflow-y-auto bg-gray-50">
           {/* Phones and tablets: the letters as a row */}
           <nav className="flex gap-1 overflow-x-auto border-b border-gray-200 px-3 py-2 lg:hidden" aria-label="Letter">
-            {letters.map((l, i) => letterButton(l, i, true))}
+            {GROUPS.map((g) => (
+              <div key={g.key} role="group" aria-label={`${g.name}, ${g.where}`} className="flex shrink-0 items-center gap-1">
+                <span className="shrink-0 pl-2 pr-1 text-[11px] font-semibold uppercase tracking-wide text-gray-400">{g.name}</span>
+                {letters.map((l, i) => (l.group === g.key ? letterButton(l, i, true) : null))}
+              </div>
+            ))}
           </nav>
 
           <div className="mx-auto max-w-5xl px-4 py-5 sm:px-6 sm:py-6">

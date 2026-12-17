@@ -41,8 +41,8 @@ test.describe('drawings match the references', () => {
     test(`${i + 1} ${id}`, async ({ page }) => {
       const errors = watchErrors(page);
       await openExplorer(page);
-      if (i < 7) await page.keyboard.press(String(i + 1));
-      else { await page.locator('aside').getByRole('button', { name: 'Letter ' + letter, exact: true }).click(); await page.mouse.move(0, 0); }
+      await page.locator('aside').getByRole('button', { name: 'Letter ' + letter, exact: true }).click();
+      await page.mouse.move(0, 0);
       const n = String(i + 1).padStart(2, '0');
       const side = page.locator('[data-testid=side-view] svg');
       const other = page.locator(`[data-testid=second-view] svg:visible`);
@@ -62,7 +62,7 @@ test.describe('drawings match the references', () => {
   });
 });
 
-test('keys: space plays, L toggles labels, 1–7 pick a letter', async ({ page }) => {
+test('keys: space plays, L toggles labels, ↑ ↓ move between letters, 1–4 pick an area', async ({ page }) => {
   const errors = watchErrors(page);
   await openExplorer(page);
   await page.keyboard.press('Space');
@@ -71,8 +71,21 @@ test('keys: space plays, L toggles labels, 1–7 pick a letter', async ({ page }
   await expect(page.getByLabel('Show labels')).not.toBeChecked();
   await page.keyboard.press('L');
   await expect(page.getByLabel('Show labels')).toBeChecked();
+  const pressed = (name) => expect(page.locator('aside').getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await pressed('Letter ض'); // the page opens on ض
+  await page.keyboard.press('ArrowDown');
+  await pressed('Letter ل');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await pressed('Letter ي');
+  await page.keyboard.press('1');
+  await pressed('Letter ا');
+  await page.keyboard.press('2');
+  await pressed('Letter ء');
   await page.keyboard.press('3');
-  await expect(page.getByRole('button', { name: 'Letter ق' }).first()).toHaveAttribute('aria-pressed', 'true');
+  await pressed('Letter ق');
+  await page.keyboard.press('4');
+  await pressed('Letter ف');
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible(); // changing letter returns to rest
   expect(errors).toEqual([]);
 });
