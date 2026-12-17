@@ -46,7 +46,7 @@ const CARD = 'rounded-lg border border-gray-200 bg-white';
 // Link to the Makhārij Explorer (teachers and enrolled students; the page checks access itself).
 function ExplorerLink({ className = '' }) {
   return (
-    <Link to="/student/makharij" className={`flex items-center gap-4 ${CARD} p-4 hover:bg-gray-50 ${className}`}>
+    <Link to="/student/makharij" state={{ from: '/teacher' }} className={`flex items-center gap-4 ${CARD} p-4 hover:bg-gray-50 ${className}`}>
       <span className="w-10 flex-none text-center font-arabic text-3xl leading-none text-wine-700" aria-hidden="true">ض</span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2 text-sm font-medium text-gray-900">Makhārij Explorer <span className="rounded-full bg-wine-700 px-2 py-0.5 text-[11px] font-semibold leading-none text-white">New</span></span>

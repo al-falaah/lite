@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, Play, Square, Mic, Upload } from 'lucide-react';
 import useRecorder, { fmtTime } from '../hooks/useRecorder';
 import { LETTERS, GROUPS } from '../features/makharij/letters';
@@ -16,6 +16,7 @@ const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { da
 
 export default function MakharijRecordings({ offline = false }) {
   const rec = useRecorder();
+  const location = useLocation(); // carries the page that opened the explorer, so its Back still goes there
   const [saved, setSaved] = useState({}); // { id: { url, updated } }
   const [loaded, setLoaded] = useState(offline);
   const [active, setActive] = useState(null); // the letter being recorded, or holding an unsaved take
@@ -139,7 +140,7 @@ export default function MakharijRecordings({ offline = false }) {
     <div className="min-h-screen bg-gray-50 font-sans text-gray-900">
       <Helmet><title>Recordings · Makhārij Explorer</title></Helmet>
       <header className="flex h-14 items-center gap-3 border-b border-gray-200 bg-white px-3 sm:px-5">
-        <Link to="/student/makharij" className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100">
+        <Link to="/student/makharij" state={{ from: location.state?.from }} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-100">
           <ArrowLeft className="h-4 w-4" /> Explorer
         </Link>
         <span className="h-5 w-px bg-gray-200" />

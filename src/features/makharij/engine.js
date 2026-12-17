@@ -2,7 +2,7 @@
 // Views register a draw(pose, letter) function; the controller owns the timing.
 import { P, lerp, ease } from './pose';
 
-export function createEngine({ views, onStatus, onPlayLabel, onContact }) {
+export function createEngine({ views, onStatus, onPlayLabel, onSound }) {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cur = P({}), letter = null, anim = 0, timer = 0;
   let slow = false, hold = false, atContact = false, playing = false, dead = false, run = 0;
@@ -34,15 +34,20 @@ export function createEngine({ views, onStatus, onPlayLabel, onContact }) {
     }
     onPlayLabel('Playing…'); onStatus('Moving to the makhraj…');
     await go(P({}), 200);
+    if (me !== run) return;
+    // onSound plays the recording, if there is one: { started, ended }. At normal speed the tongue starts moving with
+    // the voice (owner, 2026-12-18), once the sound is really playing. In slow motion the movement outlasts the
+    // syllable, so the voice comes at the makhraj instead.
+    let sound = null;
+    if (!slow) { sound = onSound?.(letter) || null; if (sound) await sound.started; if (me !== run) return; }
     await go(letter.contact, 600);
     if (me !== run) return;
     onStatus('At the makhraj: the point of articulation of ' + letter.syl.sakin + '.');
-    // onContact plays the recording, if there is one, and gives back a promise that settles when it ends.
-    const sound = onContact?.(letter);
+    if (slow) sound = onSound?.(letter) || null;
     if (hold) { atContact = true; onPlayLabel('Release'); playing = false; return; }
     // Stay at the makhraj until the recording has finished (slow motion slows the movement, not the voice);
     // with no recording, hold for the usual time.
-    if (sound) await Promise.all([sound, wait(slow ? 75 : 300)]); // wait() is 4× in slow motion: 300 ms either way
+    if (sound) await Promise.all([sound.ended, wait(slow ? 75 : 300)]); // wait() is 4× in slow motion: 300 ms either way
     else await wait(1100);
     if (me !== run) return;
     onStatus('Returning to the rest position.');

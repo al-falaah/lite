@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { cloneElement, useEffect, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
@@ -12,6 +12,7 @@ import { isActiveTeacher, isDirector } from './access';
 export default function RequireEnrolment({ children }) {
   const location = useLocation();
   const [access, setAccess] = useState('checking'); // checking | login | none | ok
+  const [home, setHome] = useState('/student'); // where the explorer's Back goes if it doesn't know the page before
 
   useEffect(() => {
     let live = true;
@@ -19,7 +20,8 @@ export default function RequireEnrolment({ children }) {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.user) { if (live) setAccess('login'); return; }
-        if (await isActiveTeacher(session.user) || await isDirector(session.user)) { if (live) setAccess('ok'); return; }
+        if (await isDirector(session.user)) { if (live) { setHome('/director'); setAccess('ok'); } return; }
+        if (await isActiveTeacher(session.user)) { if (live) { setHome('/teacher'); setAccess('ok'); } return; }
         const { data: student } = await supabase.from('students').select('id').eq('email', session.user.email).maybeSingle();
         if (!student) { if (live) setAccess('none'); return; }
         const { count } = await supabase.from('enrollments').select('id', { count: 'exact', head: true })
@@ -32,7 +34,7 @@ export default function RequireEnrolment({ children }) {
     return () => { live = false; };
   }, []);
 
-  if (access === 'ok') return children;
+  if (access === 'ok') return cloneElement(children, { home });
   if (access === 'login') return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
   if (access === 'checking') {
     return <div className="fixed inset-0 z-40 flex items-center justify-center bg-white text-sm text-gray-500">Loading…</div>;
