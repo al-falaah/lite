@@ -145,20 +145,20 @@ export default function MakharijExplorer() {
                 <figure className="m-0 bg-white p-3" data-testid="side-view">
                   <figcaption className="mb-1 text-xs font-medium text-gray-500">Side view</figcaption>
                   <svg ref={sideRef} viewBox="10 92 570 468" role="img" aria-label="Side view of the mouth and throat"
-                    className={letter.second === 'none' ? 'mx-auto max-w-[680px]' : ''} />
+                    className={`mx-auto w-full max-h-[calc(100dvh-22rem)] ${letter.second === 'none' ? 'max-w-[680px]' : ''}`} />
                 </figure>
                 {/* The book has no second picture for some letters (ع ح غ خ); then the side view stands alone. */}
                 <figure className={`m-0 bg-white p-3 ${letter.second === 'none' ? '!hidden' : ''}`} data-testid="second-view">
                   <figcaption className="mb-1 text-xs font-medium text-gray-500">{SECOND_CAPTION[letter.second]}</figcaption>
-                  <svg ref={palRef} viewBox="0 -28 360 730" role="img" className={`mx-auto max-w-[300px] ${letter.second === 'pal' ? '' : '!hidden'}`}
+                  <svg ref={palRef} viewBox="0 -28 360 730" role="img" className={`mx-auto w-full max-w-[300px] max-h-[calc(100dvh-22rem)] ${letter.second === 'pal' ? '' : '!hidden'}`}
                     aria-label="The roof of the mouth and the upper teeth seen from below" />
-                  <svg ref={frontRef} viewBox="0 0 360 330" role="img" className={`mx-auto max-w-[360px] ${letter.second === 'front' ? '' : '!hidden'}`}
+                  <svg ref={frontRef} viewBox="0 0 360 330" role="img" className={`mx-auto w-full max-w-[360px] max-h-[calc(100dvh-22rem)] ${letter.second === 'front' ? '' : '!hidden'}`}
                     aria-label="The lips seen from the front" />
-                  <svg ref={glottisRef} viewBox="0 0 360 330" role="img" className={`mx-auto max-w-[360px] ${letter.second === 'glottis' ? '' : '!hidden'}`}
+                  <svg ref={glottisRef} viewBox="0 0 360 330" role="img" className={`mx-auto w-full max-w-[360px] max-h-[calc(100dvh-22rem)] ${letter.second === 'glottis' ? '' : '!hidden'}`}
                     aria-label="The vocal folds seen from above" />
                 </figure>
               </div>
-              <div className="flex flex-wrap items-center gap-3 border-t border-gray-200 px-4 py-3">
+              <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-b-lg border-t border-gray-200 bg-white px-4 py-3">
                 <button onClick={() => engineRef.current.play()}
                   className="min-w-[96px] rounded-md bg-wine-700 px-4 py-2 text-sm font-medium text-white hover:bg-wine-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wine-700">
                   {playLabel}
@@ -197,7 +197,7 @@ export default function MakharijExplorer() {
               </div>
               <div className="bg-white p-5">
                 <h2 className="text-xs font-medium text-gray-500">In the Qur&apos;an</h2>
-                <div className="mkx-q mt-2 flex flex-wrap gap-6 text-3xl text-gray-900" dir="rtl">{letter.ex.map((w) => <span key={w}>{w}</span>)}</div>
+                <div className="mt-2 flex flex-wrap gap-6 font-quran text-3xl leading-[1.9] text-gray-900" dir="rtl">{letter.ex.map((w) => <span key={w}>{w}</span>)}</div>
               </div>
               <div className="bg-white p-5">
                 <h2 className="text-xs font-medium text-gray-500">Don&apos;t confuse it with</h2>
