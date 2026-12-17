@@ -14,7 +14,7 @@ const BTN_SECONDARY = 'inline-flex items-center justify-center gap-2 rounded-md 
 // Link to the Makhārij Explorer (enrolled students only; the page checks enrolment itself).
 function ExplorerLink({ className = '' }) {
   return (
-    <Link to="/student/makharij" className={`flex items-center gap-4 ${CARD} p-4 hover:bg-[var(--mq-paper-tint)] mashq-focus ${className}`}>
+    <Link to="/student/makharij" state={{ from: '/student' }} className={`flex items-center gap-4 ${CARD} p-4 hover:bg-[var(--mq-paper-tint)] mashq-focus ${className}`}>
       <span className="w-10 flex-none text-center font-arabic text-3xl leading-none text-[var(--mq-accent)]" aria-hidden="true">ض</span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2 text-sm font-medium text-[var(--mq-ink)]">Makhārij Explorer <span className="rounded-full bg-[var(--mq-accent)] px-2 py-0.5 text-[11px] font-semibold leading-none text-white">New</span></span>

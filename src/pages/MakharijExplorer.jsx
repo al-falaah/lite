@@ -29,7 +29,8 @@ const splitMk = (mk) => {
 // Only at-Tajwīd al-Muṣawwar is cited on the page (owner, 2026-12-16): "… · at-Tajwīd al-Muṣawwar p. 116" → "p. 116"
 const bookPages = (pg) => (pg.split(' · ').find((x) => x.startsWith('at-Tajwīd')) || '').replace('at-Tajwīd al-Muṣawwar ', '');
 
-export default function MakharijExplorer() {
+// home: where Back goes when we don't know the page the visitor came from (the gate sets it by role).
+export default function MakharijExplorer({ home = '/student' }) {
   const navigate = useNavigate();
   const location = useLocation();
   const sideRef = useRef(null);
@@ -55,25 +56,29 @@ export default function MakharijExplorer() {
   useEffect(() => {
     const views = [createSideView(sideRef.current), createPalView(palRef.current), createFrontView(frontRef.current), createGlottisView(glottisRef.current)];
     viewsRef.current = views;
-    // At contact, play the saved recording of the syllable (from storage), or a file bundled in ./audio; otherwise nothing.
-    // It returns a promise that settles when the sound ends (or fails, or after 8 s at most), so the mouth stays at
-    // the makhraj while the syllable plays; with no recording it returns nothing.
-    const onContact = (l) => {
+    // Play the saved recording of the syllable (from storage), or a file bundled in ./audio; with none, return nothing.
+    // `started` settles once the sound is actually playing (or fails, or after 1.5 s), so the movement can start with
+    // it; `ended` settles when it ends (or after 8 s at most), so the mouth stays at the makhraj until then.
+    const onSound = (l) => {
       const src = recordingsRef.current[l.id]?.url || audioSrc(l.id);
       if (!src) return null;
       audioRef.current?.pause();
       const a = new Audio(src);
       audioRef.current = a;
-      return new Promise((done) => {
+      let begin;
+      const started = new Promise((r) => { begin = r; setTimeout(r, 1500); });
+      const ended = new Promise((done) => {
         const t = setTimeout(done, 8000);
-        const end = () => { clearTimeout(t); done(); };
+        const end = () => { clearTimeout(t); begin(); done(); };
+        a.addEventListener('playing', begin);
         a.addEventListener('ended', end); a.addEventListener('error', end); a.addEventListener('pause', end);
         a.play().catch(end);
       });
+      return { started, ended };
     };
     // One listing of the recordings bucket; if it fails (or in the e2e build) the explorer stays silent.
     if (import.meta.env.MODE !== 'e2e') listRecordings().then((r) => { recordingsRef.current = r; }).catch(() => {});
-    const engine = createEngine({ views, onStatus: setStatus, onPlayLabel: setPlayLabel, onContact });
+    const engine = createEngine({ views, onStatus: setStatus, onPlayLabel: setPlayLabel, onSound });
     engineRef.current = engine;
     return () => { engine.destroy(); audioRef.current?.pause(); };
   }, []);
@@ -114,7 +119,10 @@ export default function MakharijExplorer() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const goBack = () => (location.key !== 'default' ? navigate(-1) : navigate('/student'));
+  // Back goes to the page that opened the explorer (the links pass it as state.from, and the Recordings page hands it
+  // back), else to the visitor's own home. Not history: after a visit to Recordings that would loop between the two.
+  const from = location.state?.from;
+  const goBack = () => navigate(from || home);
   const fullScreen = () => {
     try { document.fullscreenElement ? document.exitFullscreen() : stageRef.current.requestFullscreen().catch(() => {}); } catch { /* not supported */ }
   };
@@ -157,7 +165,7 @@ export default function MakharijExplorer() {
         <p className="min-w-0 truncate text-sm text-gray-500">Tajwīd · <span className="font-medium text-gray-900">Makhārij Explorer</span></p>
         <span className="ml-auto hidden text-xs text-gray-500 md:block">Keys: space plays · ↑ ↓ letter · 1–4 area · L labels</span>
         {profile?.is_admin && ['director', 'academic_dean'].includes(profile.role) && (
-          <Link to="/student/makharij/recordings" className="ml-auto shrink-0 rounded-md px-2 py-1.5 text-sm font-medium text-wine-700 hover:bg-wine-50 md:ml-3">Recordings</Link>
+          <Link to="/student/makharij/recordings" state={{ from }} className="ml-auto shrink-0 rounded-md px-2 py-1.5 text-sm font-medium text-wine-700 hover:bg-wine-50 md:ml-3">Recordings</Link>
         )}
       </header>
 
