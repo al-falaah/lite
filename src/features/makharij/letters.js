@@ -49,7 +49,7 @@ const ALL = [dad, dal, qaf, fa, ba, mim, waw, hamza, ha, ayn, hha, ghayn, kha, k
 // The sidebar groups the letters by area, in the book's order (al-jawf to the lips), and within each area by makhraj
 // (owner approved the grouping, 2026-12-17). Al-khayshūm has no letter of its own (the ghunnah is shown with م and ن).
 export const GROUPS = [
-  { key: 'jawf', name: 'Al-jawf', ar: 'الجَوْف', where: 'the open space of the mouth and throat', ids: ['alif', 'madd-waw', 'madd-ya'] },
+  { key: 'jawf', name: 'Al-jawf', ar: 'الجَوْف', where: 'the mouth and throat', ids: ['alif', 'madd-waw', 'madd-ya'] },
   { key: 'halq', name: 'Al-ḥalq', ar: 'الحَلْق', where: 'the throat', ids: ['hamza', 'ha', 'ayn', 'hha', 'ghayn', 'kha'] },
   { key: 'lisan', name: 'Al-lisān', ar: 'اللِّسَان', where: 'the tongue', ids: ['qaf', 'kaf', 'jim', 'shin', 'ya', 'dad', 'lam', 'nun', 'ra', 'tah', 'dal', 'ta', 'sad', 'sin', 'zay', 'zah', 'dhal', 'tha'],
     // The tongue's makhārij by region (owner asked for the sub-groups, 2026-12-17).
