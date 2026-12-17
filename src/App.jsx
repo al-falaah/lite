@@ -57,6 +57,7 @@ import TranslatorsLens from './pages/tools/TranslatorsLens';
 import ListenMeaning from './pages/tools/ListenMeaning';
 import Collocations from './pages/tools/Collocations';
 import MakharijExplorer from './pages/MakharijExplorer';
+import MakharijRecordings from './pages/MakharijRecordings';
 import RequireEnrolment from './features/makharij/RequireEnrolment';
 
 // Components
@@ -139,8 +140,11 @@ function AppRoutes() {
         <Route path="/student/oral/:programId/:type/:milestoneIndex?" element={<OralTest />} />
         <Route path="/student/quiz/:quizId" element={<QuizPage />} />
         <Route path="/student/makharij" element={<RequireEnrolment><MakharijExplorer /></RequireEnrolment>} />
+        {/* Makhārij Explorer recordings: academic dean or director (uploads are admin-only in storage) */}
+        <Route path="/student/makharij/recordings" element={<RoleRoute allowedRoles={['academic_dean', 'director']}><MakharijRecordings /></RoleRoute>} />
         {/* Parity test only: exists in `vite build --mode e2e`, stripped from production builds. */}
         {import.meta.env.MODE === 'e2e' && <Route path="/e2e/makharij" element={<MakharijExplorer />} />}
+        {import.meta.env.MODE === 'e2e' && <Route path="/e2e/makharij-recordings" element={<MakharijRecordings offline />} />}
         <Route path="/student/drill/:quizId" element={<DrillRedirect />} />
         <Route path="/enroll-additional" element={<Navigate to="/student" replace />} />
         <Route path="/teacher" element={<TeacherPortal />} />

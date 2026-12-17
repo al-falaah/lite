@@ -51,12 +51,20 @@ const ALL = [dad, dal, qaf, fa, ba, mim, waw, hamza, ha, ayn, hha, ghayn, kha, k
 export const GROUPS = [
   { key: 'jawf', name: 'Al-jawf', ar: 'الجَوْف', where: 'the open space of the mouth and throat', ids: ['alif', 'madd-waw', 'madd-ya'] },
   { key: 'halq', name: 'Al-ḥalq', ar: 'الحَلْق', where: 'the throat', ids: ['hamza', 'ha', 'ayn', 'hha', 'ghayn', 'kha'] },
-  { key: 'lisan', name: 'Al-lisān', ar: 'اللِّسَان', where: 'the tongue', ids: ['qaf', 'kaf', 'jim', 'shin', 'ya', 'dad', 'lam', 'nun', 'ra', 'tah', 'dal', 'ta', 'sad', 'sin', 'zay', 'zah', 'dhal', 'tha'] },
+  { key: 'lisan', name: 'Al-lisān', ar: 'اللِّسَان', where: 'the tongue', ids: ['qaf', 'kaf', 'jim', 'shin', 'ya', 'dad', 'lam', 'nun', 'ra', 'tah', 'dal', 'ta', 'sad', 'sin', 'zay', 'zah', 'dhal', 'tha'],
+    // The tongue's makhārij by region (owner asked for the sub-groups, 2026-12-17).
+    subs: [
+      { name: 'Back', ar: 'أَقْصَى اللِّسَان', ids: ['qaf', 'kaf'] },
+      { name: 'Middle', ar: 'وَسَطُ اللِّسَان', ids: ['jim', 'shin', 'ya'] },
+      { name: 'Side edges', ar: 'حَافَّتَا اللِّسَان', ids: ['dad', 'lam'] },
+      { name: 'Tip', ar: 'طَرَفُ اللِّسَان', ids: ['nun', 'ra', 'tah', 'dal', 'ta', 'sad', 'sin', 'zay', 'zah', 'dhal', 'tha'] },
+    ] },
   { key: 'shafatan', name: 'Ash-shafatān', ar: 'الشَّفَتَان', where: 'the lips', ids: ['fa', 'waw', 'ba', 'mim'] },
 ];
 const byId = Object.fromEntries(ALL.map((l) => [l.id, l]));
 export const LETTERS = GROUPS.flatMap((g) => g.ids.map((id) => ({ ...byId[id], group: g.key })));
 if (LETTERS.length !== ALL.length) throw new Error('Makhārij Explorer: every letter must be in one group');
+GROUPS.forEach((g) => { if (g.subs && g.subs.flatMap((s) => s.ids).join() !== g.ids.join()) throw new Error(`Makhārij Explorer: ${g.key} sub-groups must list its letters in order`); });
 // Index of each area's first letter, for keys 1–4.
 export const GROUP_START = GROUPS.map((g) => LETTERS.findIndex((l) => l.group === g.key));
 

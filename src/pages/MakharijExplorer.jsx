@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { listRecordings } from '../features/makharij/recordings';
 import { ArrowLeft, Settings } from 'lucide-react';
 import { toMushafFont } from '../utils/quran';
 import QuranText from '../components/common/QuranText';
@@ -36,6 +38,8 @@ export default function MakharijExplorer() {
   const glottisRef = useRef(null);
   const engineRef = useRef(null);
   const viewsRef = useRef([]);
+  const recordingsRef = useRef({}); // the owner's saved recordings, by letter id
+  const { profile } = useAuth();
   const stageRef = useRef(null);
   const [index, setIndex] = useState(START);
   const [status, setStatus] = useState('Press Play to show the articulation of this letter.');
@@ -49,7 +53,10 @@ export default function MakharijExplorer() {
   useEffect(() => {
     const views = [createSideView(sideRef.current), createPalView(palRef.current), createFrontView(frontRef.current), createGlottisView(glottisRef.current)];
     viewsRef.current = views;
-    const onContact = (l) => { const src = audioSrc(l.id); if (src) new Audio(src).play().catch(() => {}); };
+    // At contact, play the saved recording of the syllable (from storage), or a file bundled in ./audio; otherwise nothing.
+    const onContact = (l) => { const src = recordingsRef.current[l.id]?.url || audioSrc(l.id); if (src) new Audio(src).play().catch(() => {}); };
+    // One listing of the recordings bucket; if it fails (or in the e2e build) the explorer stays silent.
+    if (import.meta.env.MODE !== 'e2e') listRecordings().then((r) => { recordingsRef.current = r; }).catch(() => {});
     const engine = createEngine({ views, onStatus: setStatus, onPlayLabel: setPlayLabel, onContact });
     engineRef.current = engine;
     return () => engine.destroy();
@@ -117,6 +124,9 @@ export default function MakharijExplorer() {
         <span className="h-5 w-px bg-gray-200" />
         <p className="min-w-0 truncate text-sm text-gray-500">Tajwīd · <span className="font-medium text-gray-900">Makhārij Explorer</span></p>
         <span className="ml-auto hidden text-xs text-gray-500 md:block">Keys: space plays · ↑ ↓ letter · 1–4 area · L labels</span>
+        {profile?.is_admin && ['director', 'academic_dean'].includes(profile.role) && (
+          <Link to="/student/makharij/recordings" className="ml-auto shrink-0 rounded-md px-2 py-1.5 text-sm font-medium text-wine-700 hover:bg-wine-50 md:ml-3">Recordings</Link>
+        )}
       </header>
 
       <div className="flex min-h-0 flex-1">
@@ -125,11 +135,22 @@ export default function MakharijExplorer() {
             <p className="px-2 pb-1 pt-1 text-xs font-medium text-gray-500">Letters · sākin</p>
             {GROUPS.map((g) => (
               <div key={g.key} role="group" aria-label={`${g.name}, ${g.where}`}>
-                <p className="flex items-baseline gap-2 px-2 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                  {g.name}<span className="font-arabic text-sm normal-case tracking-normal text-gray-400" dir="rtl">{g.ar}</span>
-                  <span className="truncate font-normal normal-case tracking-normal text-gray-400">· {g.where}</span>
+                <p className="flex items-baseline gap-2 whitespace-nowrap px-2 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  <span className="shrink-0">{g.name}</span>
+                  <span className="shrink-0 font-arabic text-sm normal-case tracking-normal text-gray-400" dir="rtl">{g.ar}</span>
+                  <span className="min-w-0 truncate font-normal normal-case tracking-normal text-gray-400">· {g.where}</span>
                 </p>
-                {letters.map((l, i) => (l.group === g.key ? letterButton(l, i, false) : null))}
+                {(g.subs || [{ ids: g.ids }]).map((s) => (
+                  <div key={s.name || g.key} role={s.name ? 'group' : undefined} aria-label={s.name ? `${s.name} of the tongue` : undefined}>
+                    {s.name && (
+                      <p className="flex items-baseline gap-2 whitespace-nowrap pb-0.5 pl-3 pr-2 pt-2 text-xs text-gray-500">
+                        <span className="shrink-0 font-medium">{s.name}</span>
+                        <span className="shrink-0 font-arabic text-sm text-gray-400" dir="rtl">{s.ar}</span>
+                      </p>
+                    )}
+                    {letters.map((l, i) => (s.ids.includes(l.id) ? letterButton(l, i, false) : null))}
+                  </div>
+                ))}
               </div>
             ))}
           </nav>

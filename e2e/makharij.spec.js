@@ -94,3 +94,18 @@ test('logged-out visitors are sent to sign in, then back', async ({ page }) => {
   await page.goto('/student/makharij');
   await expect(page).toHaveURL(/\/login\?next=%2Fstudent%2Fmakharij$/);
 });
+
+test('recordings page lists every letter, grouped like the explorer', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/e2e/makharij-recordings');
+  await expect(page.getByRole('heading', { name: 'Recordings', level: 1 })).toBeVisible();
+  await expect(page.getByText('0 of 31')).toBeVisible();
+  await expect(page.locator('main li')).toHaveCount(31);
+  await expect(page.getByRole('heading', { name: /Side edges/ })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the recordings page is for staff: logged-out visitors are sent to sign in', async ({ page }) => {
+  await page.goto('/student/makharij/recordings');
+  await expect(page).toHaveURL(/\/login/);
+});
