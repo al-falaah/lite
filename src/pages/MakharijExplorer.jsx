@@ -16,7 +16,7 @@ import '../features/makharij/makharij.css';
 
 // Makhārij Explorer, in the student portal's lesson-reader layout (owner approved redesign, 2026-12-16; light only).
 const letters = LETTERS;
-const START = letters.findIndex((l) => l.id === 'dad'); // the page opens on ض, as in the handover
+const START = 0; // the page opens on the first letter in the sidebar, ا (owner, 2026-12-17)
 const SECOND_CAPTION = { pal: 'Roof of the mouth and tongue', front: 'The lips from the front', glottis: 'The vocal folds from above' };
 
 // "Makhraj 8 · the side edge of the tongue" → ["Makhraj 8", "The side edge of the tongue"]
@@ -230,31 +230,11 @@ export default function MakharijExplorer() {
               </div>
             </section>
 
-            {letter.id === 'dad' && (
-              <p className="mt-3 rounded-md border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-600">
-                ض can be said from both sides of the tongue, as shown, or from one side only.
-              </p>
-            )}
-
-            <section className="mt-5 grid gap-px overflow-hidden rounded-lg border border-gray-200 bg-gray-200 md:grid-cols-2">
-              <div className="bg-white p-5">
-                <h2 className="text-xs font-medium text-gray-500">Point of articulation</h2>
-                <p className="mt-2 text-sm leading-6 text-gray-700"><QuranText text={letter.en} /></p>
-                <p className="mt-3 font-arabic text-xl leading-9 text-gray-900" dir="rtl">{letter.ar}</p>
-              </div>
-              <div className="bg-white p-5">
-                <h2 className="text-xs font-medium text-gray-500">Al-Jazariyyah</h2>
-                <p className="mt-2 font-arabic text-xl leading-9 text-gray-900" dir="rtl">{letter.jar}</p>
-                <p className="mt-1 text-sm text-gray-600"><QuranText text={letter.jen} /></p>
-              </div>
-              <div className="bg-white p-5">
-                <h2 className="text-xs font-medium text-gray-500">In the Qur&apos;an</h2>
-                <div className="mt-2 flex flex-wrap gap-6 font-quran text-3xl leading-[1.9] text-gray-900" dir="rtl">{letter.ex.map((w) => <span key={w}>{toMushafFont(w)}</span>)}</div>
-              </div>
-              <div className="bg-white p-5">
-                <h2 className="text-xs font-medium text-gray-500">Compare with</h2>
-                <p className="mt-2 text-sm leading-6 text-gray-700"><QuranText text={letter.cf} /></p>
-              </div>
+            <section className="mt-5 rounded-lg border border-gray-200 bg-white p-5">
+              <p className="text-sm leading-6 text-gray-700"><QuranText text={letter.en} /></p>
+              {letter.id === 'dad' && <p className="mt-2 text-sm leading-6 text-gray-700">ض can be said from both sides of the tongue, as shown, or from one side only.</p>}
+              <p className="mt-2 text-sm leading-6 text-gray-500"><QuranText text={letter.cf} /></p>
+              <div className="mt-3 flex flex-wrap gap-6 font-quran text-3xl leading-[1.9] text-gray-900" dir="rtl" aria-label="In the Qur'an">{letter.ex.map((w) => <span key={w}>{toMushafFont(w)}</span>)}</div>
             </section>
           </div>
         </main>

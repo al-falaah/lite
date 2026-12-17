@@ -16,7 +16,7 @@ function ExplorerLink({ className = '' }) {
     <Link to="/student/makharij" className={`flex items-center gap-4 ${CARD} p-4 hover:bg-[var(--mq-paper-tint)] mashq-focus ${className}`}>
       <span className="w-10 flex-none text-center font-arabic text-3xl leading-none text-[var(--mq-accent)]" aria-hidden="true">ض</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-[var(--mq-ink)]">Makhārij Explorer</span>
+        <span className="flex items-center gap-2 text-sm font-medium text-[var(--mq-ink)]">Makhārij Explorer <span className="rounded-full bg-[var(--mq-accent)] px-2 py-0.5 text-[11px] font-semibold leading-none text-white">New</span></span>
         <span className="block text-sm text-[var(--mq-ink-faint)]">See where each letter comes from, drawn from at-Tajwīd al-Muṣawwar.</span>
       </span>
       <ArrowRight className="h-4 w-4 flex-none text-[var(--mq-ink-faint)]" />
@@ -112,6 +112,8 @@ export default function StudentHome({
           )}
         </div>
 
+        <div className="px-4 pt-4"><ExplorerLink /></div>
+
         <p className="px-4 pb-1.5 pt-5 text-[11px] font-semibold uppercase tracking-wider text-[var(--mq-ink-faint)]">Next class</p>
         <div className="mx-4 rounded-xl border border-[var(--mq-rule)] bg-white p-4">
           {next ? (
@@ -164,7 +166,6 @@ export default function StudentHome({
             </button>
           </div>
         )}
-        <div className="px-4 pt-5"><ExplorerLink /></div>
       </div>
     );
   }
@@ -181,6 +182,8 @@ export default function StudentHome({
           </p>
         )}
       </div>
+
+      <ExplorerLink />
 
       <WeekFeedbackCard studentId={studentId} program={enrollment?.program} schedules={schedules} />
 
@@ -276,7 +279,6 @@ export default function StudentHome({
           )}
         </section>
 
-        <ExplorerLink className="lg:col-span-3" />
       </div>
     </div>
   );
