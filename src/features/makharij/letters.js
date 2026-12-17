@@ -22,6 +22,8 @@ import ya from './data/letter-ya.json';
 import lam from './data/letter-lam.json';
 import nun from './data/letter-nun.json';
 import ra from './data/letter-ra.json';
+// ر with tarqīq after a kasrah (إِرْ), beside the heavy ر of أَرْ: p. 115 compares the two (owner, 2026-12-18).
+import raLight from './data/letter-ra-light.json';
 import tah from './data/letter-tah.json';
 import ta from './data/letter-ta.json';
 import sad from './data/letter-sad.json';
@@ -42,7 +44,7 @@ const ISTILAA = { dad: { x: 302, top: 284 }, qaf: { x: 292, top: 259 }, ghayn: {
 
 // second: which picture sits beside the side view: the palate and tongue, the lips from the front,
 // the vocal folds from above, or none (the book has no second picture for that letter).
-const ALL = [dad, dal, qaf, fa, ba, mim, waw, hamza, ha, ayn, hha, ghayn, kha, kaf, jim, shin, ya, lam, nun, ra, tah, ta, sad, sin, zay, zah, dhal, tha, alif, maddWaw, maddYa].map((l) => ({
+const ALL = [dad, dal, qaf, fa, ba, mim, waw, hamza, ha, ayn, hha, ghayn, kha, kaf, jim, shin, ya, lam, nun, ra, raLight, tah, ta, sad, sin, zay, zah, dhal, tha, alif, maddWaw, maddYa].map((l) => ({
   ...l, contact: P(l.contact), rise: ISTILAA[l.id] || null, second: l.second || (l.front ? 'front' : 'pal'),
 }));
 
@@ -51,13 +53,13 @@ const ALL = [dad, dal, qaf, fa, ba, mim, waw, hamza, ha, ayn, hha, ghayn, kha, k
 export const GROUPS = [
   { key: 'jawf', name: 'Al-jawf', ar: 'الجَوْف', where: 'the mouth and throat', ids: ['alif', 'madd-waw', 'madd-ya'] },
   { key: 'halq', name: 'Al-ḥalq', ar: 'الحَلْق', where: 'the throat', ids: ['hamza', 'ha', 'ayn', 'hha', 'ghayn', 'kha'] },
-  { key: 'lisan', name: 'Al-lisān', ar: 'اللِّسَان', where: 'the tongue', ids: ['qaf', 'kaf', 'jim', 'shin', 'ya', 'dad', 'lam', 'nun', 'ra', 'tah', 'dal', 'ta', 'sad', 'sin', 'zay', 'zah', 'dhal', 'tha'],
+  { key: 'lisan', name: 'Al-lisān', ar: 'اللِّسَان', where: 'the tongue', ids: ['qaf', 'kaf', 'jim', 'shin', 'ya', 'dad', 'lam', 'nun', 'ra', 'ra-light', 'tah', 'dal', 'ta', 'sad', 'sin', 'zay', 'zah', 'dhal', 'tha'],
     // The tongue's makhārij by region (owner asked for the sub-groups, 2026-12-17).
     subs: [
       { name: 'Back', ar: 'أَقْصَى اللِّسَان', ids: ['qaf', 'kaf'] },
       { name: 'Middle', ar: 'وَسَطُ اللِّسَان', ids: ['jim', 'shin', 'ya'] },
       { name: 'Side edges', ar: 'حَافَّتَا اللِّسَان', ids: ['dad', 'lam'] },
-      { name: 'Tip', ar: 'طَرَفُ اللِّسَان', ids: ['nun', 'ra', 'tah', 'dal', 'ta', 'sad', 'sin', 'zay', 'zah', 'dhal', 'tha'] },
+      { name: 'Tip', ar: 'طَرَفُ اللِّسَان', ids: ['nun', 'ra', 'ra-light', 'tah', 'dal', 'ta', 'sad', 'sin', 'zay', 'zah', 'dhal', 'tha'] },
     ] },
   { key: 'shafatan', name: 'Ash-shafatān', ar: 'الشَّفَتَان', where: 'the lips', ids: ['fa', 'waw', 'ba', 'mim'] },
 ];

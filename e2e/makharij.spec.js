@@ -11,6 +11,7 @@ const LETTERS = [
   ['lam', 'ل', 'pal'], ['nun', 'ن', 'pal'], ['ra', 'ر', 'pal'], ['tah', 'ط', 'pal'], ['ta', 'ت', 'pal'],
   ['sad', 'ص', null], ['sin', 'س', null], ['zay', 'ز', null], ['zah', 'ظ', 'pal'], ['dhal', 'ذ', 'pal'], ['tha', 'ث', 'pal'],
   ['alif', 'ا', 'glottis'], ['madd-waw', 'و, madd', 'glottis'], ['madd-ya', 'ي, madd', 'glottis'],
+  ['ra-light', 'ر, light', 'pal'], // added last so the earlier reference names keep their numbers
 ];
 
 // Fail on console errors, except Vercel analytics, which only exists on Vercel.
@@ -41,7 +42,11 @@ test.describe('drawings match the references', () => {
     test(`${i + 1} ${id}`, async ({ page }) => {
       const errors = watchErrors(page);
       await openExplorer(page);
+      // A click plays the letter; with "Stop at the makhraj" on it waits there, so release it to see the rest pose.
       await page.locator('aside').getByRole('button', { name: 'Letter ' + letter, exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Release' })).toBeVisible();
+      await page.keyboard.press('Space');
+      await expect(page.getByRole('status')).toHaveText('Press Play to repeat.');
       await page.mouse.move(0, 0);
       const n = String(i + 1).padStart(2, '0');
       const side = page.locator('[data-testid=side-view] svg');
@@ -102,8 +107,8 @@ test('recordings page lists every letter, grouped like the explorer', async ({ p
   const errors = watchErrors(page);
   await page.goto('/e2e/makharij-recordings');
   await expect(page.getByRole('heading', { name: 'Recordings', level: 1 })).toBeVisible();
-  await expect(page.getByText('0 of 31')).toBeVisible();
-  await expect(page.locator('main li')).toHaveCount(31);
+  await expect(page.getByText('0 of 32')).toBeVisible();
+  await expect(page.locator('main li')).toHaveCount(32);
   await expect(page.getByRole('heading', { name: /Side edges/ })).toBeVisible();
   expect(errors).toEqual([]);
 });

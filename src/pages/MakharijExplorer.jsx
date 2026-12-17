@@ -40,6 +40,7 @@ export default function MakharijExplorer() {
   const viewsRef = useRef([]);
   const recordingsRef = useRef({}); // the owner's saved recordings, by letter id
   const audioRef = useRef(null); // the recording now playing
+  const autoplayRef = useRef(false); // set by a click on a letter, so the new letter plays
   const { profile } = useAuth();
   const stageRef = useRef(null);
   const [index, setIndex] = useState(START);
@@ -77,7 +78,11 @@ export default function MakharijExplorer() {
     return () => { engine.destroy(); audioRef.current?.pause(); };
   }, []);
 
-  useEffect(() => { audioRef.current?.pause(); engineRef.current.setLetter(letter); }, [letter]);
+  useEffect(() => {
+    audioRef.current?.pause();
+    engineRef.current.setLetter(letter);
+    if (autoplayRef.current) { autoplayRef.current = false; engineRef.current.play(); }
+  }, [letter]);
   useEffect(() => {
     // Scroll only the letter list (the sidebar, or the row on phones), never the page around it.
     document.querySelectorAll(`[data-letter="${letter.id}"]`).forEach((b) => {
@@ -114,18 +119,25 @@ export default function MakharijExplorer() {
     try { document.fullscreenElement ? document.exitFullscreen() : stageRef.current.requestFullscreen().catch(() => {}); } catch { /* not supported */ }
   };
 
+  // Clicking a letter plays it at once (owner, 2026-12-18); the arrow keys and opening the page do not.
+  const pick = (i) => {
+    if (i === index) { engineRef.current.play(); return; }
+    autoplayRef.current = true;
+    setIndex(i);
+  };
+
   const letterButton = (l, i, compact) => {
     const active = i === index;
     if (compact) {
       return (
-        <button key={l.id} data-letter={l.id} onClick={() => setIndex(i)} aria-pressed={active} aria-label={'Letter ' + l.l + (l.jawf && l.id !== 'alif' ? ', madd' : '')}
+        <button key={l.id} data-letter={l.id} onClick={() => pick(i)} aria-pressed={active} aria-label={'Letter ' + l.l + (l.jawf && l.id !== 'alif' ? ', madd' : '') + (l.variant ? ', ' + l.variant : '')}
           className={`shrink-0 rounded-md px-3 py-1.5 font-arabic text-2xl leading-none ${active ? 'bg-white text-wine-700 shadow-sm ring-1 ring-gray-200' : 'text-gray-600 hover:bg-white/70'}`}>
           {l.l}
         </button>
       );
     }
     return (
-      <button key={l.id} data-letter={l.id} onClick={() => setIndex(i)} aria-pressed={active} aria-label={'Letter ' + l.l + (l.jawf && l.id !== 'alif' ? ', madd' : '')}
+      <button key={l.id} data-letter={l.id} onClick={() => pick(i)} aria-pressed={active} aria-label={'Letter ' + l.l + (l.jawf && l.id !== 'alif' ? ', madd' : '') + (l.variant ? ', ' + l.variant : '')}
         className={`flex w-full items-center gap-3 rounded-md px-2 py-2 text-left ${active ? 'bg-white shadow-sm ring-1 ring-gray-200' : 'text-gray-600 hover:bg-white/70'}`}>
         <span className={`w-8 shrink-0 text-center font-arabic text-2xl leading-none ${active ? 'text-wine-700' : ''}`}>{l.l}</span>
         <span className={`min-w-0 truncate ${active ? 'font-medium text-gray-900' : ''}`}><QuranText text={l.short} /></span>
