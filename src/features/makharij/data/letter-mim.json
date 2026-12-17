@@ -1,0 +1,93 @@
+{
+ "id": "mim",
+ "l": "م",
+ "syl": {
+  "sakin": "أَمْ"
+ },
+ "mk": "Makhraj 16 · the two lips, with ghunnah from al-khayshūm",
+ "pg": "TMP textbook pp. 35–36 · at-Tajwīd al-Muṣawwar p. 122",
+ "front": true,
+ "contact": {
+  "t": [
+   [
+    128,
+    306
+   ],
+   [
+    150,
+    296
+   ],
+   [
+    185,
+    288
+   ],
+   [
+    225,
+    285
+   ],
+   [
+    265,
+    290
+   ],
+   [
+    300,
+    305
+   ],
+   [
+    322,
+    335
+   ],
+   [
+    332,
+    372
+   ],
+   [
+    330,
+    400
+   ]
+  ],
+  "jaw": 1,
+  "round": 0,
+  "spread": 0,
+  "velum": 0,
+  "glow": 1,
+  "close": 1,
+  "lipF": 0,
+  "nasal": 1
+ },
+ "glow": {
+  "x": 97,
+  "y": 298,
+  "rx": 8,
+  "ry": 7
+ },
+ "en": "Close both lips and let the sound flow through the nose (ghunnah).",
+ "ar": "انْطِبَاقُ الشَّفَتَيْنِ، وَالْغُنَّةُ مِنَ الْخَيْشُومِ",
+ "jar": "لِلشَّفَتَيْنِ ٱلْوَاوُ بَاءٌ مِيمُ ... وَغُنَّةٌ مَخْرَجُهَا ٱلْخَيْشُومُ",
+ "jen": "“From the two lips: و, ب and م; and the ghunnah, whose makhraj is al-khayshūm.”",
+ "ex": [
+  "ٱلْحَمْدُ",
+  "أَمْ"
+ ],
+ "cf": "ب closes the lips the same way, with no sound through the nose.",
+ "sideLabels": [
+  [
+   408,
+   290,
+   97,
+   298,
+   "Both lips closed",
+   "انْطِبَاقُ الشَّفَتَيْن"
+  ],
+  [
+   408,
+   190,
+   250,
+   205,
+   "Ghunnah in the nose",
+   "الغُنَّةُ مِنَ الخَيْشُوم"
+  ]
+ ],
+ "palateTongueLabels": [],
+ "frontCaption": "The lips together; the sound passes through the nose"
+}

@@ -1,0 +1,92 @@
+{
+ "id": "ghayn",
+ "l": "غ",
+ "syl": {
+  "sakin": "أَغْ"
+ },
+ "mk": "Makhraj 4 · the nearest part of the throat",
+ "pg": "at-Tajwīd al-Muṣawwar p. 100",
+ "second": "none",
+ "arcs": true,
+ "contact": {
+  "jaw": 5,
+  "round": 0,
+  "spread": 0,
+  "velum": 1,
+  "glow": 1,
+  "close": 0,
+  "lipF": 0,
+  "nasal": 0,
+  "t": [
+   [
+    128,
+    309
+   ],
+   [
+    150,
+    300
+   ],
+   [
+    185,
+    292
+   ],
+   [
+    225,
+    284
+   ],
+   [
+    262,
+    276
+   ],
+   [
+    300,
+    272
+   ],
+   [
+    336,
+    300
+   ],
+   [
+    340,
+    350
+   ],
+   [
+    330,
+    400
+   ]
+  ]
+ },
+ "glow": {
+  "x": 345,
+  "y": 304,
+  "rx": 12,
+  "ry": 10
+ },
+ "en": "From the top of the throat: the root of the tongue rises toward the soft palate. غ is just below خ.",
+ "ar": "أَدْنَى الحَلْقِ: مَنْطِقَةُ جَذْرِ اللِّسَانِ مَعَ الحَنَكِ اللَّحْمِيِّ",
+ "jar": "أَدْنَاهُ غَيْنٌ خَاؤُهَا وَالْقَافُ ... أَقْصَى اللِّسَانِ فَوْقُ ثُمَّ الْكَافُ",
+ "jen": "“From its nearest part: غ and خ.”",
+ "ex": [
+  "ٱلْمَغْضُوبِ",
+  "غَيْرِ"
+ ],
+ "cf": "ق comes from further forward, from the back of the tongue itself.",
+ "sideLabels": [
+  [
+   408,
+   200,
+   350,
+   290,
+   "Soft palate",
+   "الحَنَكُ اللَّحْمِيّ"
+  ],
+  [
+   408,
+   300,
+   336,
+   312,
+   "Root of the tongue",
+   "جَذْرُ اللِّسَان"
+  ]
+ ]
+}

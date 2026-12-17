@@ -1,0 +1,94 @@
+{
+ "id": "hamza",
+ "l": "ء",
+ "syl": {
+  "sakin": "أَأْ"
+ },
+ "mk": "Makhraj 2 · the deepest part of the throat",
+ "pg": "at-Tajwīd al-Muṣawwar p. 98",
+ "second": "glottis",
+ "arcs": true,
+ "contact": {
+  "jaw": 0,
+  "round": 0,
+  "spread": 0,
+  "velum": 1,
+  "glow": 1,
+  "close": 0,
+  "lipF": 0,
+  "nasal": 0,
+  "t": [
+   [
+    128,
+    306
+   ],
+   [
+    150,
+    296
+   ],
+   [
+    185,
+    288
+   ],
+   [
+    225,
+    285
+   ],
+   [
+    265,
+    290
+   ],
+   [
+    300,
+    305
+   ],
+   [
+    322,
+    335
+   ],
+   [
+    332,
+    372
+   ],
+   [
+    330,
+    400
+   ]
+  ],
+  "glottis": 1
+ },
+ "glow": {
+  "x": 360,
+  "y": 468,
+  "rx": 9,
+  "ry": 12
+ },
+ "en": "Close the vocal folds completely, deep in the throat.",
+ "ar": "أَقْصَى الحَلْقِ: مَنْطِقَةُ الأَوْتَارِ الصَّوْتِيَّةِ",
+ "jar": "ثُمَّ لِأَقْصَى الْحَلْقِ هَمْزٌ هَاءُ ... ثُمَّ لِوَسْطِهِ فَعَيْنٌ حَاءُ",
+ "jen": "“Then from the deepest part of the throat: ء and ه.”",
+ "ex": [
+  "يُؤْمِنُونَ",
+  "تَأْكُلُونَ"
+ ],
+ "cf": "ه comes from the same place, with the vocal folds partly open.",
+ "sideLabels": [
+  [
+   408,
+   430,
+   358,
+   466,
+   "Vocal folds",
+   "الأَوْتَارُ الصَّوْتِيَّة"
+  ],
+  [
+   408,
+   340,
+   366,
+   430,
+   "Deepest part of the throat",
+   "أَقْصَى الحَلْق"
+  ]
+ ],
+ "glottisCaption": "The vocal folds closed"
+}

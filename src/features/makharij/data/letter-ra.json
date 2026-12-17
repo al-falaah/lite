@@ -1,0 +1,98 @@
+{
+ "id": "ra",
+ "l": "ر",
+ "syl": {
+  "sakin": "أَرْ"
+ },
+ "mk": "Makhraj 11 · the tip of the tongue with part of its upper surface",
+ "pg": "at-Tajwīd al-Muṣawwar pp. 113–115",
+ "zones": "dal",
+ "contact": {
+  "t": [
+   [
+    119,
+    276
+   ],
+   [
+    136,
+    266
+   ],
+   [
+    168,
+    280
+   ],
+   [
+    205,
+    296
+   ],
+   [
+    245,
+    286
+   ],
+   [
+    285,
+    260
+   ],
+   [
+    318,
+    282
+   ],
+   [
+    332,
+    355
+   ],
+   [
+    330,
+    400
+   ]
+  ],
+  "jaw": 3,
+  "round": 0,
+  "spread": 0,
+  "velum": 1,
+  "glow": 1,
+  "close": 0,
+  "lipF": 0,
+  "nasal": 0
+ },
+ "glow": {
+  "x": 118,
+  "y": 270,
+  "rx": 10,
+  "ry": 8
+ },
+ "en": "Touch the gums above with the tip of your tongue, just behind ن. Leave a small gap so the ر does not repeat (takrīr). In أَرْ the ر is heavy: the back of the tongue rises.",
+ "ar": "مِنْ طَرَفِ اللِّسَانِ مَعَ مَا يُحَاذِيهِ مِنَ اللِّثَةِ قَرِيبًا مِنْ مَخْرَجِ النُّونِ",
+ "jar": "وَٱلرَّا يُدَانِيهِ لِظَهْرٍ أَدْخَلُ",
+ "jen": "“And the ر is close to it (the ن), further in, toward the upper surface of the tongue.”",
+ "ex": [
+  "ٱلْأَرْضِ",
+  "تَرْمِيهِم"
+ ],
+ "cf": "ن is right beside it; ل uses the front edges of the tongue too.",
+ "sideLabels": [
+  [
+   408,
+   200,
+   117,
+   265,
+   "Gums",
+   "اللِّثَة"
+  ],
+  [
+   408,
+   290,
+   122,
+   279,
+   "Tip and upper surface",
+   "طَرَفُ اللِّسَانِ وَظَهْرُه"
+  ]
+ ],
+ "palLabels": [
+  [
+   180,
+   126,
+   "Gums of the front teeth"
+  ]
+ ]
+}

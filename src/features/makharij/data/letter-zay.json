@@ -1,0 +1,91 @@
+{
+ "id": "zay",
+ "l": "ز",
+ "syl": {
+  "sakin": "أَزْ"
+ },
+ "mk": "Makhraj 13 · the tip of the tongue and the lower front teeth",
+ "pg": "at-Tajwīd al-Muṣawwar p. 117",
+ "second": "none",
+ "contact": {
+  "t": [
+   [
+    122,
+    300
+   ],
+   [
+    138,
+    274
+   ],
+   [
+    165,
+    264
+   ],
+   [
+    205,
+    280
+   ],
+   [
+    248,
+    290
+   ],
+   [
+    292,
+    306
+   ],
+   [
+    320,
+    335
+   ],
+   [
+    332,
+    372
+   ],
+   [
+    330,
+    400
+   ]
+  ],
+  "jaw": 3,
+  "round": 0,
+  "spread": 0,
+  "velum": 1,
+  "glow": 1,
+  "close": 0,
+  "lipF": 0,
+  "nasal": 0
+ },
+ "glow": {
+  "x": 118,
+  "y": 298,
+  "rx": 8,
+  "ry": 10
+ },
+ "en": "Rest the tip of your tongue behind the lower front teeth. The sound whistles out between the upper and lower front teeth.",
+ "ar": "مُنْتَهَى طَرَفِ اللِّسَانِ مَعَ أَسْفَلِ الصَّفْحَةِ الدَّاخِلِيَّةِ لِلثَّنَايَا السُّفْلَى",
+ "jar": "وَٱلصَّفِيرُ مُسْتَكِنْ ... مِنْهُ وَمِنْ فَوْقِ ٱلثَّنَايَا ٱلسُّفْلَى",
+ "jen": "“The whistling letters (ص, س and ز) settle here: from the tip of the tongue and from above the lower front teeth.”",
+ "ex": [
+  "وِزْرَكَ",
+  "أَزْوَٰجًا"
+ ],
+ "cf": "ص comes from the same place, with the back of the tongue raised.",
+ "sideLabels": [
+  [
+   408,
+   200,
+   116,
+   300,
+   "Lower front teeth, inside",
+   "الصَّفْحَةُ الدَّاخِلِيَّةُ لِلثَّنَايَا السُّفْلَى"
+  ],
+  [
+   408,
+   290,
+   124,
+   298,
+   "Tip of the tongue",
+   "طَرَفُ اللِّسَان"
+  ]
+ ]
+}

@@ -1,0 +1,102 @@
+{
+ "id": "kaf",
+ "l": "ك",
+ "syl": {
+  "sakin": "أَكْ"
+ },
+ "mk": "Makhraj 6 · the back of the tongue, slightly forward of ق",
+ "pg": "at-Tajwīd al-Muṣawwar p. 102",
+ "zones": "kaf",
+ "contact": {
+  "t": [
+   [
+    128,
+    304
+   ],
+   [
+    150,
+    295
+   ],
+   [
+    185,
+    281
+   ],
+   [
+    225,
+    259
+   ],
+   [
+    262,
+    240
+   ],
+   [
+    292,
+    248
+   ],
+   [
+    318,
+    280
+   ],
+   [
+    330,
+    345
+   ],
+   [
+    330,
+    400
+   ]
+  ],
+  "jaw": 6,
+  "round": 0,
+  "spread": 0,
+  "velum": 1,
+  "glow": 1,
+  "close": 0,
+  "lipF": 0,
+  "nasal": 0
+ },
+ "glow": {
+  "x": 280,
+  "y": 243,
+  "rx": 14,
+  "ry": 8
+ },
+ "arcs": {
+  "x": 290,
+  "y": 244
+ },
+ "en": "Raise the back of your tongue to where the soft and hard palate meet, a little forward of ق.",
+ "ar": "أَقْصَى اللِّسَانِ مَعَ الْحَنَكِ اللَّحْمِيِّ وَالْعَظْمِيِّ",
+ "jar": "أَقْصَى اللِّسَانِ فَوْقُ ثُمَّ الْكَافُ ... أَسْفَلُ",
+ "jen": "“…then the ك, lower down.”",
+ "ex": [
+  "ذِكْرَكَ",
+  "ٱلْأَكْرَمُ"
+ ],
+ "cf": "ق comes from further back, against the soft palate only.",
+ "sideLabels": [
+  [
+   408,
+   196,
+   284,
+   241,
+   "Soft and hard palate",
+   "الحَنَكُ اللَّحْمِيُّ وَالعَظْمِيّ"
+  ],
+  [
+   408,
+   286,
+   270,
+   250,
+   "Back of the tongue",
+   "أَقْصَى اللِّسَان"
+  ]
+ ],
+ "palLabels": [
+  [
+   180,
+   234,
+   "Soft and hard palate"
+  ]
+ ]
+}

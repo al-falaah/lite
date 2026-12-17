@@ -1,0 +1,92 @@
+{
+ "id": "hha",
+ "l": "ح",
+ "syl": {
+  "sakin": "أَحْ"
+ },
+ "mk": "Makhraj 3 · the middle of the throat",
+ "pg": "at-Tajwīd al-Muṣawwar p. 99",
+ "second": "none",
+ "arcs": true,
+ "contact": {
+  "jaw": 0,
+  "round": 0,
+  "spread": 0,
+  "velum": 1,
+  "glow": 1,
+  "close": 0,
+  "lipF": 0,
+  "nasal": 0,
+  "t": [
+   [
+    128,
+    306
+   ],
+   [
+    150,
+    296
+   ],
+   [
+    185,
+    288
+   ],
+   [
+    225,
+    285
+   ],
+   [
+    265,
+    290
+   ],
+   [
+    300,
+    305
+   ],
+   [
+    322,
+    335
+   ],
+   [
+    332,
+    372
+   ],
+   [
+    330,
+    400
+   ]
+  ]
+ },
+ "glow": {
+  "x": 360,
+  "y": 364,
+  "rx": 9,
+  "ry": 10
+ },
+ "en": "From the middle of the throat, near the epiglottis, just above ع.",
+ "ar": "وَسَطُ الحَلْقِ: مَنْطِقَةُ لِسَانِ المِزْمَارِ",
+ "jar": "ثُمَّ لِأَقْصَى الْحَلْقِ هَمْزٌ هَاءُ ... ثُمَّ لِوَسْطِهِ فَعَيْنٌ حَاءُ",
+ "jen": "“Then from its middle: ع and ح.”",
+ "ex": [
+  "ٱلرَّحْمَٰنِ",
+  "وَٱنْحَرْ"
+ ],
+ "cf": "ه comes from deeper in the throat; خ from higher up.",
+ "sideLabels": [
+  [
+   408,
+   400,
+   362,
+   376,
+   "Epiglottis",
+   "لِسَانُ المِزْمَار"
+  ],
+  [
+   408,
+   300,
+   360,
+   364,
+   "Middle of the throat",
+   "وَسَطُ الحَلْق"
+  ]
+ ]
+}

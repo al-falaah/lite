@@ -6,7 +6,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
   // supabase/functions is Deno TypeScript, linted by the Supabase CLI, not here.
-  globalIgnores(['dist', 'dev-dist', 'supabase/functions', 'scripts/collocations/.venv']),
+  globalIgnores(['dist', 'dist-e2e', 'test-results', 'dev-dist', 'supabase/functions', 'scripts/collocations/.venv']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [

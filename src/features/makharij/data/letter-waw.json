@@ -1,0 +1,93 @@
+{
+ "id": "waw",
+ "l": "و",
+ "syl": {
+  "sakin": "أَوْ"
+ },
+ "mk": "Makhraj 16 · the two lips (not the madd و)",
+ "pg": "TMP textbook pp. 35–36 · at-Tajwīd al-Muṣawwar p. 120",
+ "front": true,
+ "contact": {
+  "t": [
+   [
+    128,
+    306
+   ],
+   [
+    150,
+    296
+   ],
+   [
+    185,
+    288
+   ],
+   [
+    225,
+    285
+   ],
+   [
+    265,
+    270
+   ],
+   [
+    300,
+    285
+   ],
+   [
+    322,
+    323
+   ],
+   [
+    332,
+    372
+   ],
+   [
+    330,
+    400
+   ]
+  ],
+  "jaw": 4,
+  "round": 1,
+  "spread": 0,
+  "velum": 1,
+  "glow": 1,
+  "close": 0,
+  "lipF": 0,
+  "nasal": 0
+ },
+ "glow": {
+  "x": 91,
+  "y": 298,
+  "rx": 9,
+  "ry": 9
+ },
+ "en": "Round your lips forward, leaving a small opening; they do not close. The back of the tongue rises.",
+ "ar": "بِانْضِمَامِ الشَّفَتَيْنِ إِلَى الْأَمَامِ مَعَ ارْتِفَاعِ أَقْصَى اللِّسَانِ",
+ "jar": "لِلشَّفَتَيْنِ ٱلْوَاوُ بَاءٌ مِيمُ",
+ "jen": "“From the two lips: و, ب and م.”",
+ "ex": [
+  "خَوْفٍ",
+  "يَوْمِ"
+ ],
+ "cf": "The madd و (as in يَقُولُ) comes from al-jawf, not the lips.",
+ "sideLabels": [
+  [
+   408,
+   290,
+   91,
+   298,
+   "Lips rounded, forward",
+   "انْضِمَامُ الشَّفَتَيْن"
+  ],
+  [
+   408,
+   200,
+   290,
+   272,
+   "Back of tongue raised",
+   "ارْتِفَاعُ أَقْصَى اللِّسَان"
+  ]
+ ],
+ "palateTongueLabels": [],
+ "frontCaption": "The lips rounded, with a small opening"
+}

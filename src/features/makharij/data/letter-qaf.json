@@ -1,0 +1,107 @@
+{
+ "id": "qaf",
+ "l": "ق",
+ "syl": {
+  "sakin": "أَقْ",
+  "fatha": "قَ",
+  "kasra": "قِ",
+  "damma": "قُ"
+ },
+ "mk": "Makhraj 5 · the deepest part of the back of the tongue",
+ "pg": "TMP textbook p. 30 · at-Tajwīd al-Muṣawwar p. 101",
+ "contact": {
+  "t": [
+   [
+    128,
+    309
+   ],
+   [
+    150,
+    301
+   ],
+   [
+    185,
+    293
+   ],
+   [
+    225,
+    281
+   ],
+   [
+    260,
+    262
+   ],
+   [
+    294,
+    254
+   ],
+   [
+    318,
+    280
+   ],
+   [
+    330,
+    345
+   ],
+   [
+    330,
+    400
+   ]
+  ],
+  "jaw": 7,
+  "round": 0,
+  "spread": 0,
+  "velum": 1,
+  "glow": 1,
+  "close": 0,
+  "lipF": 0,
+  "nasal": 0
+ },
+ "glow": {
+  "x": 302,
+  "y": 256,
+  "rx": 22,
+  "ry": 12
+ },
+ "zones": "qaf",
+ "en": "Press the very back of your tongue against the soft palate, then release firmly.",
+ "ar": "أَقْصَى اللِّسَانِ مِمَّا يَلِي الْحَلْقَ مَعَ مَا يُحَاذِيهِ مِنَ الْحَنَكِ الْأَعْلَى",
+ "jar": "وَٱلْقَافُ أَقْصَى ٱللِّسَانِ فَوْقُ ثُمَّ ٱلْكَافُ",
+ "jen": "“The ق is from the deepest part of the tongue, higher up; then the ك…”",
+ "ex": [
+  "أَقْرَبُ",
+  "ٱلْفَلَقِ"
+ ],
+ "cf": "ك comes from slightly further forward and lower.",
+ "sideLabels": [
+  [
+   408,
+   200,
+   318,
+   258,
+   "Soft palate",
+   "الحَنَكُ الرَّخْو"
+  ],
+  [
+   408,
+   290,
+   286,
+   268,
+   "Back of the tongue",
+   "أَقْصَى اللِّسَان"
+  ]
+ ],
+ "palateTongueLabels": [
+  [
+   180,
+   244.5897921755414,
+   "Soft palate"
+  ],
+  [
+   180,
+   566,
+   "Back of the tongue"
+  ]
+ ],
+ "frontCaption": null
+}

@@ -1,0 +1,4 @@
+/* Makhārij Explorer: the page uses the portal's Tailwind styles (light only, owner approved 2026-12-16). Only what Tailwind can't say lives here. */
+.mkx svg{display:block;width:100%;height:auto}
+.mkx-stage:fullscreen{border-radius:0;padding:24px;overflow:auto}
+@media (prefers-reduced-motion:reduce){.mkx *,.mkx *::before,.mkx *::after{animation:none!important;transition:none!important}}

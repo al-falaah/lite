@@ -102,3 +102,8 @@ __pycache__/
 
 # Collocation dictionary data: built locally, published to Supabase storage
 /data/collocations/
+
+# Playwright (Makhārij Explorer parity test)
+dist-e2e
+test-results
+playwright-report

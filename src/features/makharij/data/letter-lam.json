@@ -1,0 +1,98 @@
+{
+ "id": "lam",
+ "l": "ل",
+ "syl": {
+  "sakin": "أَلْ"
+ },
+ "mk": "Makhraj 9 · the front edges of the tongue to its tip",
+ "pg": "at-Tajwīd al-Muṣawwar pp. 109–110",
+ "zones": "lam",
+ "contact": {
+  "t": [
+   [
+    124,
+    268
+   ],
+   [
+    142,
+    262
+   ],
+   [
+    175,
+    278
+   ],
+   [
+    212,
+    290
+   ],
+   [
+    255,
+    298
+   ],
+   [
+    296,
+    310
+   ],
+   [
+    322,
+    336
+   ],
+   [
+    332,
+    372
+   ],
+   [
+    330,
+    400
+   ]
+  ],
+  "jaw": 3,
+  "round": 0,
+  "spread": 0,
+  "velum": 1,
+  "glow": 1,
+  "close": 0,
+  "lipF": 0,
+  "nasal": 0
+ },
+ "glow": {
+  "x": 126,
+  "y": 264,
+  "rx": 12,
+  "ry": 8
+ },
+ "en": "Touch the gums above with the front edges of your tongue, from the sides round to the tip.",
+ "ar": "مِنْ أَدْنَى حَافَتَيِ اللِّسَانِ إِلَى مُنْتَهَى طَرَفِهِ مَعَ مَا يُحَاذِيهِمَا مِنَ الْحَنَكِ الْأَعْلَى",
+ "jar": "وَٱللَّامُ أَدْنَاهَا لِمُنْتَهَاهَا",
+ "jen": "“And the ل: from the nearest part of the side edge to its end.”",
+ "ex": [
+  "ٱلْحَمْدُ",
+  "قُلْ"
+ ],
+ "cf": "ن uses only the tip, a little lower.",
+ "sideLabels": [
+  [
+   408,
+   200,
+   121,
+   263,
+   "Gums and palate",
+   "اللِّثَةُ وَالحَنَك"
+  ],
+  [
+   408,
+   290,
+   128,
+   272,
+   "Front edges and tip",
+   "أَدْنَى الحَافَتَيْنِ إِلَى الطَّرَف"
+  ]
+ ],
+ "palLabels": [
+  [
+   180,
+   150,
+   "Gums of the front teeth"
+  ]
+ ]
+}
