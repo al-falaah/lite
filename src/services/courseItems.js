@@ -7,6 +7,7 @@
 
 import { supabase } from './supabase';
 import { PROGRAMS } from '../config/programs';
+import { blockKey, isBlocked } from './timeAway';
 
 export const ITEM_TYPES = {
   text: { label: 'Text lesson', short: 'Reading', badge: 'T', tone: 'bg-blue-50 text-blue-700' },
@@ -85,14 +86,18 @@ const mondayOf = (date) => {
  *   - a cancelled class stores its own start in completed_at;
  *   - the first week with an unfinished class falls in this calendar week
  *     (next week if the week before had a class this week), and later weeks
- *     follow one calendar week apart.
+ *     follow one calendar week apart, skipping weeks blocked by leave or an
+ *     approved absence (services/timeAway.js; load them with timeAwayReady()).
+ * extraBlocked: more blocked weeks (blockKey strings), to preview a change.
  */
-export function datedSchedules(schedules, now = new Date()) {
+export function datedSchedules(schedules, now = new Date(), extraBlocked = null) {
   const rows = (schedules || []).filter((s) => s.week_number);
   const out = [];
   const byProgram = {};
-  rows.forEach((r) => { (byProgram[r.program] ||= []).push(r); });
-  Object.entries(byProgram).forEach(([program, list]) => {
+  // One timetable per student and program (each has its own current week and blocked weeks).
+  rows.forEach((r) => { (byProgram[`${r.student_id}|${r.program}`] ||= []).push(r); });
+  Object.values(byProgram).forEach((list) => {
+    const { program } = list[0];
     const wk = (r) => overallWeek(r, program);
     const pending = list.filter((r) => !isFinished(r)).map(wk);
     const current = pending.length ? Math.min(...pending) : null;
@@ -106,15 +111,27 @@ export function datedSchedules(schedules, now = new Date()) {
       return at(d, r.class_time);
     };
     const shift = current != null && list.some((r) => wk(r) === current - 1 && isFinished(r) && r.completed_at && doneStart(r) >= thisMonday) ? 1 : 0;
+    // Monday of the calendar week for program week current + n: the n-th week not blocked for this student,
+    // counting from this week (or next, with shift).
+    const sid = list[0]?.student_id;
+    const free = [];
+    const mondayFor = (n) => {
+      for (let i = free.length ? free[free.length - 1].i + 1 : shift; free.length <= n && i < shift + n + 400; i++) {
+        const m = new Date(thisMonday);
+        m.setDate(m.getDate() + 7 * i);
+        if (!isBlocked(blockKey(sid, program, m), extraBlocked)) free.push({ i, m });
+      }
+      return free[n]?.m || null;
+    };
     list.forEach((r) => {
       let start = null;
       if (r.scheduled_date) {
         start = String(r.scheduled_date).includes('T') ? new Date(r.scheduled_date) : at(`${r.scheduled_date}T00:00`, r.class_time);
       } else if (isFinished(r) && r.completed_at) {
         start = doneStart(r);
-      } else if (current != null && WEEKDAY[String(r.day_of_week || '').toLowerCase()] != null) {
-        const d = new Date(thisMonday);
-        d.setDate(d.getDate() + 7 * (wk(r) - current + shift) + WEEKDAY[String(r.day_of_week).toLowerCase()]);
+      } else if (current != null && WEEKDAY[String(r.day_of_week || '').toLowerCase()] != null && mondayFor(wk(r) - current)) {
+        const d = new Date(mondayFor(wk(r) - current));
+        d.setDate(d.getDate() + WEEKDAY[String(r.day_of_week).toLowerCase()]);
         start = at(d, r.class_time);
       }
       out.push({ ...r, start, overall_week: wk(r) });

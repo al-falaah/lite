@@ -8,6 +8,7 @@ import { supabase } from './supabase';
 import { loadOralForGrading, testName } from './oralTests';
 import { PROGRAMS } from '../config/programs';
 import { classDatesByWeek, datedSchedules, dueDate, isDone, isFinished } from './courseItems';
+import { timeAwayReady } from './timeAway';
 
 const DAY = 86400000;
 export const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -42,6 +43,7 @@ export async function loadTeacherOverview(assignments, now = new Date()) {
   const studentIds = [...new Set(rows.map((a) => a.student.id))];
   if (!studentIds.length) return { today: [], perAssignment: {} };
 
+  await timeAwayReady(); // leave and absences move classes (services/timeAway.js)
   // One read per student keeps each under the 1000-row limit (EASI has 208 rows).
   const reads = await Promise.all(studentIds.map((id) => supabase
     .from('class_schedules')

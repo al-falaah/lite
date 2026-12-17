@@ -14,6 +14,7 @@ import StudentItems from '../components/teacher/StudentItems';
 import StaffShell from '../components/layout/StaffShell';
 import { Select } from '../components/common/Picker';
 import { isFinished } from '../services/courseItems';
+import { timeAwayReady } from '../services/timeAway';
 
 /**
  * Teacher's student-detail page.
@@ -165,8 +166,8 @@ export default function TeacherStudentDetail() {
         const enr = (s.enrollments || []).find(e => e.program === activeProgram);
         setEnrollment(enr || null);
 
-        // Schedules for this program
-        const { data: sched } = await classSchedules.getByStudentId(studentId);
+        // Schedules for this program (leave and absences move classes: services/timeAway.js)
+        const [{ data: sched }] = await Promise.all([classSchedules.getByStudentId(studentId), timeAwayReady()]);
         if (cancelled) return;
         setSchedules((sched || []).filter(x => x.program === activeProgram));
       } catch (err) {

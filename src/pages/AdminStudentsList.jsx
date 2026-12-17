@@ -7,6 +7,7 @@ import { Segmented, SelectMenu } from '../components/common/Picker';
 import { datedSchedules, overallWeek, isFinished } from '../services/courseItems';
 import { PageHead, Toolbar, TableCard, Pill, SidePanel, Modal, Facts, Pager } from '../components/staff/ui';
 import { BTN, BTN_2, BTN_SM, INPUT, LABEL, SEARCH, THEAD, ROW, ROW_ON, dateLong, money } from '../components/staff/styles';
+import { timeAwayReady } from '../services/timeAway';
 
 // Registrar: every student, with their programs, teacher, week and fees.
 // Clicking a row opens a side panel to assign a teacher, choose a lesson plan,
@@ -253,7 +254,8 @@ function StudentPanel({ student: s, enrolments, teacherOf, teacherList, plans, o
   const [schedule, setSchedule] = useState([]);
 
   useEffect(() => {
-    supabase.from('class_schedules').select('*').eq('student_id', s.id).then(({ data }) => setSchedule(datedSchedules(data || [])));
+    Promise.all([supabase.from('class_schedules').select('*').eq('student_id', s.id), timeAwayReady()])
+      .then(([{ data }]) => setSchedule(datedSchedules(data || [])));
   }, [s.id]);
 
   const run = async (fnc, ok) => {
