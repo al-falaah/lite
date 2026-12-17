@@ -30,8 +30,8 @@ const TRACKS = [
   {
     p: easi,
     level: 'Want to understand the Arabic',
-    summary: 'Naḥw, ṣarf and imlāʾ to an intermediate level, alongside ʿaqīdah, fiqh and ādāb.',
-    learn: ['Grammar (naḥw), morphology (ṣarf), spelling (imlāʾ)', 'ʿAqīdah, fiqh and ādāb'],
+    summary: 'Naḥw, ṣarf, balāghah and imlāʾ to an intermediate level, alongside ʿaqīdah, fiqh and ādāb.',
+    learn: ['Grammar (naḥw), morphology (ṣarf), rhetoric (balāghah), spelling (imlāʾ)', 'ʿAqīdah, fiqh and ādāb'],
     texts: easi.primaryTexts,
     requires: 'Reads Arabic with ḥarakāt fluently.',
   },

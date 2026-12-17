@@ -128,14 +128,14 @@ export const PROGRAMS = {
     focus: 'Arabic Language & Islamic Studies',
 
     // Description (from Programs page card body)
-    description: 'A comprehensive 2-year accelerator designed for students ready to bridge the gap between reading script and true comprehension. Our structured curriculum delivers a rigorous foundation in Arabic linguistics—Grammar, Morphology, and Spelling—paired with essential Islamic sciences to build lasting scholarly depth.',
+    description: 'A comprehensive 2-year accelerator designed for students ready to bridge the gap between reading script and true comprehension. Our structured curriculum delivers a rigorous foundation in Arabic linguistics—Grammar, Morphology, Rhetoric and Spelling—paired with essential Islamic sciences to build lasting scholarly depth.',
 
     // Our Edge (from Programs page card body)
     ourEdge: "We move beyond isolated language study by integrating Creed (ʿAqīdah), Jurisprudence (Fiqh), and Ethics (Ādāb). Through expert mentoring and systematic textual study, we equip you with the linguistic and spiritual infrastructure to engage directly with the Qur'an and Sunnah.",
 
     // Program Objectives (from Programs page collapsible section)
     objectives: [
-      { title: 'Linguistic Mastery', description: 'Achieve intermediate Arabic proficiency through structured study of Grammar (An-Naḥw), Morphology (Aṣ-Ṣarf), and Spelling (Al-Imlāʾ).' },
+      { title: 'Linguistic Mastery', description: 'Achieve intermediate Arabic proficiency through structured study of Grammar (An-Naḥw), Morphology (Aṣ-Ṣarf), Rhetoric (Al-Balāghah) and Spelling (Al-Imlāʾ).' },
       { title: 'Scholarly Foundation', description: 'Build sound Islamic knowledge in Creed (ʿAqīdah), Jurisprudence (Fiqh), and Ethics (Ādāb).' },
     ],
 
