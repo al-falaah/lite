@@ -4,7 +4,7 @@
  "syl": {
   "sakin": "إِي"
  },
- "en": "The madd letters come from al-jawf, the open space of the throat and mouth, with the vocal folds vibrating in the larynx. For the madd ي the lower jaw drops and the middle of the tongue rises (p. 91).",
+ "en": "The madd letters are articulated from al-jawf, the open space of the throat and mouth, while the vocal folds in the larynx vibrate. For the madd ي the lower jaw is lowered and the middle of the tongue is raised (p. 91).",
  "ar": "تَخْرُجُ بِاهْتِزَازِ الْأَوْتَارِ الصَّوْتِيَّةِ فِي الْحَنْجَرَةِ، وَيُصَاحِبُ ذَلِكَ انْخِفَاضٌ لِلْفَكِّ السُّفْلِيِّ وَارْتِفَاعٌ لِوَسَطِ اللِّسَانِ فِي الْيَاءِ",
  "contact": {
   "t": [
@@ -59,7 +59,7 @@
   "ٱلرَّحِيمِ",
   "ٱلدِّينِ"
  ],
- "cf": "The non-madd ي, as in أَيْ, comes from the middle of the tongue; the sound is pressed more there (p. 96).",
+ "cf": "The non-madd ي, as in أَيْ, is articulated from the middle of the tongue, where the sound is compressed more (p. 96).",
  "pg": "at-Tajwīd al-Muṣawwar pp. 91, 94–96",
  "mk": "Makhraj 1 · al-jawf, the open space of the mouth and throat",
  "second": "glottis",
@@ -72,7 +72,7 @@
   "ry": 14
  },
  "jar": "فَأَلِفُ الْجَوْفِ وَأُخْتَاهَا وَهِيْ ... حُرُوفُ مَدٍّ لِلْهَوَاءِ تَنْتَهِيْ",
- "jen": "“The alif of al-jawf and its two sisters: they are the madd letters, and they end with the air.”",
+ "jen": "“The alif is from al-jawf, together with its two sisters: these are the letters of madd, and they end with the air.”",
  "sideLabels": [
   [
    408,
@@ -91,5 +91,5 @@
    "الأَوْتَارُ الصَّوْتِيَّة"
   ]
  ],
- "glottisCaption": "The vocal folds vibrate"
+ "glottisCaption": "The vocal folds vibrating"
 }

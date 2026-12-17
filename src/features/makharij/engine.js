@@ -26,27 +26,27 @@ export function createEngine({ views, onStatus, onPlayLabel, onContact }) {
     if (playing || !letter) return;
     playing = true;
     if (atContact) {
-      onStatus('Back to rest.');
+      onStatus('Returning to the rest position.');
       await go(P({}), 500);
-      atContact = false; onPlayLabel('Play'); onStatus('Press Play to see it again.'); playing = false;
+      atContact = false; onPlayLabel('Play'); onStatus('Press Play to repeat.'); playing = false;
       return;
     }
     onPlayLabel('Playing…'); onStatus('Moving to the makhraj…');
     await go(P({}), 200);
     await go(letter.contact, 600);
-    onStatus('At the makhraj: this is the contact for ' + letter.syl.sakin);
+    onStatus('At the makhraj: the point of articulation of ' + letter.syl.sakin + '.');
     onContact?.(letter);
     if (hold) { atContact = true; onPlayLabel('Release'); playing = false; return; }
     await wait(1100);
-    onStatus('Back to rest.');
+    onStatus('Returning to the rest position.');
     await go(P({}), 500);
-    onPlayLabel('Play'); onStatus('Press Play to see it again.'); playing = false;
+    onPlayLabel('Play'); onStatus('Press Play to repeat.'); playing = false;
   }
 
   function setLetter(l) {
     cancelAnimationFrame(anim); clearTimeout(timer);
     letter = l; atContact = false; playing = false;
-    onPlayLabel('Play'); onStatus('Press Play to see this letter move to its makhraj.');
+    onPlayLabel('Play'); onStatus('Press Play to show the articulation of this letter.');
     views.forEach((v) => v.setLetter(l.id, l));
     draw(P({}));
   }

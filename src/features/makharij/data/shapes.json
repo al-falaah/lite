@@ -90,7 +90,7 @@
     380,
     130,
     274,
-    "Front: touch only",
+    "Front: light contact",
     "تَلَامُسٌ مِنْ غَيْرِ ضَغْطٍ"
    ]
   ],
@@ -238,10 +238,10 @@
   "waw": []
  },
  "FCAP": {
-  "fa": "Lower lip tucked under the upper front teeth",
-  "ba": "Lips pressed together",
-  "mim": "Lips together, sound through the nose",
-  "waw": "Lips rounded, a small opening"
+  "fa": "The lower lip beneath the upper front teeth",
+  "ba": "The lips pressed together",
+  "mim": "The lips together; the sound passes through the nose",
+  "waw": "The lips rounded, with a small opening"
  },
  "TEETH_ROW": [
   [

@@ -63,7 +63,7 @@
   "rx": 9,
   "ry": 12
  },
- "en": "The deepest part of the throat, where the vocal folds are. Hamzah sākin comes from closing the two vocal folds together.",
+ "en": "The deepest part of the throat, at the vocal folds. The sākin hamzah is produced by closing the two vocal folds completely.",
  "ar": "أَقْصَى الحَلْقِ: مَنْطِقَةُ الأَوْتَارِ الصَّوْتِيَّةِ",
  "jar": "ثُمَّ لِأَقْصَى الْحَلْقِ هَمْزٌ هَاءُ ... ثُمَّ لِوَسْطِهِ فَعَيْنٌ حَاءُ",
  "jen": "“Then from the deepest part of the throat: ء and ه.”",
@@ -71,7 +71,7 @@
   "يُؤْمِنُونَ",
   "تَأْكُلُونَ"
  ],
- "cf": "ه comes from the same place, with the vocal folds partly open. ع comes from the middle of the throat.",
+ "cf": "ه is articulated from the same place, with the vocal folds partly open. ع is articulated from the middle of the throat.",
  "sideLabels": [
   [
    408,
@@ -90,5 +90,5 @@
    "أَقْصَى الحَلْق"
   ]
  ],
- "glottisCaption": "Vocal folds closed together"
+ "glottisCaption": "The vocal folds closed"
 }

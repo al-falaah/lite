@@ -134,9 +134,9 @@ export function createPalView(PV) {
   const pt = (x, y, s) => { const t = el('text', { x, y }, PL); t.textContent = s; };
   const zoneKey = el('g', { opacity: 0, 'font-family': 'Hanken Grotesk, sans-serif', 'font-size': 12, fill: '#4a3d36' }, PV);
   el('rect', { x: 10, y: TY + 330, width: 12, height: 12, rx: 3, fill: press }, zoneKey);
-  el('text', { x: 28, y: TY + 340 }, zoneKey).textContent = 'Press and lean';
+  el('text', { x: 28, y: TY + 340 }, zoneKey).textContent = 'Firm pressure';
   el('rect', { x: 140, y: TY + 330, width: 12, height: 12, rx: 3, fill: touch }, zoneKey);
-  el('text', { x: 158, y: TY + 340 }, zoneKey).textContent = 'Touch, no pressure';
+  el('text', { x: 158, y: TY + 340 }, zoneKey).textContent = 'Light contact';
 
   // ض's tongue label sits outside the tongue, top right, with a pointer to the right side band
   // (owner approved, 2026-12-15).

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Settings } from 'lucide-react';
+import { toMushafFont } from '../utils/quran';
+import QuranText from '../components/common/QuranText';
 import { LETTERS, audioSrc } from '../features/makharij/letters';
 import { createSideView } from '../features/makharij/sideView';
 import { createPalView } from '../features/makharij/palView';
@@ -35,7 +37,7 @@ export default function MakharijExplorer() {
   const viewsRef = useRef([]);
   const stageRef = useRef(null);
   const [index, setIndex] = useState(0);
-  const [status, setStatus] = useState('Press Play to see this letter move to its makhraj.');
+  const [status, setStatus] = useState('Press Play to show the articulation of this letter.');
   const [playLabel, setPlayLabel] = useState('Play');
   const [slow, setSlow] = useState(false);
   const [hold, setHold] = useState(false);
@@ -133,7 +135,7 @@ export default function MakharijExplorer() {
                 {letter.rise && (
                   <p className="mt-2 inline-flex items-center gap-2 rounded-md bg-wine-50 px-2.5 py-1 text-sm text-wine-700">
                     <span className="font-arabic" dir="rtl">اسْتِعْلَاء</span>
-                    <span>Istiʿlāʾ letter: the back of the tongue rises toward the palate, so {letter.l} is heavy.</span>
+                    <span>A letter of istiʿlāʾ: the back of the tongue rises toward the palate, so {letter.l} is pronounced heavy.</span>
                   </p>
                 )}
               </div>
@@ -180,28 +182,28 @@ export default function MakharijExplorer() {
 
             {letter.id === 'dad' && (
               <p className="mt-3 rounded-md border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-600">
-                The picture shows ض from both sides of the tongue. It is also correct from the right side alone or the left side alone.
+                The illustration shows ض articulated from both sides of the tongue. Articulation from the right side alone, or from the left side alone, is also correct.
               </p>
             )}
 
             <section className="mt-5 grid gap-px overflow-hidden rounded-lg border border-gray-200 bg-gray-200 md:grid-cols-2">
               <div className="bg-white p-5">
-                <h2 className="text-xs font-medium text-gray-500">Where it comes from</h2>
-                <p className="mt-2 text-sm leading-6 text-gray-700">{letter.en}</p>
+                <h2 className="text-xs font-medium text-gray-500">Point of articulation</h2>
+                <p className="mt-2 text-sm leading-6 text-gray-700"><QuranText text={letter.en} /></p>
                 <p className="mt-3 font-arabic text-xl leading-9 text-gray-900" dir="rtl">{letter.ar}</p>
               </div>
               <div className="bg-white p-5">
                 <h2 className="text-xs font-medium text-gray-500">Al-Jazariyyah</h2>
                 <p className="mt-2 font-arabic text-xl leading-9 text-gray-900" dir="rtl">{letter.jar}</p>
-                <p className="mt-1 text-sm text-gray-600">{letter.jen}</p>
+                <p className="mt-1 text-sm text-gray-600"><QuranText text={letter.jen} /></p>
               </div>
               <div className="bg-white p-5">
                 <h2 className="text-xs font-medium text-gray-500">In the Qur&apos;an</h2>
-                <div className="mt-2 flex flex-wrap gap-6 font-quran text-3xl leading-[1.9] text-gray-900" dir="rtl">{letter.ex.map((w) => <span key={w}>{w}</span>)}</div>
+                <div className="mt-2 flex flex-wrap gap-6 font-quran text-3xl leading-[1.9] text-gray-900" dir="rtl">{letter.ex.map((w) => <span key={w}>{toMushafFont(w)}</span>)}</div>
               </div>
               <div className="bg-white p-5">
-                <h2 className="text-xs font-medium text-gray-500">Don&apos;t confuse it with</h2>
-                <p className="mt-2 text-sm leading-6 text-gray-700">{letter.cf}</p>
+                <h2 className="text-xs font-medium text-gray-500">Distinguish it from</h2>
+                <p className="mt-2 text-sm leading-6 text-gray-700"><QuranText text={letter.cf} /></p>
               </div>
             </section>
           </div>

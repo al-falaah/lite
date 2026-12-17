@@ -61,15 +61,15 @@
   "rx": 8,
   "ry": 7
  },
- "en": "The two lips close on each other, then part. No air goes through the nose.",
+ "en": "The two lips close firmly together and then separate. No air passes through the nose.",
  "ar": "انْطِبَاقُ الشَّفَتَيْنِ",
  "jar": "لِلشَّفَتَيْنِ ٱلْوَاوُ بَاءٌ مِيمُ",
- "jen": "“To the two lips: و ب م.”",
+ "jen": "“From the two lips: و, ب and م.”",
  "ex": [
   "ٱلْأَبْتَرُ",
   "رَبِّ"
  ],
- "cf": "م closes the lips the same way, but its sound goes through the nose.",
+ "cf": "م is articulated by closing the lips in the same way, but its sound passes through the nose.",
  "sideLabels": [
   [
    408,
@@ -81,5 +81,5 @@
   ]
  ],
  "palateTongueLabels": [],
- "frontCaption": "Lips pressed together"
+ "frontCaption": "The lips pressed together"
 }

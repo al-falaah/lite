@@ -4,7 +4,7 @@
  "syl": {
   "sakin": "أَكْ"
  },
- "mk": "Makhraj 6 · the back of the tongue, a little forward of ق",
+ "mk": "Makhraj 6 · the back of the tongue, slightly forward of ق",
  "pg": "at-Tajwīd al-Muṣawwar p. 102",
  "zones": "kaf",
  "contact": {
@@ -65,7 +65,7 @@
   "x": 290,
   "y": 244
  },
- "en": "The back of the tongue, a little forward of ق and lower, meets the palate where the soft palate joins the bony palate.",
+ "en": "The back of the tongue, slightly forward of and lower than the makhraj of ق, meets the palate where the soft palate joins the hard palate.",
  "ar": "أَقْصَى اللِّسَانِ مَعَ الْحَنَكِ اللَّحْمِيِّ وَالْعَظْمِيِّ",
  "jar": "أَقْصَى اللِّسَانِ فَوْقُ ثُمَّ الْكَافُ ... أَسْفَلُ",
  "jen": "“…then the ك, lower down.”",
@@ -73,14 +73,14 @@
   "ذِكْرَكَ",
   "ٱلْأَكْرَمُ"
  ],
- "cf": "ق comes from just behind it, against the soft palate alone, with the back of the tongue raised.",
+ "cf": "ق is articulated slightly further back, against the soft palate alone, with the back of the tongue raised.",
  "sideLabels": [
   [
    408,
    196,
    284,
    241,
-   "Soft and bony palate",
+   "Soft and hard palate",
    "الحَنَكُ اللَّحْمِيُّ وَالعَظْمِيّ"
   ],
   [
@@ -96,7 +96,7 @@
   [
    180,
    234,
-   "Soft and bony palate"
+   "Soft and hard palate"
   ]
  ]
 }

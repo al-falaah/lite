@@ -61,15 +61,15 @@
   "rx": 8,
   "ry": 7
  },
- "en": "Both lips close, and the soft palate lowers so the ghunnah flows out through the nose. Scholars call the lip part of م the completed half (النِّصْفُ الْمُكَمَّل) and the nasal part the completing half (النِّصْفُ الْمُكَمِّل).",
+ "en": "The two lips close together while the soft palate lowers, so that the ghunnah passes through the nose. Scholars call the lip portion of م the completed half (النِّصْفُ الْمُكَمَّل) and the nasal portion the completing half (النِّصْفُ الْمُكَمِّل).",
  "ar": "انْطِبَاقُ الشَّفَتَيْنِ، وَالْغُنَّةُ مِنَ الْخَيْشُومِ",
  "jar": "لِلشَّفَتَيْنِ ٱلْوَاوُ بَاءٌ مِيمُ ... وَغُنَّةٌ مَخْرَجُهَا ٱلْخَيْشُومُ",
- "jen": "“To the two lips: و ب م; and the ghunnah: its makhraj is al-khayshūm.”",
+ "jen": "“From the two lips: و, ب and م; and the ghunnah, whose makhraj is al-khayshūm.”",
  "ex": [
   "ٱلْحَمْدُ",
   "أَمْ"
  ],
- "cf": "ب closes the lips the same way, with no sound through the nose.",
+ "cf": "ب is articulated by closing the lips in the same way, without any sound through the nose.",
  "sideLabels": [
   [
    408,
@@ -89,5 +89,5 @@
   ]
  ],
  "palateTongueLabels": [],
- "frontCaption": "Lips together, sound through the nose"
+ "frontCaption": "The lips together; the sound passes through the nose"
 }

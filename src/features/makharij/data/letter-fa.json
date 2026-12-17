@@ -61,15 +61,15 @@
   "rx": 9,
   "ry": 6
  },
- "en": "The inside of the lower lip meets the edges of the upper front teeth, and the breath passes out between them.",
+ "en": "The inner surface of the lower lip meets the edges of the upper front teeth, and the breath passes between them.",
  "ar": "بَطْنُ الشَّفَةِ السُّفْلَى مَعَ أَطْرَافِ الثَّنَايَا الْعُلْيَا",
  "jar": "وَمِنْ بَطْنِ ٱلشَّفَهْ ... فَٱلْفَا مَعَ ٱطْرَافِ ٱلثَّنَايَا ٱلْمُشْرِفَهْ",
- "jen": "“And from the inside of the lip, the ف, with the edges of the upper front teeth.”",
+ "jen": "“From the inner part of the lip: the ف, with the edges of the upper front teeth.”",
  "ex": [
   "أَفْلَحَ",
   "ٱلْفَلَقِ"
  ],
- "cf": "ث: the tip of the tongue meets the upper front teeth, not the lip.",
+ "cf": "ث is articulated with the tip of the tongue against the upper front teeth, not with the lip.",
  "sideLabels": [
   [
    408,
@@ -89,5 +89,5 @@
   ]
  ],
  "palateTongueLabels": [],
- "frontCaption": "Lower lip tucked under the upper front teeth"
+ "frontCaption": "The lower lip beneath the upper front teeth"
 }

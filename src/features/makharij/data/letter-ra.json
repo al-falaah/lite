@@ -4,7 +4,7 @@
  "syl": {
   "sakin": "أَرْ"
  },
- "mk": "Makhraj 11 · the tip of the tongue with a little of its top",
+ "mk": "Makhraj 11 · the tip of the tongue with part of its upper surface",
  "pg": "at-Tajwīd al-Muṣawwar pp. 113–115",
  "zones": "dal",
  "contact": {
@@ -61,15 +61,15 @@
   "rx": 10,
   "ry": 8
  },
- "en": "The tip of the tongue, with a little of its top, meets the gums near the makhraj of ن. A small gap stays open for part of the sound; without it the makhraj closes completely and the ر repeats (pp. 113–114). In أَرْ the ر is heavy: the middle of the tongue dips and the back rises (p. 115).",
+ "en": "The tip of the tongue, together with a small part of its upper surface, meets the gums close to the makhraj of ن. A small opening remains for part of the sound to pass; if the makhraj closed completely, the ر would be repeated (takrīr), which is not permitted (pp. 113–114). In أَرْ the ر is heavy: the middle of the tongue is hollowed and its back is raised (p. 115).",
  "ar": "مِنْ طَرَفِ اللِّسَانِ مَعَ مَا يُحَاذِيهِ مِنَ اللِّثَةِ قَرِيبًا مِنْ مَخْرَجِ النُّونِ",
  "jar": "وَٱلرَّا يُدَانِيهِ لِظَهْرٍ أَدْخَلُ",
- "jen": "“And the ر is close to it (ن), further in, toward the top of the tongue.”",
+ "jen": "“And the ر is close to it (the ن), further in, toward the upper surface of the tongue.”",
  "ex": [
   "ٱلْأَرْضِ",
   "تَرْمِيهِم"
  ],
- "cf": "ن is just beside it. ل uses the front edges of the tongue as well as the tip.",
+ "cf": "ن is articulated immediately beside it. ل is articulated with the front edges of the tongue as well as its tip.",
  "sideLabels": [
   [
    408,
@@ -84,7 +84,7 @@
    290,
    122,
    279,
-   "Tip and top of the tongue",
+   "Tip and upper surface",
    "طَرَفُ اللِّسَانِ وَظَهْرُه"
   ]
  ],
