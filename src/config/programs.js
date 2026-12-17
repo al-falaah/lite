@@ -143,6 +143,7 @@ export const PROGRAMS = {
     primaryTexts: [
       { arabic: 'ألفية ابن مالك', transliteration: 'Alfiyyat Ibn Mālik' },
       { arabic: 'النحو الواضح', transliteration: 'An-Naḥw al-Wāḍiḥ' },
+      { arabic: 'البلاغة الواضحة', transliteration: 'Al-Balāghah al-Wāḍiḥah' },
       { arabic: 'المنهاج المختصر', transliteration: 'Al-Minhāj al-Mukhtaṣar' },
       { arabic: 'مجموع عقيدة أهل السنة', transliteration: 'Majmūʿ ʿAqīdat Ahlus Sunnah' },
       { arabic: 'الدرر البهية', transliteration: 'Ad-Durar al-Bahiyyah' },
