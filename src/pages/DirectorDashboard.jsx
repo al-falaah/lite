@@ -12,7 +12,6 @@ import { PROGRAMS } from '../config/programs';
 import DirectorPlanner from '../components/director/DirectorPlanner';
 import PricingSettings from '../components/director/PricingSettings';
 import ReferralLeaderboard from '../components/director/ReferralLeaderboard';
-import { isActiveTeacher } from '../features/makharij/access';
 
 const TABS = ['overview', 'calendar', 'planner', 'referrals', 'settings'];
 const PERIODS = [
@@ -67,19 +66,8 @@ async function fetchClasses(days) {
   return { done: count || 0 };
 }
 
-// Link to the Makhārij Explorer, only for directors who are also active teachers
-// (the explorer is a teaching tool: enrolled students and active teachers; owner, 2026-12-17).
+// Link to the Makhārij Explorer (directors can open it, like enrolled students and active teachers).
 function ExplorerLink() {
-  const [show, setShow] = useState(false);
-  useEffect(() => {
-    let live = true;
-    supabase.auth.getSession()
-      .then(({ data: { session } }) => (session?.user ? isActiveTeacher(session.user) : false))
-      .then((ok) => { if (live) setShow(ok); })
-      .catch(() => {});
-    return () => { live = false; };
-  }, []);
-  if (!show) return null;
   return (
     <Link to="/student/makharij" className={`mt-6 flex items-center gap-4 ${CARD} p-4 hover:bg-gray-50`}>
       <span className="w-10 flex-none text-center font-arabic text-3xl leading-none text-wine-700" aria-hidden="true">ض</span>

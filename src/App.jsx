@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { AuthProvider } from './context/AuthContext';
 import { Toaster } from 'sonner';
@@ -107,11 +107,6 @@ function App() {
 }
 
 function AppRoutes() {
-  const location = useLocation();
-  const isToolsRoute = location.pathname.startsWith('/tools');
-  // Full-screen work surfaces where a marketing WhatsApp FAB has no place and
-  // would overlap the controls.
-  const hideWhatsApp = isToolsRoute || location.pathname.startsWith('/academic-dean/studio') || location.pathname.startsWith('/student/makharij') || location.pathname.startsWith('/e2e/');
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -274,7 +269,7 @@ function AppRoutes() {
       <Toaster position="top-right" duration={3000} closeButton />
       <UpdatePrompt />
       <Analytics />
-      {!hideWhatsApp && <FloatingWhatsApp />}
+      <FloatingWhatsApp />
     </div>
   );
 }
