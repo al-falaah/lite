@@ -1,13 +1,14 @@
 import { useLocation } from 'react-router-dom';
 
+const PRIVATE = ['/student', '/teacher', '/drills', '/enroll-additional', '/registrar', '/academic-dean', '/director',
+  '/admin', '/blog/admin', '/store/admin', '/research/admin', '/tools', '/e2e'];
+
 const FloatingWhatsApp = () => {
   const { pathname } = useLocation();
 
-  // Hide on the authenticated portals entirely. WhatsApp is a prospective-
-  // student support affordance; inside the student/teacher app it only
-  // overlaps content (bottom tab bar on mobile, the lesson column on desktop).
-  const isPortal = pathname.startsWith('/student') || pathname.startsWith('/teacher') || pathname.startsWith('/drills');
-  if (isPortal) return null;
+  // Public pages only (owner, 2026-12-17). WhatsApp is for prospective students;
+  // on the student, teacher and staff pages and the tools it only covers content.
+  if (PRIVATE.some((p) => pathname === p || pathname.startsWith(p + '/') || pathname.startsWith(p + '-'))) return null;
 
   const whatsappNumber = '64224653509'; // +64 22 465 3509
   const message = encodeURIComponent('Assalamu alaykum! I have a question about The FastTrack Madrasah programs.');
@@ -18,7 +19,7 @@ const FloatingWhatsApp = () => {
       href={whatsappUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="fixed bottom-20 sm:bottom-6 left-6 z-50 bg-wine-700 hover:bg-wine-800 text-white p-4 rounded-full shadow-lg transition-all duration-300 hover:scale-110 group"
+      className="fixed bottom-20 sm:bottom-6 left-6 z-50 bg-[#25D366] hover:bg-[#1EBE5A] text-white p-4 rounded-full shadow-lg transition-colors group"
       aria-label="Chat on WhatsApp"
       title="Chat on WhatsApp"
     >
@@ -33,12 +34,9 @@ const FloatingWhatsApp = () => {
       </svg>
 
       {/* Tooltip */}
-      <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 bg-wine-950 text-white text-xs font-medium rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+      <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-1.5 bg-gray-900 text-white text-xs font-medium rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
         Chat with us
       </span>
-
-      {/* Pulse animation */}
-      <span className="absolute inset-0 rounded-full bg-wine-700 animate-ping-slow opacity-75"></span>
     </a>
   );
 };
