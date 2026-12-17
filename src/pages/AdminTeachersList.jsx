@@ -8,6 +8,7 @@ import { PageHead, Toolbar, TableCard, Pill, SidePanel, Modal, Facts } from '../
 import { ClassLinkCard } from '../components/schedule/ClassCalendar';
 import TeacherHours from '../components/schedule/TeacherHours';
 import { BTN, BTN_2, INPUT, LABEL, THEAD, ROW, ROW_ON, ago } from '../components/staff/styles';
+import { timeAwayReady } from '../services/timeAway';
 
 // Registrar: teachers with their students and this week's classes.
 // A teacher's row opens a side panel with their students and details.
@@ -27,6 +28,7 @@ function mondayOf(d) {
 // last five weeks that were never marked done.
 async function classStats(assignments) {
   const ids = [...new Set(assignments.map((a) => a.student_id))];
+  await timeAwayReady(); // leave and absences move classes (services/timeAway.js)
   const reads = await Promise.all(ids.map((id) => supabase
     .from('class_schedules')
     .select('student_id, program, class_time, day_of_week, week_number, academic_year, status, completed_at')

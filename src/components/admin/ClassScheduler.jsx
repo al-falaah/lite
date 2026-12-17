@@ -12,6 +12,7 @@ import PlacementBoard from '../schedule/PlacementBoard';
 import { slotsLabel } from '../../services/availability';
 import { PageHead, TableCard, Pill, Modal } from '../staff/ui';
 import { BTN, BTN_2, BTN_DANGER, BTN_SM, CARD, INPUT, LABEL, SEARCH, THEAD } from '../staff/styles';
+import { timeAwayReady } from '../../services/timeAway';
 
 // Registrar: weekly class times per student and program.
 // Left: enrolled students, those without a timetable first. Right: the
@@ -93,6 +94,7 @@ export default function ClassScheduler() {
   // Every class this week, from one read per student with a timetable.
   const loadWeek = useCallback(async () => {
     const ids = [...new Set([...hasTable].map((k) => k.split(':')[0]))].filter((id) => people.some((p) => p.id === id));
+    await timeAwayReady(); // leave and absences move classes (services/timeAway.js)
     const reads = await Promise.all(ids.map((id) => supabase.from('class_schedules')
       .select('id, student_id, program, class_time, class_type, day_of_week, week_number, academic_year, status, completed_at')
       .eq('student_id', id)));
@@ -207,7 +209,7 @@ function StudentTimetable({ student: p, hasTable, assigned, teacherList, onChang
   const avail = enrolment?.preferred_days?.length ? enrolment : p;
 
   const loadRows = useCallback(async () => {
-    const { data } = await supabase.from('class_schedules').select('*').eq('student_id', p.id).eq('program', program);
+    const [{ data }] = await Promise.all([supabase.from('class_schedules').select('*').eq('student_id', p.id).eq('program', program), timeAwayReady()]);
     setRows(datedSchedules(data || []));
   }, [p.id, program]);
   useEffect(() => { setRows(null); loadRows(); }, [loadRows]);

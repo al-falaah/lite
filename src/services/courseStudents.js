@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { classDatesByWeek, datedSchedules, isFinished } from './courseItems';
+import { timeAwayReady } from './timeAway';
 
 /**
  * Students who follow a course (through their lesson plan, or every active
@@ -26,6 +27,7 @@ export async function loadCourseStudents(course) {
   const mine = (enr || []).filter((e) => e.student && (planIds === null || planIds.includes(e.lesson_plan_id || def)));
   if (!mine.length) return [];
 
+  await timeAwayReady(); // leave and absences move classes (services/timeAway.js)
   const reads = await Promise.all(mine.map((e) => supabase
     .from('class_schedules')
     .select('student_id, program, class_time, class_type, day_of_week, week_number, academic_year, status, completed_at')

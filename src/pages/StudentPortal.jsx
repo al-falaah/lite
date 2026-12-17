@@ -28,6 +28,7 @@ import { isAdult } from '../services/referrals';
 import * as M from '../design/mashq';
 import StudentHome from '../components/student/StudentHome';
 import PhoneClasses from '../components/student/phone/PhoneClasses';
+import StudentAbsence from '../components/student/StudentAbsence';
 import PhoneScreen from '../components/student/phone/PhoneScreen';
 import { MeList, SettingsPage, ProgramsPage, CertificatesPage, InstallPage } from '../components/student/phone/PhoneMe';
 import useKeyboardOpen from '../hooks/useKeyboardOpen';
@@ -52,6 +53,7 @@ import {
   PROGRAM_IDS,
   getProgramName as getConfigProgramName
 } from '../config/programs';
+import { timeAwayReady } from '../services/timeAway';
 
 // Get milestones from centralized config
 const TAJWEED_MILESTONES = PROGRAMS[PROGRAM_IDS.TAJWEED].milestones;
@@ -302,6 +304,7 @@ const StudentPortal = () => {
       // Only show schedules if student has active enrollment in that program
       let schedulesData = [];
       if (activePrograms.length > 0) {
+        await timeAwayReady(); // leave and absences move classes (services/timeAway.js)
         const { data, error: schedulesError } = await supabase
           .from('class_schedules')
           .select('*')
@@ -901,11 +904,14 @@ const StudentPortal = () => {
           <div className={activeTab !== 'classes' ? 'hidden' : ''}>
             {!isDesktop ? (
               homeEnrollment ? (
-                <PhoneClasses
-                  schedules={schedules}
-                  program={homeEnrollment.program}
-                  summary={(() => { const c = getProgramContextInfo(homeEnrollment, schedules); return c ? `${c.programName} · Week ${c.currentWeek} of ${c.totalWeeks}` : null; })()}
-                />
+                <>
+                  <PhoneClasses
+                    schedules={schedules}
+                    program={homeEnrollment.program}
+                    summary={(() => { const c = getProgramContextInfo(homeEnrollment, schedules); return c ? `${c.programName} · Week ${c.currentWeek} of ${c.totalWeeks}` : null; })()}
+                  />
+                  {homeEnrollment.status === 'active' && <div className="-mx-4 sm:-mx-6"><StudentAbsence schedules={schedules} program={homeEnrollment.program} phone /></div>}
+                </>
               ) : (
                 <p className="py-10 text-center text-sm text-[var(--mq-ink-faint)]">Your classes appear here once you are enrolled.</p>
               )
@@ -926,6 +932,8 @@ const StudentPortal = () => {
             </div>
 
             <RequestList requests={openRequests(programRequests, enrollments.map((e) => e.program))} email={student?.email} />
+
+            {homeEnrollment?.status === 'active' && <div className="mb-5"><StudentAbsence schedules={schedules} program={homeEnrollment.program} /></div>}
 
             <div className="space-y-5">
             {enrollments.length === 0 && (
