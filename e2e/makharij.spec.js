@@ -72,12 +72,15 @@ test('keys: space plays, L toggles labels, ↑ ↓ move between letters, 1–4 p
   await page.keyboard.press('L');
   await expect(page.getByLabel('Show labels')).toBeChecked();
   const pressed = (name) => expect(page.locator('aside').getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await pressed('Letter ض'); // the page opens on ض
+  await pressed('Letter ا'); // the page opens on the first letter in the sidebar
+  await page.keyboard.press('ArrowUp'); // already first: stays
+  await pressed('Letter ا');
   await page.keyboard.press('ArrowDown');
-  await pressed('Letter ل');
+  await pressed('Letter و, madd');
+  await page.keyboard.press('3');
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('ArrowUp');
-  await pressed('Letter ي');
+  await pressed('Letter غ');
   await page.keyboard.press('1');
   await pressed('Letter ا');
   await page.keyboard.press('2');

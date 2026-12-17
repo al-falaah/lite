@@ -49,7 +49,7 @@ function ExplorerLink({ className = '' }) {
     <Link to="/student/makharij" className={`flex items-center gap-4 ${CARD} p-4 hover:bg-gray-50 ${className}`}>
       <span className="w-10 flex-none text-center font-arabic text-3xl leading-none text-wine-700" aria-hidden="true">ض</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-gray-900">Makhārij Explorer</span>
+        <span className="flex items-center gap-2 text-sm font-medium text-gray-900">Makhārij Explorer <span className="rounded-full bg-wine-700 px-2 py-0.5 text-[11px] font-semibold leading-none text-white">New</span></span>
         <span className="block text-sm text-gray-500">See where each letter comes from, drawn from at-Tajwīd al-Muṣawwar.</span>
       </span>
       <span className="flex-none text-gray-300" aria-hidden="true">›</span>
@@ -398,6 +398,7 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
           <h1 className="text-2xl font-semibold leading-tight tracking-tight">{name || teacher.full_name}</h1>
           <p className="mt-1 text-sm text-gray-500">{now.toLocaleDateString('en-NZ', { weekday: 'long', day: 'numeric', month: 'short' })} · {overview.today.length} class{overview.today.length === 1 ? '' : 'es'} · {assigned.length} student{assigned.length === 1 ? '' : 's'}</p>
         </div>
+        <div className="px-4 pt-4"><ExplorerLink /></div>
         <p className={CAP}>Classes today</p>
         <ul className="divide-y divide-gray-200 border-y border-gray-200 bg-white">
           {!overview.loaded ? <li className="px-4 py-3 text-sm text-gray-500">Loading…</li>
@@ -441,7 +442,6 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
                 </li>
               ))}
         </ul>
-        <div className="px-4 pt-5"><ExplorerLink /></div>
       </div>
     );
   }
@@ -454,7 +454,9 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
         right={<button onClick={onSettings} className={BTN}><Settings className="mr-1.5 h-3.5 w-3.5" />Profile</button>}
       />
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-3">
+      <ExplorerLink className="mt-6" />
+
+      <div className="mt-5 grid gap-5 lg:grid-cols-3">
         <section className={`${CARD} lg:col-span-2`}>
           <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3.5">
             <h2 className="font-medium">Today</h2>
@@ -539,7 +541,6 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
         )}
       </section>
 
-      <ExplorerLink className="mt-5" />
     </>
   );
 }
