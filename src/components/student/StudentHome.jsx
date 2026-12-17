@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarDays, Video } from 'lucide-react';
-import { PROGRAMS } from '../../config/programs';
+import { PROGRAMS, PROGRAM_IDS } from '../../config/programs';
 import { datedSchedules, fmtDue } from '../../services/courseItems';
 import WeekFeedbackCard from '../feedback/WeekFeedbackCard';
+import RecommendedApps from './RecommendedApps';
 
 const CARD = 'rounded-lg border border-[var(--mq-rule)] bg-white';
 const CAPTION = 'text-sm font-medium text-[var(--mq-ink-faint)]';
@@ -96,6 +97,7 @@ export default function StudentHome({
   const cd = next ? countdown(next.start, next.minutes, now) : null;
 
   const pct = mastery?.pct ?? 0;
+  const easi = enrollment?.program === PROGRAM_IDS.ESSENTIALS; // recommended dictionary apps (owner, 2026-12-18)
 
   // Phone: next class, then this week's work as ruled rows. Nothing else.
   if (compact) {
@@ -166,6 +168,7 @@ export default function StudentHome({
             </button>
           </div>
         )}
+        {easi && <RecommendedApps compact />}
       </div>
     );
   }
@@ -279,6 +282,7 @@ export default function StudentHome({
           )}
         </section>
 
+        {easi && <RecommendedApps className="lg:col-span-3" />}
       </div>
     </div>
   );
