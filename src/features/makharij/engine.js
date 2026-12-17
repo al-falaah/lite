@@ -5,7 +5,7 @@ import { P, lerp, ease } from './pose';
 export function createEngine({ views, onStatus, onPlayLabel, onContact }) {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cur = P({}), letter = null, anim = 0, timer = 0;
-  let slow = false, hold = false, atContact = false, playing = false, dead = false;
+  let slow = false, hold = false, atContact = false, playing = false, dead = false, run = 0;
 
   const draw = (p) => { views.forEach((v) => v.draw(p, letter)); cur = p; };
 
@@ -25,6 +25,7 @@ export function createEngine({ views, onStatus, onPlayLabel, onContact }) {
   async function play() {
     if (playing || !letter) return;
     playing = true;
+    const me = ++run; // a letter change starts a new run; this one then stops where it is
     if (atContact) {
       onStatus('Returning to the rest position.');
       await go(P({}), 500);
@@ -34,10 +35,16 @@ export function createEngine({ views, onStatus, onPlayLabel, onContact }) {
     onPlayLabel('Playing…'); onStatus('Moving to the makhraj…');
     await go(P({}), 200);
     await go(letter.contact, 600);
+    if (me !== run) return;
     onStatus('At the makhraj: the point of articulation of ' + letter.syl.sakin + '.');
-    onContact?.(letter);
+    // onContact plays the recording, if there is one, and gives back a promise that settles when it ends.
+    const sound = onContact?.(letter);
     if (hold) { atContact = true; onPlayLabel('Release'); playing = false; return; }
-    await wait(1100);
+    // Stay at the makhraj until the recording has finished (slow motion slows the movement, not the voice);
+    // with no recording, hold for the usual time.
+    if (sound) await Promise.all([sound, wait(slow ? 75 : 300)]); // wait() is 4× in slow motion: 300 ms either way
+    else await wait(1100);
+    if (me !== run) return;
     onStatus('Returning to the rest position.');
     await go(P({}), 500);
     onPlayLabel('Play'); onStatus('Press Play to repeat.'); playing = false;
@@ -45,7 +52,7 @@ export function createEngine({ views, onStatus, onPlayLabel, onContact }) {
 
   function setLetter(l) {
     cancelAnimationFrame(anim); clearTimeout(timer);
-    letter = l; atContact = false; playing = false;
+    letter = l; atContact = false; playing = false; run++;
     onPlayLabel('Play'); onStatus('Press Play to show the articulation of this letter.');
     views.forEach((v) => v.setLetter(l.id, l));
     draw(P({}));

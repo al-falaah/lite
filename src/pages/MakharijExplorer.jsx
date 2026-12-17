@@ -39,6 +39,7 @@ export default function MakharijExplorer() {
   const engineRef = useRef(null);
   const viewsRef = useRef([]);
   const recordingsRef = useRef({}); // the owner's saved recordings, by letter id
+  const audioRef = useRef(null); // the recording now playing
   const { profile } = useAuth();
   const stageRef = useRef(null);
   const [index, setIndex] = useState(START);
@@ -54,15 +55,29 @@ export default function MakharijExplorer() {
     const views = [createSideView(sideRef.current), createPalView(palRef.current), createFrontView(frontRef.current), createGlottisView(glottisRef.current)];
     viewsRef.current = views;
     // At contact, play the saved recording of the syllable (from storage), or a file bundled in ./audio; otherwise nothing.
-    const onContact = (l) => { const src = recordingsRef.current[l.id]?.url || audioSrc(l.id); if (src) new Audio(src).play().catch(() => {}); };
+    // It returns a promise that settles when the sound ends (or fails, or after 8 s at most), so the mouth stays at
+    // the makhraj while the syllable plays; with no recording it returns nothing.
+    const onContact = (l) => {
+      const src = recordingsRef.current[l.id]?.url || audioSrc(l.id);
+      if (!src) return null;
+      audioRef.current?.pause();
+      const a = new Audio(src);
+      audioRef.current = a;
+      return new Promise((done) => {
+        const t = setTimeout(done, 8000);
+        const end = () => { clearTimeout(t); done(); };
+        a.addEventListener('ended', end); a.addEventListener('error', end); a.addEventListener('pause', end);
+        a.play().catch(end);
+      });
+    };
     // One listing of the recordings bucket; if it fails (or in the e2e build) the explorer stays silent.
     if (import.meta.env.MODE !== 'e2e') listRecordings().then((r) => { recordingsRef.current = r; }).catch(() => {});
     const engine = createEngine({ views, onStatus: setStatus, onPlayLabel: setPlayLabel, onContact });
     engineRef.current = engine;
-    return () => engine.destroy();
+    return () => { engine.destroy(); audioRef.current?.pause(); };
   }, []);
 
-  useEffect(() => { engineRef.current.setLetter(letter); }, [letter]);
+  useEffect(() => { audioRef.current?.pause(); engineRef.current.setLetter(letter); }, [letter]);
   useEffect(() => {
     // Scroll only the letter list (the sidebar, or the row on phones), never the page around it.
     document.querySelectorAll(`[data-letter="${letter.id}"]`).forEach((b) => {
