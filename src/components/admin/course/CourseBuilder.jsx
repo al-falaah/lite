@@ -283,6 +283,19 @@ export default function CourseBuilder({ course: initial, onBack }) {
     setSel(n);
   };
 
+  // Only the last week, and only while it is empty: removing a week in the middle would renumber
+  // every later week, and students' progress and class weeks are tied to those numbers.
+  const removeWeek = async (w) => {
+    if (w !== maxWeek || w <= 1 || (byWeek[w] || []).length) return;
+    const { data, error } = await supabase.from('lesson_courses').update({ week_count: w - 1 }).eq('id', course.id).select().single();
+    if (error) { toast.error('Could not remove the week'); return; }
+    await supabase.from('lesson_weeks').delete().eq('course_id', course.id).eq('week_number', w);
+    setWeekTitles((t) => { const n = { ...t }; delete n[w]; return n; });
+    setCourse(data);
+    setSel(w - 1);
+    toast.success(`Week ${w} removed`);
+  };
+
   const dropOn = async (week, targetId) => {
     if (!drag || drag.week !== week || drag.id === targetId) return;
     const list = [...(byWeek[week] || [])];
@@ -310,6 +323,9 @@ export default function CourseBuilder({ course: initial, onBack }) {
           <span className="ml-auto shrink-0 text-xs text-gray-500">
             {list.length === 0 ? 'Empty' : `${list.length} item${list.length > 1 ? 's' : ''} · ${wDrafts ? `${wDrafts} draft${wDrafts > 1 ? 's' : ''}` : 'all published'}`}
           </span>
+          {w > 1 && w === maxWeek && list.length === 0 && (
+            <button onClick={() => removeWeek(w)} className="shrink-0 text-xs font-medium text-red-700 hover:underline">Remove week</button>
+          )}
         </div>
         {w > 0 && students?.length > 0 && <div className="mt-1.5"><WeekStatus students={students} w={w} /></div>}
         </div>
