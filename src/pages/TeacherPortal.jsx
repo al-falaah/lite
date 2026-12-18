@@ -233,6 +233,13 @@ export default function TeacherPortal() {
   useEffect(() => { if (!phone && tab === 'me') setParams({}); }, [phone, tab, setParams]);
 
   if (shouldRedirect) return <Navigate to="/login" replace />;
+  // Students badge: students with something to see to, as in Home's "Needs attention" (overdue items,
+  // past classes not marked done, no timetable).
+  const needAttention = new Set(assigned.filter((a) => {
+    const s = overview.perAssignment[a.id];
+    return s && (s.overdue.length || s.unmarked || !s.hasTimetable);
+  }).map((a) => a.student.id)).size;
+
   if (initialLoading || !teacher) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50">
@@ -242,7 +249,7 @@ export default function TeacherPortal() {
   }
 
   return (
-    <StaffShell role="teacher" name={teacher.full_name} onSignOut={handleLogout} badges={{ '/teacher?tab=messages': unread.count, '/teacher?tab=recitations': recs.waiting.length }}>
+    <StaffShell role="teacher" name={teacher.full_name} onSignOut={handleLogout} badges={{ '/teacher?tab=students': needAttention, '/teacher?tab=messages': unread.count, '/teacher?tab=recitations': recs.waiting.length }}>
       <Helmet><title>Teacher Portal | The FastTrack Madrasah</title></Helmet>
       <PullIndicator pullDistance={pullDistance} isPulling={isPulling} />
 
