@@ -5,6 +5,7 @@ import { PROGRAMS } from '../../../config/programs';
 import { ClassLinkCard, SubscribeModal } from '../../schedule/ClassCalendar';
 import TeacherHours from '../../schedule/TeacherHours';
 import { AbsenceRequests, TeacherLeave } from '../../schedule/TimeAway';
+import useTimeAwayBadge from '../../../hooks/useTimeAwayBadge';
 import TeacherLessons from '../TeacherLessons';
 import RecordingReview from '../RecordingReview';
 import { recordingLabel } from '../../../services/teacherOverview';
@@ -21,6 +22,7 @@ const host = (l) => { try { return new URL(/^https?:\/\//.test(l) ? l : `https:/
 /** Teacher Me tab: the week, class link, hours, lessons, Ādāb, settings. */
 export function TeacherMe({ teacher, programs, assigned, onTeacher, onSaveProfile, onLogout }) {
   const [page, setPage] = useState(null);
+  const toDecide = useTimeAwayBadge('teacher');
   const close = () => setPage(null);
   return (
     <div className="mashq-vars -mx-4 -mt-6">
@@ -37,7 +39,7 @@ export function TeacherMe({ teacher, programs, assigned, onTeacher, onSaveProfil
         <Row label="My week" onClick={() => setPage('week')} />
         <Row label="Class link" value={teacher.meeting_link ? host(teacher.meeting_link) : 'Not set'} onClick={() => setPage('link')} />
         <Row label="Weekly hours" onClick={() => setPage('hours')} />
-        <Row label="Leave and absences" onClick={() => setPage('leave')} />
+        <Row label="Leave and absences" sub={toDecide ? `${toDecide} awaiting your decision` : null} onClick={() => setPage('leave')} />
         <Row label="Lessons" value={programs.map(short).join(', ') || null} onClick={() => setPage('lessons')} />
         <Row label="Ādāb al-Muʿallim" onClick={() => setPage('adab')} />
       </Group>

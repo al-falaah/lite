@@ -14,7 +14,7 @@ const standalone = () =>
 const initialsOf = (name = '') => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'S';
 
 /** The Me tab: profile, learning, app, log out. */
-export function MeList({ student, programLabel, certCount, adult, onOpen, onClassTimes, onAdab, onLogout }) {
+export function MeList({ student, programLabel, certCount, adult, onOpen, onClassTimes, onAdab, absenceNews = 0, onLogout }) {
   return (
     <div className="-mx-4 sm:-mx-6">
       <button type="button" onClick={() => onOpen('settings')}
@@ -30,7 +30,7 @@ export function MeList({ student, programLabel, certCount, adult, onOpen, onClas
       <Group>
         <Row label="My programs" value={programLabel} onClick={() => onOpen('programs')} />
         <Row label="Class times" sub="When you can attend" onClick={onClassTimes} />
-        <Row label="Absences" sub="Request an absence" onClick={() => onOpen('absences')} />
+        <Row label="Absences" sub={absenceNews ? `${absenceNews} new` : 'Request an absence'} onClick={() => onOpen('absences')} />
         <Row label="Certificates" value={certCount || null} onClick={() => onOpen('certificates')} />
         <Row label="Ādāb of the student" onClick={onAdab} />
       </Group>

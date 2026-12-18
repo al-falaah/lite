@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import useTimeAwayBadge from '../../hooks/useTimeAwayBadge';
 import { Menu, X, ScrollText, ChevronLeft, Sun, Users, Mic, MessageCircle, User } from 'lucide-react';
 import useKeyboardOpen from '../../hooks/useKeyboardOpen';
 import useIsPhone from '../../hooks/useIsPhone';
@@ -50,7 +51,7 @@ const NAV = {
     },
   ],
   registrar: [
-    { items: [{ label: 'Calendar', to: '/admin?tab=calendar' }] },
+    { items: [{ label: 'Calendar', to: '/admin?tab=calendar' }, { label: 'Leave and absences', to: '/admin?tab=leave' }] },
     SCHOOL,
     { title: 'Business', items: [{ label: 'Store', to: '/store/admin' }] },
   ],
@@ -60,6 +61,7 @@ const NAV = {
       items: [
         { label: 'Overview', to: '/director' },
         { label: 'Calendar', to: '/director?tab=calendar' },
+        { label: 'Leave and absences', to: '/director?tab=leave' },
         { label: 'Planner', to: '/director?tab=planner' },
       ],
     },
@@ -115,7 +117,7 @@ function activeItem(items, { pathname, search }) {
 
 // phoneBack (teacher, phone): { title, sub, onBack, right } shows a back
 // header and no tab bar, for pages opened from a tab (a student's page).
-export default function StaffShell({ children, wide = false, role: roleProp, name: nameProp, onSignOut, badges = {}, phoneBack = null }) {
+export default function StaffShell({ children, wide = false, role: roleProp, name: nameProp, onSignOut, badges: given = {}, phoneBack = null }) {
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -124,6 +126,10 @@ export default function StaffShell({ children, wide = false, role: roleProp, nam
   const role = roleProp || profile?.role || 'director';
   const adab = role === 'teacher' || role === 'director';
   const groups = NAV[role] || NAV.director;
+  // Leave and absences badge: requests to decide (teacher), or entries not yet seen (registrar, director).
+  const leaveTo = groups.flatMap((g) => g.items).find((n) => n.label === 'Leave and absences')?.to;
+  const leaveCount = useTimeAwayBadge(leaveTo ? (role === 'teacher' ? 'teacher' : 'staff') : null);
+  const badges = { ...given, ...(leaveTo && { [leaveTo]: leaveCount }), ...(role === 'teacher' && { '/teacher?tab=me': leaveCount }) };
   const active = activeItem(groups.flatMap((g) => g.items), location);
   const phone = useIsPhone();
   const keyboardOpen = useKeyboardOpen();

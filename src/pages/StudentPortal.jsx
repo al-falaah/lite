@@ -29,6 +29,7 @@ import * as M from '../design/mashq';
 import StudentHome from '../components/student/StudentHome';
 import PhoneClasses from '../components/student/phone/PhoneClasses';
 import StudentAbsence from '../components/student/StudentAbsence';
+import useTimeAwayBadge from '../hooks/useTimeAwayBadge';
 import PhoneScreen from '../components/student/phone/PhoneScreen';
 import { MeList, SettingsPage, ProgramsPage, CertificatesPage, InstallPage } from '../components/student/phone/PhoneMe';
 import useKeyboardOpen from '../hooks/useKeyboardOpen';
@@ -597,6 +598,7 @@ const StudentPortal = () => {
     return () => mq.removeEventListener('change', on);
   }, []);
   const keyboardOpen = useKeyboardOpen();
+  const absenceNews = useTimeAwayBadge(student ? 'student' : null);
 
   // Phone has a Me tab and keeps Refer under it; desktop has neither change.
   useEffect(() => {
@@ -629,7 +631,7 @@ const StudentPortal = () => {
   const TABS = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'classes', label: 'Classes', icon: CalendarDays },
-    { id: 'absences', label: 'Absences', icon: CalendarX },
+    { id: 'absences', label: 'Absences', icon: CalendarX, badge: absenceNews },
     { id: 'messages', label: 'Chat', icon: MessageCircle, badge: chatUnread.count },
     { id: 'lessons', label: 'Lessons', icon: BookMarked },
     { id: 'assessment', label: 'Assessment', icon: ClipboardCheck },
@@ -644,7 +646,7 @@ const StudentPortal = () => {
     { id: 'classes', label: 'Classes', icon: CalendarDays },
     { id: 'lessons', label: 'Lessons', icon: BookMarked, also: ['assessment'] },
     { id: 'messages', label: 'Chat', icon: MessageCircle, badge: chatUnread.count },
-    { id: 'me', label: 'Me', icon: User, also: ['referrals'] },
+    { id: 'me', label: 'Me', icon: User, also: ['referrals', 'absences'], badge: absenceNews },
   ];
   const phoneTab = PHONE_TABS.find((t) => t.id === activeTab || t.also?.includes(activeTab)) || PHONE_TABS[0];
   const showTabBar = !isDesktop && !immersive && !keyboardOpen && !phonePage && !chatThreadOpen;
@@ -912,7 +914,6 @@ const StudentPortal = () => {
                     program={homeEnrollment.program}
                     summary={(() => { const c = getProgramContextInfo(homeEnrollment, schedules); return c ? `${c.programName} · Week ${c.currentWeek} of ${c.totalWeeks}` : null; })()}
                   />
-                  {homeEnrollment.status === 'active' && <div className="-mx-4 sm:-mx-6"><StudentAbsence schedules={schedules} program={homeEnrollment.program} phone /></div>}
                 </>
               ) : (
                 <p className="py-10 text-center text-sm text-[var(--mq-ink-faint)]">Your classes appear here once you are enrolled.</p>
@@ -1277,6 +1278,7 @@ const StudentPortal = () => {
               onOpen={(page) => (page === 'settings' ? handleOpenSettings() : setPhonePage(page))}
               onClassTimes={() => setShowClassTimes(true)}
               onAdab={() => setShowAdab(true)}
+              absenceNews={absenceNews}
               onLogout={handleLogout}
             />
           )}
