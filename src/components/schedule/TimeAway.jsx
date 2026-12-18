@@ -123,9 +123,9 @@ export function TeacherLeave({ teacher }) {
   );
 }
 
-/** Teacher portal, Home: absence requests waiting for a decision. Renders nothing when there are none. */
-export function AbsenceRequests({ teacher, onDecided, className = '' }) {
-  const [reqs, setReqs] = useState([]);
+/** Teacher portal, Home and Leave and absences: requests waiting for a decision. With showEmpty, says when there are none. */
+export function AbsenceRequests({ teacher, onDecided, className = '', showEmpty = false }) {
+  const [reqs, setReqs] = useState(null);
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState('');
 
@@ -148,7 +148,15 @@ export function AbsenceRequests({ teacher, onDecided, className = '' }) {
     } finally { setBusy(''); }
   };
 
-  if (!reqs.length) return null;
+  if (!reqs?.length) {
+    if (!showEmpty || !reqs) return null;
+    return (
+      <section className={`${CARD} p-5 ${className}`}>
+        <h2 className="font-medium">Absence requests</h2>
+        <p className="mt-1 text-sm text-gray-500">No requests are awaiting your decision.</p>
+      </section>
+    );
+  }
   return (
     <section className={`${CARD} p-5 ${className}`}>
       <h2 className="font-medium">Absence requests</h2>
