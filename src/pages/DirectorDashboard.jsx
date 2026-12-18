@@ -4,6 +4,7 @@ import { Helmet } from 'react-helmet-async';
 import { toast } from 'sonner';
 import StaffShell from '../components/layout/StaffShell';
 import CalendarPage from '../components/schedule/CalendarPage';
+import { TimeAwayPage } from '../components/schedule/TimeAway';
 import { PageHead } from '../components/staff/ui';
 import { BTN, INPUT, LABEL } from '../components/staff/styles';
 import { Segmented } from '../components/common/Picker';
@@ -13,7 +14,7 @@ import DirectorPlanner from '../components/director/DirectorPlanner';
 import PricingSettings from '../components/director/PricingSettings';
 import ReferralLeaderboard from '../components/director/ReferralLeaderboard';
 
-const TABS = ['overview', 'calendar', 'planner', 'referrals', 'settings'];
+const TABS = ['overview', 'calendar', 'leave', 'planner', 'referrals', 'settings'];
 const PERIODS = [
   { value: 7, label: '7 days' },
   { value: 30, label: '30 days' },
@@ -30,6 +31,7 @@ export default function DirectorDashboard() {
       <Helmet><title>Director | The FastTrack Madrasah</title></Helmet>
       {tab === 'overview' && <Overview />}
       {tab === 'calendar' && <CalendarPage />}
+      {tab === 'leave' && <TimeAwayPage />}
       {tab === 'planner' && <DirectorPlanner />}
       {tab === 'referrals' && <ReferralLeaderboard />}
       {tab === 'settings' && <SettingsTab />}

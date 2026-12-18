@@ -48,6 +48,7 @@ const rpc = async (fn, args) => {
   const { data, error } = await supabase.rpc(fn, args);
   if (error) throw error;
   await refreshTimeAway();
+  timeAwayChanged();
   return data;
 };
 export const addLeave = (starts, ends, note) => rpc('add_leave', { p_starts: starts, p_ends: ends, p_note: note || null });
@@ -84,3 +85,43 @@ export const fmtRange = (from, to) => {
   if (from === to) return a.toLocaleDateString('en-NZ', day);
   return `${a.toLocaleDateString('en-NZ', { day: 'numeric', month: 'short' })} – ${b.toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: a.getFullYear() !== b.getFullYear() ? 'numeric' : undefined })}`;
 };
+
+// Sidebar badges (owner, 2026-12-18). Teacher: absence requests awaiting their decision.
+// Student and staff: leave and decisions they have not yet seen; opening the page marks them seen.
+// Seen entries are kept per user in localStorage as `${id}:${status}`, so a later decision shows again.
+const CHANGED = 'timeaway-change';
+const seenKey = (uid) => `timeaway-seen:${uid}`;
+const readSeen = (uid) => { try { return new Set(JSON.parse(localStorage.getItem(seenKey(uid)) || '[]')); } catch { return new Set(); } };
+const uidNow = async () => (await supabase.auth.getSession()).data.session?.user?.id || null;
+
+/** Tell badges to recount (after a change, or after a page has been seen). */
+export const timeAwayChanged = () => window.dispatchEvent(new Event(CHANGED));
+export const onTimeAwayChange = (fn) => { window.addEventListener(CHANGED, fn); return () => window.removeEventListener(CHANGED, fn); };
+
+// The entries that count as news, among those not yet over.
+// Student: their teacher's leave and the decisions on their own requests. Staff: every leave and request not declined.
+const news = (rows, kind) => {
+  const today = ymdLocal(new Date());
+  return rows.filter((r) => r.ends_on >= today
+    && (kind === 'student' ? !(r.student_id && r.status === 'pending') : r.status !== 'declined'));
+};
+
+/** Badge count for 'teacher', 'student' or 'staff'. */
+export async function timeAwayBadge(kind) {
+  const uid = await uidNow();
+  if (!uid) return 0;
+  const rows = await listTimeAway().catch(() => []);
+  if (kind === 'teacher') return rows.filter((r) => r.student_id && r.status === 'pending').length;
+  const seen = readSeen(uid);
+  return news(rows, kind).filter((r) => !seen.has(`${r.id}:${r.status}`)).length;
+}
+
+/** Mark the entries shown on the page as seen and update the badge. */
+export async function markTimeAwaySeen(rows, kind) {
+  const uid = await uidNow();
+  if (!uid) return;
+  const seen = readSeen(uid);
+  news(rows, kind).forEach((r) => seen.add(`${r.id}:${r.status}`));
+  try { localStorage.setItem(seenKey(uid), JSON.stringify([...seen].slice(-500))); } catch { /* storage full or blocked */ }
+  timeAwayChanged();
+}

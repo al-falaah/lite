@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '../../services/supabase';
-import { addLeave, decideAbsence, fmtRange, listTimeAway, removeTimeAway, timeAwayReady, ymdLocal } from '../../services/timeAway';
+import { addLeave, decideAbsence, fmtRange, listTimeAway, markTimeAwaySeen, removeTimeAway, timeAwayReady, ymdLocal } from '../../services/timeAway';
+import { PageHead } from '../staff/ui';
 import { movesFor } from './timeAwayDates';
 import DateRangeCalendar from '../common/DateRangeCalendar';
 import { BTN, BTN_2, BTN_SM, CARD, INPUT, LABEL, TONES } from '../staff/styles';
@@ -185,15 +186,25 @@ export function AbsenceRequests({ teacher, onDecided, className = '', showEmpty 
   );
 }
 
-/** Staff calendar: every leave and absence, read-only. */
+/** Staff: the Leave and absences page. */
+export function TimeAwayPage() {
+  return (
+    <>
+      <PageHead title="Leave and absences" sub="Teacher leave and student absences. Affected classes move one week later." />
+      <div className="mt-6"><TimeAwayOverview /></div>
+    </>
+  );
+}
+
+/** Staff: every leave and absence, read-only. */
 export function TimeAwayOverview() {
   const [list, setList] = useState(null);
-  useEffect(() => { listTimeAway().then(setList).catch(() => setList([])); }, []);
+  useEffect(() => { listTimeAway().then((l) => { setList(l); markTimeAwaySeen(l, 'staff'); }).catch(() => setList([])); }, []);
   const shown = (list || []).filter((r) => r.status !== 'declined' && r.ends_on >= ymdLocal(today()));
   return (
     <section className={`${CARD} p-5`}>
-      <h2 className="font-medium">Leave and absences</h2>
-      <p className="mt-1 text-sm text-gray-500">Recorded by teachers and approved by them for their students. Affected classes move one week later.</p>
+      <h2 className="font-medium">Upcoming</h2>
+      <p className="mt-1 text-sm text-gray-500">Teachers record their own leave. Students request absences, and their teacher approves or declines them.</p>
       {list === null ? <p className="mt-3 text-sm text-gray-500">Loading…</p> : shown.length === 0 ? <p className="mt-3 text-sm text-gray-500">None upcoming.</p> : (
         <ul className="mt-2 divide-y divide-gray-100">
           {shown.map((r) => (

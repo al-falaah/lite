@@ -6,6 +6,7 @@ import useIdleTimeout from '../hooks/useIdleTimeout';
 import { useAuth } from '../context/AuthContext';
 import StaffShell from '../components/layout/StaffShell';
 import CalendarPage from '../components/schedule/CalendarPage';
+import { TimeAwayPage } from '../components/schedule/TimeAway';
 import ApplicationsView from '../components/admin/ApplicationsView';
 import AdminStudentsList from './AdminStudentsList';
 import ClassScheduler from '../components/admin/ClassScheduler';
@@ -14,7 +15,7 @@ import CertificateManager from '../components/admin/CertificateManager';
 
 // School office: applications, students, teachers, scheduling, calendar and
 // certificates. The section comes from ?tab= so the sidebar can link to it.
-const TABS = ['applications', 'students', 'availability', 'teachers', 'calendar', 'certificates'];
+const TABS = ['applications', 'students', 'availability', 'teachers', 'calendar', 'leave', 'certificates'];
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -44,6 +45,7 @@ export default function AdminDashboard() {
       {tab === 'availability' && <ClassScheduler />}
       {tab === 'teachers' && <AdminTeachersList />}
       {tab === 'calendar' && <CalendarPage />}
+      {tab === 'leave' && <TimeAwayPage />}
       {tab === 'certificates' && <CertificateManager />}
     </StaffShell>
   );
