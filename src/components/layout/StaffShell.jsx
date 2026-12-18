@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import useTimeAwayBadge from '../../hooks/useTimeAwayBadge';
+import { staffAlerts } from '../../services/staffAlerts';
 import { Menu, X, ScrollText, ChevronLeft, Sun, Users, Mic, MessageCircle, User } from 'lucide-react';
 import useKeyboardOpen from '../../hooks/useKeyboardOpen';
 import useIsPhone from '../../hooks/useIsPhone';
@@ -129,7 +130,27 @@ export default function StaffShell({ children, wide = false, role: roleProp, nam
   // Leave and absences badge: requests to decide (teacher), or entries not yet seen (registrar, director).
   const leaveTo = groups.flatMap((g) => g.items).find((n) => n.label === 'Leave and absences')?.to;
   const leaveCount = useTimeAwayBadge(leaveTo ? (role === 'teacher' ? 'teacher' : 'staff') : null);
-  const badges = { ...given, ...(leaveTo && { [leaveTo]: leaveCount }), ...(role === 'teacher' && { '/teacher?tab=me': leaveCount }) };
+  // School office and director: what is waiting on the office. Recounted on each page change.
+  const office = role === 'registrar' || role === 'director';
+  const [todo, setTodo] = useState({});
+  useEffect(() => {
+    if (!office) return undefined;
+    let live = true;
+    staffAlerts().then((t) => { if (live) setTodo(t); }).catch(() => {});
+    return () => { live = false; };
+  }, [office, location.pathname, location.search]);
+  const badges = {
+    ...(office && {
+      '/admin?tab=applications': todo.applications,
+      '/admin?tab=availability': todo.scheduling,
+      '/admin?tab=certificates': todo.certificates,
+      '/store/admin': todo.store,
+    }),
+    ...given,
+    ...(leaveTo && { [leaveTo]: leaveCount }),
+    ...(role === 'teacher' && { '/teacher?tab=me': leaveCount }),
+  };
+  const anyBadge = groups.some((g) => g.items.some((n) => badges[n.to] > 0));
   const active = activeItem(groups.flatMap((g) => g.items), location);
   const phone = useIsPhone();
   const keyboardOpen = useKeyboardOpen();
@@ -221,7 +242,10 @@ export default function StaffShell({ children, wide = false, role: roleProp, nam
       )}
 
       <header className={`sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-gray-200 bg-white px-4 md:hidden ${tabbed ? 'hidden' : ''}`}>
-        <button onClick={() => setOpen(true)} aria-label="Open menu" className="-ml-1 rounded p-1.5 text-gray-600 hover:bg-gray-100"><Menu className="h-5 w-5" /></button>
+        <button onClick={() => setOpen(true)} aria-label={anyBadge ? 'Open menu, items need attention' : 'Open menu'} className="relative -ml-1 rounded p-1.5 text-gray-600 hover:bg-gray-100">
+          <Menu className="h-5 w-5" />
+          {anyBadge && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-wine-700" />}
+        </button>
         <img src="/favicon-wine.svg" alt="" className="h-6 w-6" />
         <span className="text-sm font-medium">{active?.label || ROLE_LABEL[role]}</span>
         {adab && (
