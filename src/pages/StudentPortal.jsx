@@ -144,6 +144,7 @@ const StudentPortal = () => {
   // Best milestone-test % per program (auth-user keyed). Feeds the blended
   // "mastery" the hero glyph shows — graded standing, not just attendance.
   const [testMasteryByProgram, setTestMasteryByProgram] = useState({});
+  const [milestonesDone, setMilestonesDone] = useState(null); // `${program}:${milestone}` completed
   const [certificates, setCertificates] = useState([]);
   const [processingPayment, setProcessingPayment] = useState(null);
   const [assignedTeachers, setAssignedTeachers] = useState({});
@@ -370,6 +371,7 @@ const StudentPortal = () => {
             map[program] = n ? { pct: Math.round(total / n), count: n } : null;
           });
           setTestMasteryByProgram(map);
+          setMilestonesDone(new Set((attempts || []).filter((a) => a.status === 'completed').map((a) => `${a.program_id}:${a.milestone_index}`)));
         } else {
           setTestMasteryByProgram({});
         }
@@ -628,13 +630,20 @@ const StudentPortal = () => {
   // reader's own top bar is the only chrome (DeepLearning.AI-style).
   const immersive = readerOpen && activeTab === 'lessons';
 
+  const activeEnrollments = enrollments.filter((e) => e.status === 'active');
+  // Assessment badge: milestone tests that are open (their last week reached) and not yet taken.
+  const testsDue = milestonesDone ? activeEnrollments.reduce((n, e) => {
+    const week = getProgramContextInfo(e, schedules)?.currentWeek || 0;
+    return n + (PROGRAMS[e.program]?.milestones || []).filter((m, i) => week >= m.weekEnd && !milestonesDone.has(`${e.program}:${i}`)).length;
+  }, 0) : 0;
+
   const TABS = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'classes', label: 'Classes', icon: CalendarDays },
     { id: 'absences', label: 'Absences', icon: CalendarX, badge: absenceNews },
     { id: 'messages', label: 'Chat', icon: MessageCircle, badge: chatUnread.count },
     { id: 'lessons', label: 'Lessons', icon: BookMarked },
-    { id: 'assessment', label: 'Assessment', icon: ClipboardCheck },
+    { id: 'assessment', label: 'Assessment', icon: ClipboardCheck, badge: testsDue },
     // Referral program: hidden until the student turns 18.
     ...(isAdult(student?.date_of_birth) ? [{ id: 'referrals', label: 'Refer', icon: Gift }] : []),
   ];
@@ -644,13 +653,12 @@ const StudentPortal = () => {
   const PHONE_TABS = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'classes', label: 'Classes', icon: CalendarDays },
-    { id: 'lessons', label: 'Lessons', icon: BookMarked, also: ['assessment'] },
+    { id: 'lessons', label: 'Lessons', icon: BookMarked, also: ['assessment'], badge: testsDue },
     { id: 'messages', label: 'Chat', icon: MessageCircle, badge: chatUnread.count },
     { id: 'me', label: 'Me', icon: User, also: ['referrals', 'absences'], badge: absenceNews },
   ];
   const phoneTab = PHONE_TABS.find((t) => t.id === activeTab || t.also?.includes(activeTab)) || PHONE_TABS[0];
   const showTabBar = !isDesktop && !immersive && !keyboardOpen && !phonePage && !chatThreadOpen;
-  const activeEnrollments = enrollments.filter((e) => e.status === 'active');
   const homeEnrollment = activeEnrollments.find((e) => e.program === activeProgram) || activeEnrollments[0];
 
   return (
@@ -1177,7 +1185,9 @@ const StudentPortal = () => {
             <div className="-mt-2 flex rounded-lg bg-[var(--mq-paper-tint)] p-0.5 text-sm" role="radiogroup" aria-label="Lessons or tests">
               {[['lessons', 'Weekly work'], ['assessment', 'Tests']].map(([v, l]) => (
                 <button key={v} type="button" role="radio" aria-checked={activeTab === v} onClick={() => setActiveTab(v)}
-                  className={`flex-1 rounded-md py-1.5 mashq-focus ${activeTab === v ? 'bg-white font-semibold text-[var(--mq-ink)] shadow-sm' : 'text-[var(--mq-ink-soft)]'}`}>{l}</button>
+                  className={`flex-1 rounded-md py-1.5 mashq-focus ${activeTab === v ? 'bg-white font-semibold text-[var(--mq-ink)] shadow-sm' : 'text-[var(--mq-ink-soft)]'}`}>
+                  {l}{v === 'assessment' && testsDue > 0 && <span className="ml-1.5 rounded-full bg-[var(--mq-accent)] px-1.5 text-[11px] font-semibold text-white">{testsDue}</span>}
+                </button>
               ))}
             </div>
           )}
