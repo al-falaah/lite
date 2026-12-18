@@ -2,9 +2,10 @@
 // mockup docs/mockups/time-away-mockup.html). Classes move one week later once the teacher approves.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { Segmented, SelectMenu } from '../common/Picker';
-import { dayOptions, weekOptions, weeksEnd } from '../schedule/timeAwayDates';
+import DateRangeCalendar from '../common/DateRangeCalendar';
 import { fmtRange, listTimeAway, removeTimeAway, requestAbsence, ymdLocal } from '../../services/timeAway';
+
+const weekdayOf = (d) => new Date(`${d}T00:00`).toLocaleDateString('en-NZ', { weekday: 'long' }).toLowerCase();
 
 const STATUS = {
   pending: { text: 'Awaiting your teacher', tone: 'bg-amber-50 text-amber-800' },
@@ -13,32 +14,32 @@ const STATUS = {
 };
 
 export default function StudentAbsence({ schedules, program, phone = false }) {
-  const [kind, setKind] = useState('day');
-  const [day, setDay] = useState('');
-  const [week, setWeek] = useState('');
-  const [weeks, setWeeks] = useState(1);
+  const [range, setRange] = useState({ from: '', to: '' });
   const [reason, setReason] = useState('');
   const [list, setList] = useState([]);
   const [busy, setBusy] = useState(false);
 
-  // Only the student's class days can be picked for a single day.
+  // The student's class days are marked on the calendar; a request must include at least one.
   const classDays = useMemo(() => new Set((schedules || []).filter((s) => s.program === program && s.day_of_week)
     .map((s) => String(s.day_of_week).toLowerCase())), [schedules, program]);
-  const days = useMemo(() => dayOptions(56, classDays), [classDays]);
-  const wks = useMemo(() => weekOptions(12), []);
+  const isClassDay = useCallback((d) => classDays.has(weekdayOf(d)), [classDays]);
 
   const load = useCallback(() => listTimeAway().then((l) => setList(l.filter((r) => r.ends_on >= ymdLocal(new Date())))).catch(() => setList([])), []);
   useEffect(() => { load(); }, [load]);
 
-  const from = kind === 'day' ? day : week;
-  const to = kind === 'day' ? day : week && weeksEnd(week, weeks);
+  const { from, to } = range;
+  const hasClass = useMemo(() => {
+    if (!from || !to || !classDays.size) return !!from;
+    for (let d = new Date(`${from}T00:00`); ymdLocal(d) <= to; d.setDate(d.getDate() + 1)) if (isClassDay(ymdLocal(d))) return true;
+    return false;
+  }, [from, to, classDays, isClassDay]);
 
   const send = async () => {
     setBusy(true);
     try {
       await requestAbsence(from, to, reason.trim());
       toast.success('Your request has been sent to your teacher.');
-      setDay(''); setWeek(''); setWeeks(1); setReason('');
+      setRange({ from: '', to: '' }); setReason('');
       await load();
     } catch (e) {
       toast.error(e.message || 'Could not send the request');
@@ -56,28 +57,11 @@ export default function StudentAbsence({ schedules, program, phone = false }) {
       <h2 className="text-base font-semibold text-[var(--mq-ink)]">Request an absence</h2>
       <p className="mt-1 text-sm text-[var(--mq-ink-soft)]">If you are unable to attend, your teacher can move your classes one week later. No lessons are missed.</p>
 
-      <div className={`mt-4 grid gap-4 ${phone ? '' : 'sm:grid-cols-2'}`}>
-        <div>
-          <span className={label}>Duration</span>
-          <Segmented ariaLabel="Duration" value={kind} onChange={setKind} options={[{ value: 'day', label: 'One day' }, { value: 'weeks', label: 'One or more weeks' }]} />
-        </div>
-        {kind === 'day' ? (
-          <div>
-            <span className={label}>Date</span>
-            <SelectMenu ariaLabel="Date" value={day} onChange={setDay} options={days} placeholder={days.length ? 'Select a class day' : 'No class days found'} className="w-full" />
-          </div>
-        ) : (
-          <div className="grid grid-cols-[1fr_auto] gap-3">
-            <div>
-              <span className={label}>Starting</span>
-              <SelectMenu ariaLabel="Starting week" value={week} onChange={setWeek} options={wks} placeholder="Select a week" className="w-full" />
-            </div>
-            <div>
-              <span className={label}>Weeks</span>
-              <Segmented ariaLabel="Number of weeks" value={weeks} onChange={setWeeks} options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))} />
-            </div>
-          </div>
-        )}
+      <div className="mt-4">
+        <span className={label}>Dates</span>
+        <DateRangeCalendar value={range} onChange={setRange} min={todayYmd} maxDays={28}
+          marked={classDays.size ? isClassDay : undefined} legend={classDays.size ? 'Class day' : undefined} />
+        {from && !hasClass && <p className="mt-2 text-xs text-[var(--mq-yellow)]">You have no class on these dates.</p>}
       </div>
       <label className="mt-4 block">
         <span className={label}>Reason (shared with your teacher)</span>
@@ -85,7 +69,7 @@ export default function StudentAbsence({ schedules, program, phone = false }) {
           className="w-full rounded-md border border-[var(--mq-rule)] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--mq-accent)]/20" />
       </label>
       <div className="mt-4 flex justify-end">
-        <button disabled={!from || busy} onClick={send}
+        <button disabled={!from || !hasClass || busy} onClick={send}
           className={`${phone ? 'w-full' : ''} rounded-md bg-[var(--mq-accent)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 mashq-focus`}>
           {busy ? 'Sending…' : 'Send request to my teacher'}
         </button>
