@@ -12,7 +12,7 @@ import {
   Clock, Video, CheckCircle, BookOpen,
   User, LogOut, ExternalLink, CreditCard,
   DollarSign, AlertCircle, GraduationCap, X, UserCheck, Mail, Send, Settings, Gamepad2,
-  Home, CalendarDays, BookMarked, ClipboardCheck, ArrowRight, ChevronDown, Mic, Gift, MessageCircle, ScrollText
+  Home, CalendarDays, BookMarked, ClipboardCheck, ArrowRight, ChevronDown, Mic, Gift, MessageCircle, ScrollText, CalendarX
 } from 'lucide-react';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
@@ -603,6 +603,7 @@ const StudentPortal = () => {
     if (isDesktop && activeTab === 'me') setActiveTab('home');
     if (isDesktop) setPhonePage(null);
     if (!isDesktop && activeTab === 'referrals') { setActiveTab('me'); setPhonePage('referrals'); }
+    if (!isDesktop && activeTab === 'absences') { setActiveTab('me'); setPhonePage('absences'); }
   }, [isDesktop, activeTab]);
 
   if (shouldRedirect) {
@@ -628,6 +629,7 @@ const StudentPortal = () => {
   const TABS = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'classes', label: 'Classes', icon: CalendarDays },
+    { id: 'absences', label: 'Absences', icon: CalendarX },
     { id: 'messages', label: 'Chat', icon: MessageCircle, badge: chatUnread.count },
     { id: 'lessons', label: 'Lessons', icon: BookMarked },
     { id: 'assessment', label: 'Assessment', icon: ClipboardCheck },
@@ -932,8 +934,6 @@ const StudentPortal = () => {
             </div>
 
             <RequestList requests={openRequests(programRequests, enrollments.map((e) => e.program))} email={student?.email} />
-
-            {homeEnrollment?.status === 'active' && <div className="mb-5"><StudentAbsence schedules={schedules} program={homeEnrollment.program} /></div>}
 
             <div className="space-y-5">
             {enrollments.length === 0 && (
@@ -1247,6 +1247,17 @@ const StudentPortal = () => {
             )}
           </div>
 
+          {/* === ABSENCES TAB (desktop; phone opens it from Me) === */}
+          <div className={activeTab !== 'absences' || !isDesktop ? 'hidden' : ''}>
+            <div className="mb-5">
+              <h1 className="text-xl sm:text-2xl font-semibold text-[var(--mq-ink)] tracking-[-0.01em]">Absences</h1>
+              <p className="text-sm text-[var(--mq-ink-faint)] mt-1">Request an absence and see your requests and your teacher&apos;s leave.</p>
+            </div>
+            {activeTab === 'absences' && isDesktop && (homeEnrollment?.status === 'active'
+              ? <StudentAbsence schedules={schedules} program={homeEnrollment.program} />
+              : <p className="text-sm text-[var(--mq-ink-faint)]">You can request an absence once you are enrolled in a program.</p>)}
+          </div>
+
           {/* === REFERRALS TAB === */}
           <div className={activeTab !== 'referrals' || !isDesktop ? 'hidden' : ''}>
             <div className="mb-5">
@@ -1311,6 +1322,13 @@ const StudentPortal = () => {
       )}
       {!isDesktop && phonePage === 'certificates' && <CertificatesPage certificates={certificates} onBack={() => setPhonePage(null)} />}
       {!isDesktop && phonePage === 'install' && <InstallPage onBack={() => setPhonePage(null)} />}
+      {!isDesktop && phonePage === 'absences' && (
+        <PhoneScreen title="Absences" onBack={() => setPhonePage(null)}>
+          {homeEnrollment?.status === 'active'
+            ? <div className="pt-4"><StudentAbsence schedules={schedules} program={homeEnrollment.program} phone /></div>
+            : <p className="px-4 pt-4 text-sm text-[var(--mq-ink-faint)]">You can request an absence once you are enrolled in a program.</p>}
+        </PhoneScreen>
+      )}
       {!isDesktop && phonePage === 'referrals' && isAdult(student?.date_of_birth) && (
         <PhoneScreen title="Refer a friend" onBack={() => { setPhonePage(null); setActiveTab('me'); }}>
           <div className="px-4 pt-4"><StudentReferrals /></div>

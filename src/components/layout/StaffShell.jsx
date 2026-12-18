@@ -45,6 +45,7 @@ const NAV = {
         { label: 'Recitations', to: '/teacher?tab=recitations' },
         { label: 'Lessons', to: '/teacher?tab=lessons' },
         { label: 'Calendar', to: '/teacher?tab=calendar' },
+        { label: 'Leave and absences', to: '/teacher?tab=leave' },
       ],
     },
   ],
@@ -87,7 +88,7 @@ const TEACHER_TABS = [
   { id: 'students', label: 'Students', to: '/teacher?tab=students', icon: Users },
   { id: 'recitations', label: 'Grade', to: '/teacher?tab=recitations', icon: Mic },
   { id: 'messages', label: 'Chat', to: '/teacher?tab=messages', icon: MessageCircle },
-  { id: 'me', label: 'Me', to: '/teacher?tab=me', icon: User, also: ['lessons', 'calendar'] },
+  { id: 'me', label: 'Me', to: '/teacher?tab=me', icon: User, also: ['lessons', 'calendar', 'leave'] },
 ];
 function teacherTab({ pathname, search }) {
   if (pathname.startsWith('/teacher/students/')) return TEACHER_TABS[1];

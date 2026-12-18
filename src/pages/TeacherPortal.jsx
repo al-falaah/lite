@@ -31,7 +31,7 @@ function greetingName(fullName) {
   return parts[0];
 }
 
-const TABS = ['home', 'students', 'messages', 'recitations', 'lessons', 'calendar', 'me'];
+const TABS = ['home', 'students', 'messages', 'recitations', 'lessons', 'calendar', 'leave', 'me'];
 const short = (p) => PROGRAMS[p]?.shortName || p;
 const fmtTime = (d) => d.toLocaleTimeString('en-NZ', { hour: 'numeric', minute: '2-digit', hour12: true });
 const fmtDate = (s) => (s ? new Date(s).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -298,6 +298,15 @@ export default function TeacherPortal() {
             className={phone ? '-mx-4 -mt-6 !rounded-none !border-0 h-auto' : undefined} />
         </>
       )}
+      {tab === 'leave' && (
+        <>
+          <PageTitle title="Leave and absences" sub="Record your leave and decide on your students' absence requests." />
+          <div className="mt-6 space-y-5">
+            <AbsenceRequests teacher={teacher} showEmpty />
+            <TeacherLeave teacher={teacher} />
+          </div>
+        </>
+      )}
       {tab === 'calendar' && <TeacherCalendar teacher={teacher} onLink={(l) => setTeacher((t) => ({ ...t, meeting_link: l }))} onTeacher={(v) => setTeacher((t) => ({ ...t, ...v }))} />}
 
       {showSettings && (
@@ -330,13 +339,12 @@ export default function TeacherPortal() {
 function TeacherCalendar({ teacher, onLink, onTeacher }) {
   return (
     <>
-      <PageTitle title="Calendar" sub="Your classes, class link, weekly hours and leave." right={(
+      <PageTitle title="Calendar" sub="Your classes, class link and weekly hours." right={(
         <SubscribeButton />
       )} />
       <div className="mt-6 space-y-5">
         <ClassLinkCard value={teacher.meeting_link} onSaved={onLink} />
         <TeacherHours teacher={teacher} onSaved={onTeacher} />
-        <TeacherLeave teacher={teacher} />
         <ClassCalendar scope="teacher" />
       </div>
     </>
