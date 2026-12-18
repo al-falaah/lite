@@ -5,8 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '../../services/supabase';
 import { addLeave, decideAbsence, fmtRange, listTimeAway, removeTimeAway, timeAwayReady, ymdLocal } from '../../services/timeAway';
-import { dayOptions, movesFor, weekOptions, weeksEnd } from './timeAwayDates';
-import { Segmented, SelectMenu } from '../common/Picker';
+import { movesFor } from './timeAwayDates';
+import DateRangeCalendar from '../common/DateRangeCalendar';
 import { BTN, BTN_2, BTN_SM, CARD, INPUT, LABEL, TONES } from '../staff/styles';
 
 const fmtDay = (d) => d.toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -48,16 +48,11 @@ function Moves({ moves, names, title, empty }) {
 
 /** Teacher portal, Calendar tab: record leave, and the leave coming up. */
 export function TeacherLeave({ teacher }) {
-  const [kind, setKind] = useState('day');
-  const [day, setDay] = useState('');
-  const [week, setWeek] = useState('');
-  const [weeks, setWeeks] = useState(1);
+  const [range, setRange] = useState({ from: '', to: '' });
   const [note, setNote] = useState('');
   const [data, setData] = useState(null); // { rows, names }
   const [leave, setLeave] = useState([]);
   const [busy, setBusy] = useState(false);
-  const days = useMemo(() => dayOptions(), []);
-  const wks = useMemo(() => weekOptions(), []);
 
   const load = useCallback(async () => {
     const [d, l] = await Promise.all([loadTeacherRows(teacher.id), listTimeAway().catch(() => [])]);
@@ -66,8 +61,7 @@ export function TeacherLeave({ teacher }) {
   }, [teacher.id]);
   useEffect(() => { load().catch(() => setData({ rows: [], names: {} })); }, [load]);
 
-  const from = kind === 'day' ? day : week;
-  const to = kind === 'day' ? day : week && weeksEnd(week, weeks);
+  const { from, to } = range;
   const moves = useMemo(() => (data && from ? movesFor(data.rows, from, to) : []), [data, from, to]);
 
   const save = async () => {
@@ -75,7 +69,7 @@ export function TeacherLeave({ teacher }) {
     try {
       await addLeave(from, to, note.trim());
       toast.success('Leave recorded. Your students’ classes have moved.');
-      setDay(''); setWeek(''); setWeeks(1); setNote('');
+      setRange({ from: '', to: '' }); setNote('');
       await load();
     } catch (e) {
       toast.error(e.message || 'Could not record leave');
@@ -91,28 +85,9 @@ export function TeacherLeave({ teacher }) {
       <h2 className="font-medium">Leave</h2>
       <p className="mt-1 text-sm text-gray-500">Classes during your leave move one week later for each affected student. No lessons are skipped.</p>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <div>
-          <span className={LABEL}>Duration</span>
-          <Segmented ariaLabel="Duration" value={kind} onChange={setKind} options={[{ value: 'day', label: 'One day' }, { value: 'weeks', label: 'One or more weeks' }]} />
-        </div>
-        {kind === 'day' ? (
-          <div>
-            <span className={LABEL}>Date</span>
-            <SelectMenu ariaLabel="Date" value={day} onChange={setDay} options={days} placeholder="Select a date" className="w-full" />
-          </div>
-        ) : (
-          <div className="grid grid-cols-[1fr_auto] gap-3">
-            <div>
-              <span className={LABEL}>Starting</span>
-              <SelectMenu ariaLabel="Starting week" value={week} onChange={setWeek} options={wks} placeholder="Select a week" className="w-full" />
-            </div>
-            <div>
-              <span className={LABEL}>Weeks</span>
-              <SelectMenu ariaLabel="Number of weeks" value={weeks} onChange={setWeeks} options={Array.from({ length: 9 }, (_, i) => ({ value: i + 1, label: `${i + 1} week${i ? 's' : ''}` }))} />
-            </div>
-          </div>
-        )}
+      <div className="mt-4">
+        <span className={LABEL}>Dates</span>
+        <DateRangeCalendar value={range} onChange={setRange} min={ymdLocal(today())} maxDays={63} />
       </div>
       <label className="mt-4 block">
         <span className={LABEL}>Note to your students (optional)</span>
