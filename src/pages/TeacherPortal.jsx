@@ -592,8 +592,10 @@ function Students({ assigned, removed, overview, recs, loading, onOpenStudent, o
               const s = overview.perAssignment[a.id];
               const flag = view !== 'assigned' ? null
                 : s?.overdue.length ? <span className="text-xs font-medium text-red-700">{s.overdue.length} overdue</span>
-                  : waitingBy.has(a.student.id) ? <span className="text-xs font-medium text-wine-700">Grade</span>
-                    : null;
+                  : s?.unmarked ? <span className="text-xs font-medium text-amber-700">{s.unmarked} not marked</span>
+                    : s && !s.hasTimetable ? <span className="text-xs font-medium text-amber-700">No timetable</span>
+                      : waitingBy.has(a.student.id) ? <span className="text-xs font-medium text-wine-700">Grade</span>
+                        : null;
               return (
                 <li key={a.id}>
                   <button onClick={() => onOpenStudent(a.student.id, a.program)} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-gray-50">
@@ -668,6 +670,9 @@ function Students({ assigned, removed, overview, recs, loading, onOpenStudent, o
                         <div className="min-w-0">
                           <div className="truncate font-medium">{a.student.full_name}</div>
                           {waitingBy.has(a.student.id) && <div className="text-xs font-medium text-wine-700">Recitation to grade</div>}
+                          {/* Same as Home's "Needs attention" and the Students badge. */}
+                          {s?.unmarked > 0 && <div className="text-xs font-medium text-amber-700">{s.unmarked} past class{s.unmarked === 1 ? '' : 'es'} not marked done</div>}
+                          {s && !s.hasTimetable && <div className="text-xs font-medium text-amber-700">No timetable set up</div>}
                         </div>
                       </div>
                     </td>
@@ -688,7 +693,7 @@ function Students({ assigned, removed, overview, recs, loading, onOpenStudent, o
                             <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${s.overdue.length > 1 ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>{s.overdue.length}</span>
                           ) : <span className="text-gray-400">–</span>}
                         </td>
-                        <td className="px-3 text-gray-600">{s?.next ? nextLabel(s.next) : <span className="text-gray-400">No timetable</span>}</td>
+                        <td className="px-3 text-gray-600">{s?.next ? nextLabel(s.next) : <span className={s && !s.hasTimetable ? 'font-medium text-amber-700' : 'text-gray-400'}>{s && !s.hasTimetable ? 'No timetable' : '–'}</span>}</td>
                       </>
                     ) : <td className="px-3 text-gray-600">{fmtDate(a.removed_at)}</td>}
                     <td className="px-5 text-right">
