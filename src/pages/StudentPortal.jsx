@@ -28,7 +28,7 @@ import { isAdult } from '../services/referrals';
 import * as M from '../design/mashq';
 import StudentHome from '../components/student/StudentHome';
 import PhoneClasses from '../components/student/phone/PhoneClasses';
-import StudentAbsence from '../components/student/StudentAbsence';
+import StudentClassChanges from '../components/student/StudentClassChanges';
 import useTimeAwayBadge from '../hooks/useTimeAwayBadge';
 import PhoneScreen from '../components/student/phone/PhoneScreen';
 import { MeList, SettingsPage, ProgramsPage, CertificatesPage, InstallPage } from '../components/student/phone/PhoneMe';
@@ -640,7 +640,7 @@ const StudentPortal = () => {
   const TABS = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'classes', label: 'Classes', icon: CalendarDays },
-    { id: 'absences', label: 'Absences', icon: CalendarX, badge: absenceNews },
+    { id: 'absences', label: 'Class changes', icon: CalendarX, badge: absenceNews },
     { id: 'messages', label: 'Chat', icon: MessageCircle, badge: chatUnread.count },
     { id: 'lessons', label: 'Lessons', icon: BookMarked },
     { id: 'assessment', label: 'Assessment', icon: ClipboardCheck, badge: testsDue },
@@ -1261,12 +1261,12 @@ const StudentPortal = () => {
           {/* === ABSENCES TAB (desktop; phone opens it from Me) === */}
           <div className={activeTab !== 'absences' || !isDesktop ? 'hidden' : ''}>
             <div className="mb-5">
-              <h1 className="text-xl sm:text-2xl font-semibold text-[var(--mq-ink)] tracking-[-0.01em]">Absences</h1>
-              <p className="text-sm text-[var(--mq-ink-faint)] mt-1">Request an absence and see your requests and your teacher&apos;s leave.</p>
+              <h1 className="text-xl sm:text-2xl font-semibold text-[var(--mq-ink)] tracking-[-0.01em]">Class changes</h1>
+              <p className="text-sm text-[var(--mq-ink-faint)] mt-1">Reschedule a class or request an absence. Your teacher approves each change.</p>
             </div>
             {activeTab === 'absences' && isDesktop && (homeEnrollment?.status === 'active'
-              ? <StudentAbsence schedules={schedules} program={homeEnrollment.program} />
-              : <p className="text-sm text-[var(--mq-ink-faint)]">You can request an absence once you are enrolled in a program.</p>)}
+              ? <StudentClassChanges studentId={student?.id} schedules={schedules} program={homeEnrollment.program} />
+              : <p className="text-sm text-[var(--mq-ink-faint)]">You can reschedule a class or request an absence once you are enrolled in a program.</p>)}
           </div>
 
           {/* === REFERRALS TAB === */}
@@ -1335,10 +1335,10 @@ const StudentPortal = () => {
       {!isDesktop && phonePage === 'certificates' && <CertificatesPage certificates={certificates} onBack={() => setPhonePage(null)} />}
       {!isDesktop && phonePage === 'install' && <InstallPage onBack={() => setPhonePage(null)} />}
       {!isDesktop && phonePage === 'absences' && (
-        <PhoneScreen title="Absences" onBack={() => setPhonePage(null)}>
+        <PhoneScreen title="Class changes" onBack={() => setPhonePage(null)}>
           {homeEnrollment?.status === 'active'
-            ? <div className="pt-4"><StudentAbsence schedules={schedules} program={homeEnrollment.program} phone /></div>
-            : <p className="px-4 pt-4 text-sm text-[var(--mq-ink-faint)]">You can request an absence once you are enrolled in a program.</p>}
+            ? <div className="pt-4"><StudentClassChanges studentId={student?.id} schedules={schedules} program={homeEnrollment.program} phone /></div>
+            : <p className="px-4 pt-4 text-sm text-[var(--mq-ink-faint)]">You can reschedule a class or request an absence once you are enrolled in a program.</p>}
         </PhoneScreen>
       )}
       {!isDesktop && phonePage === 'referrals' && isAdult(student?.date_of_birth) && (

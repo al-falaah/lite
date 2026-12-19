@@ -47,12 +47,12 @@ const NAV = {
         { label: 'Recitations', to: '/teacher?tab=recitations' },
         { label: 'Lessons', to: '/teacher?tab=lessons' },
         { label: 'Calendar', to: '/teacher?tab=calendar' },
-        { label: 'Leave and absences', to: '/teacher?tab=leave' },
+        { label: 'Class changes', to: '/teacher?tab=leave' },
       ],
     },
   ],
   registrar: [
-    { items: [{ label: 'Calendar', to: '/admin?tab=calendar' }, { label: 'Leave and absences', to: '/admin?tab=leave' }] },
+    { items: [{ label: 'Calendar', to: '/admin?tab=calendar' }, { label: 'Class changes', to: '/admin?tab=leave' }] },
     SCHOOL,
     { title: 'Business', items: [{ label: 'Store', to: '/store/admin' }] },
   ],
@@ -62,7 +62,7 @@ const NAV = {
       items: [
         { label: 'Overview', to: '/director' },
         { label: 'Calendar', to: '/director?tab=calendar' },
-        { label: 'Leave and absences', to: '/director?tab=leave' },
+        { label: 'Class changes', to: '/director?tab=leave' },
         { label: 'Planner', to: '/director?tab=planner' },
       ],
     },
@@ -127,8 +127,8 @@ export default function StaffShell({ children, wide = false, role: roleProp, nam
   const role = roleProp || profile?.role || 'director';
   const adab = role === 'teacher' || role === 'director';
   const groups = NAV[role] || NAV.director;
-  // Leave and absences badge: requests to decide (teacher), or entries not yet seen (registrar, director).
-  const leaveTo = groups.flatMap((g) => g.items).find((n) => n.label === 'Leave and absences')?.to;
+  // Class changes badge: requests to decide (teacher), or entries not yet seen (registrar, director).
+  const leaveTo = groups.flatMap((g) => g.items).find((n) => n.label === 'Class changes')?.to;
   const leaveCount = useTimeAwayBadge(leaveTo ? (role === 'teacher' ? 'teacher' : 'staff') : null);
   // School office and director: what is waiting on the office. Recounted on each page change.
   const office = role === 'registrar' || role === 'director';

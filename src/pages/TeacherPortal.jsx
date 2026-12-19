@@ -18,7 +18,7 @@ import RecordingReview from '../components/teacher/RecordingReview';
 import { fmtDue, isFinished } from '../services/courseItems';
 import ClassCalendar, { ClassLinkCard, SubscribeButton } from '../components/schedule/ClassCalendar';
 import TeacherHours from '../components/schedule/TeacherHours';
-import { AbsenceRequests, TeacherLeave } from '../components/schedule/TimeAway';
+import TeacherClassChanges, { TeacherRequests } from '../components/schedule/TeacherClassChanges';
 
 // Greet by given name, not by a leading honorific: "Dr Abdulquadri Alaka"
 // greets "Abdulquadri". Falls back to the full name.
@@ -307,11 +307,8 @@ export default function TeacherPortal() {
       )}
       {tab === 'leave' && (
         <>
-          <PageTitle title="Leave and absences" sub="Record your leave and decide on your students' absence requests." />
-          <div className="mt-6 space-y-5">
-            <AbsenceRequests teacher={teacher} showEmpty />
-            <TeacherLeave teacher={teacher} />
-          </div>
+          <PageTitle title="Class changes" sub="Requests from your students, moving a class, and your leave." />
+          <div className="mt-6"><TeacherClassChanges teacher={teacher} /></div>
         </>
       )}
       {tab === 'calendar' && <TeacherCalendar teacher={teacher} onLink={(l) => setTeacher((t) => ({ ...t, meeting_link: l }))} onTeacher={(v) => setTeacher((t) => ({ ...t, ...v }))} />}
@@ -416,7 +413,7 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
           <p className="mt-1 text-sm text-gray-500">{now.toLocaleDateString('en-NZ', { weekday: 'long', day: 'numeric', month: 'short' })} · {overview.today.length} class{overview.today.length === 1 ? '' : 'es'} · {assigned.length} student{assigned.length === 1 ? '' : 's'}</p>
         </div>
         <div className="px-4 pt-4"><ExplorerLink /></div>
-        <div className="px-4 pt-4 empty:hidden"><AbsenceRequests teacher={teacher} /></div>
+        <div className="px-4 pt-4 empty:hidden"><TeacherRequests teacher={teacher} /></div>
         <p className={CAP}>Classes today</p>
         <ul className="divide-y divide-gray-200 border-y border-gray-200 bg-white">
           {!overview.loaded ? <li className="px-4 py-3 text-sm text-gray-500">Loading…</li>
@@ -473,7 +470,7 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
       />
 
       <ExplorerLink className="mt-6" />
-      <AbsenceRequests teacher={teacher} className="mt-5" />
+      <TeacherRequests teacher={teacher} className="mt-5" />
 
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
         <section className={`${CARD} lg:col-span-2`}>
