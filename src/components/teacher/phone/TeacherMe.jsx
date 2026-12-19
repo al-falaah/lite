@@ -4,7 +4,7 @@ import { auth } from '../../../services/supabase';
 import { PROGRAMS } from '../../../config/programs';
 import { ClassLinkCard, SubscribeModal } from '../../schedule/ClassCalendar';
 import TeacherHours from '../../schedule/TeacherHours';
-import { AbsenceRequests, TeacherLeave } from '../../schedule/TimeAway';
+import TeacherClassChanges from '../../schedule/TeacherClassChanges';
 import useTimeAwayBadge from '../../../hooks/useTimeAwayBadge';
 import TeacherLessons from '../TeacherLessons';
 import RecordingReview from '../RecordingReview';
@@ -39,7 +39,7 @@ export function TeacherMe({ teacher, programs, assigned, onTeacher, onSaveProfil
         <Row label="My week" onClick={() => setPage('week')} />
         <Row label="Class link" value={teacher.meeting_link ? host(teacher.meeting_link) : 'Not set'} onClick={() => setPage('link')} />
         <Row label="Weekly hours" onClick={() => setPage('hours')} />
-        <Row label="Leave and absences" sub={toDecide ? `${toDecide} awaiting your decision` : null} onClick={() => setPage('leave')} />
+        <Row label="Class changes" sub={toDecide ? `${toDecide} awaiting your decision` : 'Requests, moving a class, leave'} onClick={() => setPage('leave')} />
         <Row label="Lessons" value={programs.map(short).join(', ') || null} onClick={() => setPage('lessons')} />
         <Row label="Ādāb al-Muʿallim" onClick={() => setPage('adab')} />
       </Group>
@@ -65,8 +65,8 @@ export function TeacherMe({ teacher, programs, assigned, onTeacher, onSaveProfil
         </PhoneScreen>
       )}
       {page === 'leave' && (
-        <PhoneScreen title="Leave and absences" onBack={close}>
-          <div className="space-y-4 p-4"><AbsenceRequests teacher={teacher} showEmpty /><TeacherLeave teacher={teacher} /></div>
+        <PhoneScreen title="Class changes" onBack={close}>
+          <div className="p-4"><TeacherClassChanges teacher={teacher} phone /></div>
         </PhoneScreen>
       )}
       {page === 'lessons' && (

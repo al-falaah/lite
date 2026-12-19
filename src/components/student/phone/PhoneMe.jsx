@@ -30,7 +30,7 @@ export function MeList({ student, programLabel, certCount, adult, onOpen, onClas
       <Group>
         <Row label="My programs" value={programLabel} onClick={() => onOpen('programs')} />
         <Row label="Class times" sub="When you can attend" onClick={onClassTimes} />
-        <Row label="Absences" sub={absenceNews ? `${absenceNews} new` : 'Request an absence'} onClick={() => onOpen('absences')} />
+        <Row label="Class changes" sub={absenceNews ? `${absenceNews} new` : 'Reschedule a class or request an absence'} onClick={() => onOpen('absences')} />
         <Row label="Certificates" value={certCount || null} onClick={() => onOpen('certificates')} />
         <Row label="Ādāb of the student" onClick={onAdab} />
       </Group>

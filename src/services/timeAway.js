@@ -51,9 +51,26 @@ const rpc = async (fn, args) => {
   timeAwayChanged();
   return data;
 };
-export const addLeave = (starts, ends, note) => rpc('add_leave', { p_starts: starts, p_ends: ends, p_note: note || null });
-export const requestAbsence = (starts, ends, note) => rpc('request_absence', { p_starts: starts, p_ends: ends, p_note: note || null });
-export const decideAbsence = (id, approve) => rpc('decide_absence', { p_id: id, p_approve: approve });
+/** Email the other side (teacher for a request, student for a decision or move, students for leave). Never throws. */
+export function notifyChange(type, id) {
+  if (!id) return;
+  supabase.functions.invoke('class-change-notify', { body: { type, id } }).catch(() => {});
+}
+
+export const addLeave = async (starts, ends, note) => {
+  const id = await rpc('add_leave', { p_starts: starts, p_ends: ends, p_note: note || null });
+  notifyChange('leave', id);
+  return id;
+};
+export const requestAbsence = async (starts, ends, note) => {
+  const id = await rpc('request_absence', { p_starts: starts, p_ends: ends, p_note: note || null });
+  notifyChange('absence', id);
+  return id;
+};
+export const decideAbsence = async (id, approve) => {
+  await rpc('decide_absence', { p_id: id, p_approve: approve });
+  notifyChange('absence', id);
+};
 export const removeTimeAway = (id) => rpc('remove_time_away', { p_id: id });
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -106,22 +123,30 @@ const news = (rows, kind) => {
     && (kind === 'student' ? !(r.student_id && r.status === 'pending') : r.status !== 'declined'));
 };
 
+// Reschedule requests and moves (services/classChanges.js) count the same way, keyed `cc:${id}:${status}`.
+const listChanges = async () => { const { data } = await supabase.rpc('list_class_changes'); return data || []; };
+const changeNews = (rows, kind) => rows.filter((c) => (kind === 'student' ? c.status !== 'pending' : c.status !== 'declined'));
+
 /** Badge count for 'teacher', 'student' or 'staff'. */
 export async function timeAwayBadge(kind) {
   const uid = await uidNow();
   if (!uid) return 0;
-  const rows = await listTimeAway().catch(() => []);
-  if (kind === 'teacher') return rows.filter((r) => r.student_id && r.status === 'pending').length;
+  const [rows, changes] = await Promise.all([listTimeAway().catch(() => []), listChanges().catch(() => [])]);
+  if (kind === 'teacher') {
+    return rows.filter((r) => r.student_id && r.status === 'pending').length + changes.filter((c) => c.status === 'pending').length;
+  }
   const seen = readSeen(uid);
-  return news(rows, kind).filter((r) => !seen.has(`${r.id}:${r.status}`)).length;
+  return news(rows, kind).filter((r) => !seen.has(`${r.id}:${r.status}`)).length
+    + changeNews(changes, kind).filter((c) => !seen.has(`cc:${c.id}:${c.status}`)).length;
 }
 
-/** Mark the entries shown on the page as seen and update the badge. */
-export async function markTimeAwaySeen(rows, kind) {
+/** Mark the entries shown on the page as seen and update the badge. Pass time-away rows and/or class changes. */
+export async function markTimeAwaySeen(rows, kind, changes = []) {
   const uid = await uidNow();
   if (!uid) return;
   const seen = readSeen(uid);
-  news(rows, kind).forEach((r) => seen.add(`${r.id}:${r.status}`));
+  news(rows || [], kind).forEach((r) => seen.add(`${r.id}:${r.status}`));
+  changeNews(changes || [], kind).forEach((c) => seen.add(`cc:${c.id}:${c.status}`));
   try { localStorage.setItem(seenKey(uid), JSON.stringify([...seen].slice(-500))); } catch { /* storage full or blocked */ }
   timeAwayChanged();
 }
