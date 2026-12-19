@@ -85,7 +85,8 @@ const mondayOf = (date) => {
  *     done, at its class time (a class marked done late keeps its real day);
  *   - a cancelled class stores its own start in completed_at;
  *   - the first week with an unfinished class falls in this calendar week
- *     (next week if the week before had a class this week), and later weeks
+ *     (next week if the week before had a class this week and this week has
+ *     no class done yet), and later weeks
  *     follow one calendar week apart, skipping weeks blocked by leave or an
  *     approved absence (services/timeAway.js; load them with timeAwayReady()).
  * extraBlocked: more blocked weeks (blockKey strings), to preview a change.
@@ -110,7 +111,10 @@ export function datedSchedules(schedules, now = new Date(), extraBlocked = null)
       if (day != null) d.setDate(d.getDate() - (((d.getDay() + 6) % 7) - day + 7) % 7);
       return at(d, r.class_time);
     };
-    const shift = current != null && list.some((r) => wk(r) === current - 1 && isFinished(r) && r.completed_at && doneStart(r) >= thisMonday) ? 1 : 0;
+    // A week already started (one of its classes done) stays in this calendar week, even when the
+    // week before was marked done late, this week (owner, 2026-12-20).
+    const started = current != null && list.some((r) => wk(r) === current && isFinished(r));
+    const shift = current != null && !started && list.some((r) => wk(r) === current - 1 && isFinished(r) && r.completed_at && doneStart(r) >= thisMonday) ? 1 : 0;
     // Monday of the calendar week for program week current + n: the n-th week not blocked for this student,
     // counting from this week (or next, with shift).
     const sid = list[0]?.student_id;
