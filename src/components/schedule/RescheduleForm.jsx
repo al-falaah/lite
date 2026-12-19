@@ -21,9 +21,10 @@ const hhmm = (t) => String(t || '').slice(0, 5);
 const LABEL = 'mb-1.5 block text-xs font-medium text-gray-600';
 const MAX_CHIPS = 10;
 
-export default function RescheduleForm({ mode = 'request', studentId, program, rows, onDone, phone = false }) {
+// classId: open with this class already chosen (Change on a class in the timetable or calendar).
+export default function RescheduleForm({ mode = 'request', studentId, program, rows, onDone, phone = false, classId: preset = '' }) {
   const [kind, setKind] = useState('one');
-  const [classId, setClassId] = useState('');
+  const [classId, setClassId] = useState(preset);
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [type, setType] = useState('main');
@@ -37,9 +38,13 @@ export default function RescheduleForm({ mode = 'request', studentId, program, r
   const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }, []);
 
   // One class: unfinished classes whose week has not ended, the next eight.
-  const upcoming = useMemo(() => dated
-    .filter((r) => !isFinished(r) && r.start && addDays(mondayOf(r.start), 7) > new Date())
-    .sort((a, b) => a.start - b.start).slice(0, 8), [dated]);
+  // A preset class further ahead is added to the list.
+  const upcoming = useMemo(() => {
+    const open = dated.filter((r) => !isFinished(r) && r.start && addDays(mondayOf(r.start), 7) > new Date()).sort((a, b) => a.start - b.start);
+    const list = open.slice(0, 8);
+    const extra = preset && !list.some((r) => r.id === preset) && open.find((r) => r.id === preset);
+    return extra ? [...list, extra] : list;
+  }, [dated, preset]);
   const cls = upcoming.find((r) => r.id === classId) || null;
   const weekStart = cls ? mondayOf(cls.start) : null;
   const minutes = classMinutes(program, kind === 'one' ? cls?.class_type : type);

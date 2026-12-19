@@ -13,6 +13,7 @@ import { PROGRAMS } from '../config/programs';
 import DirectorPlanner from '../components/director/DirectorPlanner';
 import PricingSettings from '../components/director/PricingSettings';
 import ReferralLeaderboard from '../components/director/ReferralLeaderboard';
+import SignatureCard from '../components/common/SignaturePad';
 
 const TABS = ['overview', 'calendar', 'leave', 'planner', 'referrals', 'settings'];
 const PERIODS = [
@@ -285,7 +286,11 @@ function SettingsTab() {
   return (
     <>
       <PageHead title="Settings" />
-      <div className="mt-6"><PricingSettings /></div>
+      <section className={`${CARD} mt-6 max-w-2xl p-5`}>
+        <h2 className="font-medium">Your signature for certificates</h2>
+        <div className="mt-1"><SignatureCard role="director" /></div>
+      </section>
+      <div className="mt-5"><PricingSettings /></div>
       <section className={`${CARD} mt-5 p-5`}>
         <h2 className="font-medium">Invite staff</h2>
         <p className="mt-0.5 text-sm text-gray-500">They get an email to set a password. Change roles later under Staff and roles.</p>

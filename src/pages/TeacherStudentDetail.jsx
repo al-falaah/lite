@@ -1,3 +1,4 @@
+import ChangeClassButton from '../components/schedule/ChangeClassButton';
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
@@ -15,6 +16,7 @@ import StaffShell from '../components/layout/StaffShell';
 import { Select } from '../components/common/Picker';
 import { isFinished } from '../services/courseItems';
 import { timeAwayReady } from '../services/timeAway';
+import { LIVE, useLive } from '../services/live';
 
 /**
  * Teacher's student-detail page.
@@ -200,6 +202,8 @@ export default function TeacherStudentDetail() {
   const completedClasses = schedules.filter(s => s.status === 'completed').length;
   const totalClassCount = totalWeeks * 2;
   const overallPct = totalClassCount > 0 ? Math.round((completedClasses / totalClassCount) * 100) : 0;
+
+  useLive(LIVE.classes, async () => { const { data: sched } = await classSchedules.getByStudentId(studentId); setSchedules((sched || []).filter(x => x.program === program)); }, !!studentId);
 
   const handleMarkComplete = async (scheduleId) => {
     if (!isActive) {
@@ -396,6 +400,11 @@ export default function TeacherStudentDetail() {
                             >
                               Mark complete
                             </button>
+                          )}
+                          {!completed && !cancelled && (
+                            <ChangeClassButton mode="move" studentId={studentId} program={cls.program} scheduleId={cls.id} label="Move"
+                              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 text-slate-700 text-sm font-medium rounded-md hover:bg-slate-50 hover:border-slate-400 transition-colors"
+                              onDone={async () => { const { data: sched } = await classSchedules.getByStudentId(studentId); setSchedules((sched || []).filter(x => x.program === program)); }} />
                           )}
                         </div>
                       </div>

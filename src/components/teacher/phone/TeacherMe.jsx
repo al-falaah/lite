@@ -13,6 +13,7 @@ import AdabGuide from '../../common/AdabGuide';
 import PhoneScreen, { Caption, Group, Row } from '../../student/phone/PhoneScreen';
 import { InstallPage } from '../../student/phone/PhoneMe';
 import TeacherWeek from './TeacherWeek';
+import SignatureCard from '../../common/SignaturePad';
 
 const short = (p) => PROGRAMS[p]?.shortName || p;
 const initialsOf = (n = '') => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'T';
@@ -42,6 +43,7 @@ export function TeacherMe({ teacher, programs, assigned, onTeacher, onSaveProfil
         <Row label="Class changes" sub={toDecide ? `${toDecide} awaiting your decision` : 'Requests, moving a class, leave'} onClick={() => setPage('leave')} />
         <Row label="Lessons" value={programs.map(short).join(', ') || null} onClick={() => setPage('lessons')} />
         <Row label="Ādāb al-Muʿallim" onClick={() => setPage('adab')} />
+        <Row label="Signature" sub="For your students’ certificates" onClick={() => setPage('signature')} />
       </Group>
 
       <Caption>App</Caption>
@@ -75,6 +77,11 @@ export function TeacherMe({ teacher, programs, assigned, onTeacher, onSaveProfil
         </PhoneScreen>
       )}
       {page === 'settings' && <TeacherSettings teacher={teacher} onSave={async (v) => { if (await onSaveProfile(v)) close(); }} onBack={close} />}
+      {page === 'signature' && (
+        <PhoneScreen title="Signature" onBack={close}>
+          <div className="p-4"><SignatureCard /></div>
+        </PhoneScreen>
+      )}
       {page === 'install' && <InstallPage onBack={close} />}
       {page === 'subscribe' && <SubscribeModal onClose={close} />}
       {page === 'adab' && <AdabGuide who="teacher" onClose={close} />}

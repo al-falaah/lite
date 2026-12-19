@@ -26,6 +26,7 @@ import { classDatesByWeek, dueSoon, isFinished } from '../services/courseItems';
 import StudentReferrals from '../components/student/StudentReferrals';
 import { isAdult } from '../services/referrals';
 import * as M from '../design/mashq';
+import ChangeClassButton from '../components/schedule/ChangeClassButton';
 import StudentHome from '../components/student/StudentHome';
 import PhoneClasses from '../components/student/phone/PhoneClasses';
 import StudentClassChanges from '../components/student/StudentClassChanges';
@@ -55,6 +56,7 @@ import {
   getProgramName as getConfigProgramName
 } from '../config/programs';
 import { timeAwayReady } from '../services/timeAway';
+import { LIVE, useLive } from '../services/live';
 
 // Get milestones from centralized config
 const TAJWEED_MILESTONES = PROGRAMS[PROGRAM_IDS.TAJWEED].milestones;
@@ -274,7 +276,11 @@ const StudentPortal = () => {
     setProgramRequests(data || []);
   };
 
-  const loadStudentData = async (studentId) => {
+  // keepProgram: a live update reloads without switching the program the student is looking at.
+  // Classes, requests, tests and certificates change live (services/live.js).
+  useLive([...LIVE.classes, ...LIVE.tests, 'enrollments'], () => { if (student?.id) loadStudentData(student.id, { keepProgram: true }); }, !!student?.id);
+
+  const loadStudentData = async (studentId, { keepProgram = false } = {}) => {
     console.log('Loading student data for ID:', studentId);
     setLoadError(false);
     try {
@@ -295,7 +301,7 @@ const StudentPortal = () => {
       loadProgramRequests(studentId);
 
       // Set activeProgram to the first enrollment's program (for multi-enrollment scoping)
-      if (enrollmentsData?.length > 0) {
+      if (!keepProgram && enrollmentsData?.length > 0) {
         setActiveProgram(enrollmentsData[0].program);
       }
 
@@ -918,6 +924,7 @@ const StudentPortal = () => {
               homeEnrollment ? (
                 <>
                   <PhoneClasses
+                    studentId={student?.id}
                     schedules={schedules}
                     program={homeEnrollment.program}
                     summary={(() => { const c = getProgramContextInfo(homeEnrollment, schedules); return c ? `${c.programName} · Week ${c.currentWeek} of ${c.totalWeeks}` : null; })()}
@@ -1142,16 +1149,22 @@ const StudentPortal = () => {
                                   {completed ? 'Completed' : cls.status === 'cancelled' ? 'Cancelled' : 'Scheduled'}
                                 </span>
                               </div>
-                              {cls.meeting_link && cls.status === 'scheduled' && (
-                                <a
-                                  href={cls.meeting_link.startsWith('http') ? cls.meeting_link : `https://${cls.meeting_link}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className={`${M.BTN_PRIMARY} mt-2`}
-                                >
-                                  <Video className="h-4 w-4" />
-                                  Join class
-                                </a>
+                              {cls.status === 'scheduled' && (
+                                <div className="mt-2 flex flex-wrap gap-2">
+                                  {cls.meeting_link && (
+                                    <a
+                                      href={cls.meeting_link.startsWith('http') ? cls.meeting_link : `https://${cls.meeting_link}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className={M.BTN_PRIMARY}
+                                    >
+                                      <Video className="h-4 w-4" />
+                                      Join class
+                                    </a>
+                                  )}
+                                  <ChangeClassButton mode="request" studentId={student?.id} program={cls.program} scheduleId={cls.id}
+                                    label="Reschedule" className={M.BTN_SECONDARY} />
+                                </div>
                               )}
                             </div>
                           );

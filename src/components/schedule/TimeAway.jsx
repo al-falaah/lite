@@ -10,6 +10,7 @@ import { ChangesOverview } from './ClassChanges';
 import { movesFor } from './timeAwayDates';
 import DateRangeCalendar from '../common/DateRangeCalendar';
 import { BTN, BTN_2, BTN_SM, CARD, INPUT, LABEL, TONES } from '../staff/styles';
+import { LIVE, useLive } from '../../services/live';
 
 const fmtDay = (d) => d.toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short' });
 const fmtClass = (d) => `${fmtDay(d)}, ${d.toLocaleTimeString('en-NZ', { hour: 'numeric', minute: '2-digit' })}`;
@@ -62,6 +63,7 @@ export function TeacherLeave({ teacher }) {
     setLeave(l.filter((r) => r.teacher_id === teacher.id && r.ends_on >= ymdLocal(today())));
   }, [teacher.id]);
   useEffect(() => { load().catch(() => setData({ rows: [], names: {} })); }, [load]);
+  useLive(LIVE.requests, () => load().catch(() => {}));
 
   const { from, to } = range;
   const moves = useMemo(() => (data && from ? movesFor(data.rows, from, to) : []), [data, from, to]);
@@ -138,6 +140,7 @@ export function AbsenceRequests({ teacher, onDecided, onCount, className = '', s
     if (list.length) setData(await loadTeacherRows(teacher.id));
   }, [teacher.id, onCount]);
   useEffect(() => { load(); }, [load]);
+  useLive(LIVE.requests, load);
 
   const decide = async (r, approve) => {
     setBusy(r.id);
@@ -201,7 +204,9 @@ export function TimeAwayPage() {
 /** Staff: every leave and absence, read-only. */
 export function TimeAwayOverview() {
   const [list, setList] = useState(null);
-  useEffect(() => { listTimeAway().then((l) => { setList(l); markTimeAwaySeen(l, 'staff'); }).catch(() => setList([])); }, []);
+  const load = useCallback(() => listTimeAway().then((l) => { setList(l); markTimeAwaySeen(l, 'staff'); }).catch(() => setList([])), []);
+  useEffect(() => { load(); }, [load]);
+  useLive(LIVE.requests, load);
   const shown = (list || []).filter((r) => r.status !== 'declined' && r.ends_on >= ymdLocal(today()));
   return (
     <section className={`${CARD} p-5`}>

@@ -4,6 +4,7 @@ import { PROGRAMS } from '../../../config/programs';
 import { datedSchedules, isFinished } from '../../../services/courseItems';
 import { SubscribeButton } from '../../schedule/ClassCalendar';
 import { Caption } from './PhoneScreen';
+import ChangeClassButton from '../../schedule/ChangeClassButton';
 
 const UPCOMING_WEEKS = 4;
 const joinUrl = (link) => (link.startsWith('http') ? link : `https://${link}`);
@@ -20,8 +21,9 @@ function status(cls, now) {
   return null;
 }
 
-function ClassRow({ cls, join, now }) {
+function ClassRow({ cls, join, now, studentId }) {
   const s = status(cls, now);
+  const changeable = studentId && cls.status === 'scheduled' && cls.start && cls.start.getTime() > now && (cls.class_type === 'main' || cls.class_type === 'short');
   return (
     <div className="flex items-center gap-3 px-4 py-3">
       <div className="w-10 flex-none text-center leading-tight">
@@ -44,12 +46,16 @@ function ClassRow({ cls, join, now }) {
           <Video className="h-4 w-4" /> Join
         </a>
       ) : s && <span className={`flex-none text-xs font-medium ${s.tone}`}>{s.text}</span>}
+      {changeable && (
+        <ChangeClassButton mode="request" studentId={studentId} program={cls.program} scheduleId={cls.id} label="Change" icon={false}
+          className="flex-none rounded-lg border border-[var(--mq-rule-strong)] px-2.5 py-1.5 text-sm font-medium text-[var(--mq-ink)] mashq-focus" />
+      )}
     </div>
   );
 }
 
 /** Phone Classes tab: upcoming classes by week, or past classes. */
-export default function PhoneClasses({ schedules, program, summary }) {
+export default function PhoneClasses({ schedules, program, summary, studentId }) {
   const [view, setView] = useState('upcoming');
   const now = Date.now();
   const rows = useMemo(
@@ -89,7 +95,7 @@ export default function PhoneClasses({ schedules, program, summary }) {
         <div key={g.week}>
           <Caption>Week {g.week}{g.week === current && view === 'upcoming' ? ' · now' : ''}</Caption>
           <div className="divide-y divide-[var(--mq-rule)] border-y border-[var(--mq-rule)] bg-white">
-            {g.rows.map((r) => <ClassRow key={r.id} cls={r} join={r.id === nextId} now={now} />)}
+            {g.rows.map((r) => <ClassRow key={r.id} cls={r} join={r.id === nextId} now={now} studentId={studentId} />)}
           </div>
         </div>
       ))}

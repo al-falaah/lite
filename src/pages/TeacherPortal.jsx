@@ -1,3 +1,4 @@
+import ChangeClassButton from '../components/schedule/ChangeClassButton';
 import { Helmet } from 'react-helmet-async';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, Navigate, useSearchParams, Link } from 'react-router-dom';
@@ -19,6 +20,8 @@ import { fmtDue, isFinished } from '../services/courseItems';
 import ClassCalendar, { ClassLinkCard, SubscribeButton } from '../components/schedule/ClassCalendar';
 import TeacherHours from '../components/schedule/TeacherHours';
 import TeacherClassChanges, { TeacherRequests } from '../components/schedule/TeacherClassChanges';
+import { LIVE, useLive } from '../services/live';
+import SignatureCard from '../components/common/SignaturePad';
 
 // Greet by given name, not by a leading honorific: "Dr Abdulquadri Alaka"
 // greets "Abdulquadri". Falls back to the full name.
@@ -167,6 +170,9 @@ export default function TeacherPortal() {
     return () => { mounted = false; subscription.unsubscribe(); };
   }, [loadTeacherData]);
 
+  // Classes, requests, tests and assignments change live (services/live.js).
+  useLive([...LIVE.classes, ...LIVE.tests, ...LIVE.feedback], () => { if (teacher?.id) loadTeacherData(teacher.id, { silent: true }); }, !!teacher?.id);
+
   // Recitations update live when a student submits.
   useEffect(() => {
     if (!teacher?.id) return undefined;
@@ -264,6 +270,7 @@ export default function TeacherPortal() {
           onTab={setTab}
           phone={phone}
           onMarkDone={markDone}
+          onChanged={() => loadTeacherData(teacher.id, { silent: true })}
           onSettings={() => { setSettingsForm({ full_name: teacher.full_name || '', phone: teacher.phone || '' }); setShowSettings(true); }}
         />
       )}
@@ -333,6 +340,10 @@ export default function TeacherPortal() {
               <dt className="text-gray-500">Email</dt><dd className="col-span-2 truncate">{teacher.email}</dd>
               <dt className="text-gray-500">Staff ID</dt><dd className="col-span-2">{teacher.staff_id}</dd>
             </dl>
+            <div className="border-t border-gray-100 pt-4">
+              <span className="block text-sm font-medium">Signature for certificates</span>
+              <div className="mt-1"><SignatureCard /></div>
+            </div>
           </div>
         </Dialog>
       )}
@@ -367,7 +378,8 @@ function PageTitle({ title, sub, right }) {
   );
 }
 
-function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onTab, onSettings, phone, onMarkDone }) {
+function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onTab, onSettings, phone, onMarkDone, onChanged }) {
+  const movable = (c, mins) => c.status === 'scheduled' && mins > 0 && (c.class_type === 'main' || c.class_type === 'short');
   const now = new Date();
   const name = greetingName(teacher.full_name);
   const byStudent = Object.fromEntries(assigned.map((a) => [a.student.id, a]));
@@ -439,6 +451,10 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
                         ) : mins < 0 ? (
                           <button onClick={() => onMarkDone(c)} className="text-sm font-medium text-wine-700">Mark done</button>
                         ) : null}
+                    {movable(c, mins) && !(i === nextIdx && c.meeting_link && mins > -60) && (
+                      <ChangeClassButton mode="move" studentId={c.student_id} program={c.program} scheduleId={c.id} label="Move" icon={false}
+                        className="text-sm font-medium text-wine-700" onDone={onChanged} />
+                    )}
                   </li>
                 );
               })}
@@ -503,6 +519,9 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
                     ) : mins <= 0 && mins > -60 ? (
                       <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-800">Now</span>
                     ) : null}
+                    {movable(c, mins) && (
+                      <ChangeClassButton mode="move" studentId={c.student_id} program={c.program} scheduleId={c.id} label="Move" className={BTN} onDone={onChanged} />
+                    )}
                     {i === nextIdx && c.meeting_link ? (
                       <a href={link(c.meeting_link)} target="_blank" rel="noreferrer" className={BTN_PRIMARY}>Start class</a>
                     ) : (
