@@ -2,7 +2,7 @@
 // Class changes, absences and leave (owner, 2026-12-20): email the other side.
 //   - a student's reschedule or absence request: their teacher;
 //   - the teacher's decision on it, or a class the teacher moved: the student;
-//   - a teacher's leave: each of their students.
+//   - a teacher's leave: each of their students with a class during it.
 // The caller must be the student or teacher on the row (or an admin), and the row must have been
 // created or decided in the last 15 minutes, so old rows cannot be re-sent.
 //
@@ -138,12 +138,24 @@ serve(async (req) => {
       return json({ sent })
     }
 
-    // Leave: to each of the teacher's students.
+    // Leave: to each of the teacher's students who has a class during it (a class day in the dates,
+    // the same rule that moves their classes; owner, 2026-12-20).
     if (!r.teacher_id) return json({ error: 'Bad request' }, 400)
     const { data: t } = await admin.from('teachers').select('full_name, email, auth_user_id').eq('id', r.teacher_id).maybeSingle()
     if (!(isAdmin || isPerson(t))) return json({ error: 'Not allowed' }, 403)
-    const { data: asg } = await admin.from('teacher_student_assignments').select('student_id').eq('teacher_id', r.teacher_id).eq('status', 'assigned')
-    const ids = [...new Set((asg || []).map((a) => a.student_id))]
+    const { data: asg } = await admin.from('teacher_student_assignments').select('student_id, program').eq('teacher_id', r.teacher_id).eq('status', 'assigned')
+    const taught = new Set((asg || []).map((a) => `${a.student_id}|${a.program}`))
+    const leaveDays = new Set<string>()
+    for (let d = new Date(`${r.starts_on}T12:00:00Z`); d <= new Date(`${r.ends_on}T12:00:00Z`) && leaveDays.size < 7; d.setUTCDate(d.getUTCDate() + 1)) {
+      leaveDays.add(d.toLocaleDateString('en-NZ', { timeZone: 'UTC', weekday: 'long' }).toLowerCase())
+    }
+    const { data: rows } = taught.size
+      ? await admin.from('class_schedules').select('student_id, program, day_of_week')
+        .in('student_id', [...new Set((asg || []).map((a) => a.student_id))]).not('status', 'in', '(completed,cancelled)')
+      : { data: [] }
+    const ids = [...new Set((rows || [])
+      .filter((x) => taught.has(`${x.student_id}|${x.program}`) && leaveDays.has(String(x.day_of_week || '').toLowerCase()))
+      .map((x) => x.student_id))]
     const { data: students } = ids.length ? await admin.from('students').select('full_name, email').in('id', ids) : { data: [] }
     for (const s of students || []) {
       await send(s.email, 'Your teacher will be away', 'Your teacher will be away',
