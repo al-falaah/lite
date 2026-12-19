@@ -8,6 +8,7 @@ import useIsPhone from '../../hooks/useIsPhone';
 import AdabGuide from '../common/AdabGuide';
 import { useAuth } from '../../context/AuthContext';
 import Brand from '../common/Brand';
+import { LIVE, useLive } from '../../services/live';
 
 // Sidebar layout for every staff area: teacher, registrar, academic dean and
 // director. Each role sees only its own sections. Desktop: fixed sidebar.
@@ -133,12 +134,14 @@ export default function StaffShell({ children, wide = false, role: roleProp, nam
   // School office and director: what is waiting on the office. Recounted on each page change.
   const office = role === 'registrar' || role === 'director';
   const [todo, setTodo] = useState({});
+  const [officeTick, setOfficeTick] = useState(0);
+  useLive(LIVE.office, () => setOfficeTick((n) => n + 1), office);
   useEffect(() => {
     if (!office) return undefined;
     let live = true;
     staffAlerts().then((t) => { if (live) setTodo(t); }).catch(() => {});
     return () => { live = false; };
-  }, [office, location.pathname, location.search]);
+  }, [office, location.pathname, location.search, officeTick]);
   const badges = {
     ...(office && {
       '/admin?tab=applications': todo.applications,

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import DateRangeCalendar from '../common/DateRangeCalendar';
 import { fmtRange, listTimeAway, markTimeAwaySeen, removeTimeAway, requestAbsence, ymdLocal } from '../../services/timeAway';
+import { LIVE, useLive } from '../../services/live';
 
 const weekdayOf = (d) => new Date(`${d}T00:00`).toLocaleDateString('en-NZ', { weekday: 'long' }).toLowerCase();
 
@@ -26,6 +27,7 @@ export default function StudentAbsence({ schedules, program, phone = false }) {
 
   const load = useCallback(() => listTimeAway().then((l) => { setList(l.filter((r) => r.ends_on >= ymdLocal(new Date()))); markTimeAwaySeen(l, 'student'); }).catch(() => setList([])), []);
   useEffect(() => { load(); }, [load]);
+  useLive(LIVE.requests, load);
 
   const { from, to } = range;
   const hasClass = useMemo(() => {

@@ -10,6 +10,7 @@ import { SelectMenu } from '../common/Picker';
 import { PROGRAMS } from '../../config/programs';
 import RescheduleForm from './RescheduleForm';
 import { BTN, BTN_2, CARD, TONES } from '../staff/styles';
+import { LIVE, useLive } from '../../services/live';
 
 const fmtAt = (s) => { const d = new Date(s); return `${d.toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('en-NZ', { hour: 'numeric', minute: '2-digit' })}`; };
 const hhmm = (t) => String(t || '').slice(0, 5);
@@ -88,6 +89,7 @@ export function ChangeRequests({ onCount, onDecided, className = '' }) {
     onCount?.(list.length);
   }, [onCount]);
   useEffect(() => { load(); }, [load]);
+  useLive(LIVE.requests, load);
 
   const decide = async (c, approve) => {
     setBusy(true);
@@ -138,6 +140,7 @@ export function TeacherMoveClass({ teacher }) {
     setRows(data || []);
   }, [studentId, program]);
   useEffect(() => { loadRows(); }, [loadRows]);
+  useLive(LIVE.classes, () => { loadRecent(); loadRows(); });
 
   return (
     <section className={`${CARD} p-5`}>
@@ -174,6 +177,7 @@ export function MyClassChanges({ refreshKey }) {
   const [list, setList] = useState([]);
   const load = useCallback(() => listClassChanges().then((l) => { setList(l); markTimeAwaySeen([], 'student', l); }).catch(() => setList([])), []);
   useEffect(() => { load(); }, [load, refreshKey]);
+  useLive(LIVE.requests, load);
   const withdraw = async (id) => {
     try { await withdrawClassChange(id); toast.success('Request withdrawn.'); await load(); }
     catch (e) { toast.error(e.message || 'Could not withdraw the request'); }
@@ -200,7 +204,9 @@ export function MyClassChanges({ refreshKey }) {
 /** Staff: recent and upcoming reschedules, read-only. */
 export function ChangesOverview() {
   const [list, setList] = useState(null);
-  useEffect(() => { listClassChanges().then((l) => { setList(l); markTimeAwaySeen([], 'staff', l); }).catch(() => setList([])); }, []);
+  const load = useCallback(() => listClassChanges().then((l) => { setList(l); markTimeAwaySeen([], 'staff', l); }).catch(() => setList([])), []);
+  useEffect(() => { load(); }, [load]);
+  useLive(LIVE.requests, load);
   const shown = (list || []).filter((c) => c.status !== 'declined');
   return (
     <section className={`${CARD} p-5`}>

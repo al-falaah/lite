@@ -6,6 +6,7 @@ import useCourseItems from '../../hooks/useCourseItems';
 import { QUIZ_ATTEMPTS, QUIZ_PASS_PCT } from '../../services/courseItems';
 import CertificateTemplate from './CertificateTemplate';
 import { myOralTests } from '../../services/oralTests';
+import { LIVE, useLive } from '../../services/live';
 
 // Assessment tab: milestone tests and final exam (count towards the result),
 // lesson quizzes (practice, 3 attempts, 80%) and the certificate, for one program.
@@ -49,6 +50,7 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
   const [showCert, setShowCert] = useState(false);
   const lessons = useCourseItems(programId, { studentId });
   const reloadLessons = lessons.reload;
+  useLive(LIVE.tests, () => setKey((k) => k + 1));
 
   useEffect(() => {
     if (!programId) return undefined;
@@ -297,7 +299,7 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
               <h3 className="text-base font-semibold">Your certificate</h3>
               <button onClick={() => setShowCert(false)} className="text-sm text-gray-500 hover:text-gray-900">Close</button>
             </div>
-            <div className="overflow-x-auto"><CertificateTemplate certificate={certificate} /></div>
+            <div className="overflow-x-auto"><CertificateTemplate certificate={certificate} settings={settings} /></div>
           </div>
         </div>
       )}

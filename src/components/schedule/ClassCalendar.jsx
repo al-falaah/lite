@@ -6,8 +6,10 @@ import { joinUrl, mondayOf, loadClassBlocks, useCalendarFeed } from '../../servi
 import { PROGRAMS } from '../../config/programs';
 import { SelectMenu } from '../common/Picker';
 import { Modal, Pill } from '../staff/ui';
+import ChangeClassButton from './ChangeClassButton';
 import { nzHoliday } from '../../services/nzHolidays';
 import { BTN, BTN_2, BTN_SM, CARD, INPUT, LABEL } from '../staff/styles';
+import { LIVE, useLive } from '../../services/live';
 
 // Week view of classes from the class_events RPC (dates worked out from the
 // timetable in the database). Classes with the same teacher and start time
@@ -57,8 +59,8 @@ export default function ClassCalendar({ scope = 'admin', teachers = [] }) {
   const [teacher, setTeacher] = useState('');
   const [open, setOpen] = useState(null);
 
-  const load = useCallback(async () => {
-    setBlocks(null);
+  const load = useCallback(async (silent = false) => {
+    if (silent !== true) setBlocks(null);
     try {
       setBlocks(await loadClassBlocks(monday, new Date(monday.getTime() + 7 * DAY)));
     } catch (e) {
@@ -68,6 +70,7 @@ export default function ClassCalendar({ scope = 'admin', teachers = [] }) {
     }
   }, [monday]);
   useEffect(() => { load(); }, [load]);
+  useLive(LIVE.classes, () => load(true));
 
   const shown = useMemo(() => (blocks || []).filter((b) => !teacher || b.teacherId === teacher), [blocks, teacher]);
   const [fromH, toH] = useMemo(() => {
@@ -154,12 +157,13 @@ export default function ClassCalendar({ scope = 'admin', teachers = [] }) {
       {blocks === null && <p className="border-t border-gray-100 px-4 py-3 text-sm text-gray-500">Loading…</p>}
       {blocks && !shown.length && <p className="border-t border-gray-100 px-4 py-3 text-sm text-gray-500">No classes this week.</p>}
 
-      {open && <ClassDetail block={open} scope={scope} onClose={() => setOpen(null)} />}
+      {open && <ClassDetail block={open} scope={scope} onClose={() => setOpen(null)} onMoved={() => { setOpen(null); load(); }} />}
     </div>
   );
 }
 
-function ClassDetail({ block: b, scope, onClose }) {
+function ClassDetail({ block: b, scope, onClose, onMoved }) {
+  const movable = (r) => r.status === 'scheduled' && (r.class_type === 'main' || r.class_type === 'short') && b.start > new Date();
   const when = b.start.toLocaleString('en-NZ', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
   const copy = async () => {
     try { await navigator.clipboard.writeText(b.link); toast.success('Link copied'); } catch { toast.error('Could not copy'); }
@@ -180,7 +184,10 @@ function ClassDetail({ block: b, scope, onClose }) {
             {b.rows.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-3 px-3 py-2">
                 <span>{r.student_name} <span className="text-gray-500">· {short(r.program)} week {r.week}</span></span>
-                {r.status === 'completed' ? <Pill tone="green">Done</Pill> : r.status === 'cancelled' ? <Pill tone="red">Cancelled</Pill> : <Pill>Scheduled</Pill>}
+                <span className="flex items-center gap-2">
+                  {r.status === 'completed' ? <Pill tone="green">Done</Pill> : r.status === 'cancelled' ? <Pill tone="red">Cancelled</Pill> : <Pill>Scheduled</Pill>}
+                  {movable(r) && <ChangeClassButton mode="move" studentId={r.student_id} program={r.program} scheduleId={r.id} label="Move" className={BTN_SM} icon={false} onDone={onMoved} />}
+                </span>
               </li>
             ))}
           </ul>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarDays, Video } from 'lucide-react';
 import { PROGRAMS, PROGRAM_IDS } from '../../config/programs';
 import { datedSchedules, fmtDue } from '../../services/courseItems';
+import ChangeClassButton from '../schedule/ChangeClassButton';
 import WeekFeedbackCard from '../feedback/WeekFeedbackCard';
 import RecommendedApps from './RecommendedApps';
 
@@ -92,6 +93,7 @@ export default function StudentHome({
     .map((c) => ({ ...c, minutes: classMinutes(c) }))
     .filter((c) => c.start.getTime() + c.minutes * 60000 > now)
     .sort((a, b) => a.start - b.start);
+  const canChange = (c) => c && studentId && (c.class_type === 'main' || c.class_type === 'short');
   const next = upcoming[0];
   const after = upcoming[1];
   const cd = next ? countdown(next.start, next.minutes, now) : null;
@@ -129,6 +131,10 @@ export default function StudentHome({
                 <a href={joinUrl(next.meeting_link)} target="_blank" rel="noopener noreferrer" className={`${BTN_PRIMARY} mt-3 w-full rounded-lg py-2.5`}>
                   <Video className="h-4 w-4" /> Join class
                 </a>
+              )}
+              {canChange(next) && (
+                <ChangeClassButton mode="request" studentId={studentId} program={next.program} scheduleId={next.id}
+                  label="Reschedule" className={`${BTN_SECONDARY} mt-2 w-full rounded-lg py-2.5`} />
               )}
             </>
           ) : (
@@ -220,6 +226,9 @@ export default function StudentHome({
               <a href={joinUrl(next.meeting_link)} target="_blank" rel="noopener noreferrer" className={BTN_PRIMARY}>
                 <Video className="h-4 w-4" /> Join class
               </a>
+            )}
+            {canChange(next) && (
+              <ChangeClassButton mode="request" studentId={studentId} program={next.program} scheduleId={next.id} label="Reschedule" className={BTN_SECONDARY} />
             )}
             <button onClick={onOpenClasses} className={BTN_SECONDARY}>
               <CalendarDays className="h-4 w-4" /> Timetable
