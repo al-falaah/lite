@@ -16,14 +16,18 @@
 //   --optional         the week's optional lesson (no due date, no recitation task);
 //                      its titles must include "(Optional)"
 //   --folder "…"       the TMP teaching folder
+//   --replace          put the updated slides in place of the week's PDF, keeping its
+//                      title, published state and students' progress; nothing else is
+//                      changed. Also previews unless --go is given
 //   --remake-pdf       export the slides again over an existing PDF handout
 //
 // Files: Lesson notes/TMP-Week-NN-*.pptx and Quizzes/TMP-Week-NN-Quiz.xlsx. The
 // optional lesson has TMP-Week-NN-Optional-*.pptx and TMP-Week-NN-Optional-Quiz.xlsx. The
 // PDF is saved in PDF Handouts. Slides are exported by PowerPoint (Windows), so
 // the Arabic fonts match. Nothing already in the week is changed: if it has an
-// item of the same type (for an optional lesson, the same title), the command stops. Publishing is done by a person in
-// the lesson builder.
+// item of the same type (for an optional lesson, the same title), the command
+// stops, unless --replace is given. Publishing is done by a person in the lesson
+// builder.
 
 import { parseArgs } from 'node:util';
 import { execFileSync } from 'node:child_process';
@@ -33,7 +37,7 @@ import path from 'node:path';
 import * as XLSX from 'xlsx';
 import { PDFDocument } from 'pdf-lib';
 import { portalSession } from './_lib/portalSession.js';
-import { fixArabicSpacing } from './_lib/fixArabicSpacing.js';
+import { prepareDeckForPdf } from './_lib/prepareDeckForPdf.js';
 import { fromRows, questionIssues, LETTERS } from '../src/utils/questionImport.js';
 import { stampCopyright } from '../src/utils/pdfStamp.js';
 import { AYAH_COUNTS, SURAH_NAMES } from '../src/utils/quran.js';
@@ -75,16 +79,19 @@ try {
   });
 }
 
-// Export a copy with the Arabic spacing corrected; the deck itself is not changed.
+// Export a corrected copy (see prepareDeckForPdf); the deck itself is not changed.
 function exportFixed(deck, pdf) {
-  const { bytes, slides } = fixArabicSpacing(new Uint8Array(readFileSync(deck)));
+  const { bytes, spaced, ended } = prepareDeckForPdf(new Uint8Array(readFileSync(deck)));
   const dir = mkdtempSync(path.join(tmpdir(), 'tmp-week-'));
   try {
     const copy = path.join(dir, path.basename(deck));
     writeFileSync(copy, bytes);
     exportPdf(copy, pdf);
   } finally { rmSync(dir, { recursive: true, force: true }); }
-  return slides;
+  return [
+    spaced.length && `Arabic spacing corrected on slides ${spaced.join(', ')}`,
+    ended.length && `end of the animation shown on slides ${ended.join(', ')}`,
+  ].filter(Boolean);
 }
 
 async function preparePdf(folder, week, title, { remake, optional }) {
@@ -130,7 +137,7 @@ async function loadCourse(supabase, title) {
   const found = courses.filter((c) => c.title.trim() === title.trim());
   if (found.length !== 1) stop(`Course "${title}" not found. TMP courses: ${courses.map((c) => c.title.trim()).join(', ')}`);
   const items = ok(await supabase.from('lesson_chapters')
-    .select('id, week_number, position, chapter_number, item_type, title, is_published, is_overview, recitation_sura, recitation_aya_from, recitation_aya_to')
+    .select('id, week_number, position, chapter_number, item_type, title, is_published, is_overview, attachments, recitation_sura, recitation_aya_from, recitation_aya_to')
     .eq('course_id', found[0].id).order('week_number').order('position'));
   return { course: found[0], items };
 }
@@ -201,6 +208,38 @@ async function addDrafts({ supabase, userId, course, items, week, plan }) {
   }
 }
 
+// Swap the file only once the new one is stored and reads back correctly.
+async function replacePdf({ supabase, item, pdf }) {
+  const bucket = supabase.storage.from('lesson-pdfs');
+  const old = item.attachments.find((a) => a.name === pdf.name);
+  const file = `${item.id}/${Date.now()}-${pdf.name.replace(/[^\w.-]+/g, '-')}.pdf`;
+  ok(await bucket.upload(file, pdf.bytes, { contentType: 'application/pdf' }));
+  try {
+    const back = ok(await bucket.download(file));
+    if (!Buffer.from(await back.arrayBuffer()).equals(Buffer.from(pdf.bytes))) stop('The new PDF did not read back correctly');
+    const next = item.attachments.map((a) => (a === old ? { path: file, name: pdf.name, size: pdf.bytes.length, uploaded_at: new Date().toISOString() } : a));
+    ok(await supabase.from('lesson_chapters').update({ attachments: next }).eq('id', item.id).select('id').single());
+  } catch (e) {
+    await bucket.remove([file]);
+    throw new Error(`${e.message}. The lesson still has the old PDF.`, { cause: e });
+  }
+  const { error } = await bucket.remove([old.path]);
+  if (error) console.warn('The new PDF is in place, but the old file could not be deleted.');
+}
+
+async function replaceWeek(o, week, nn) {
+  const { supabase } = await portalSession();
+  const { course, items } = await loadCourse(supabase, o.course);
+  const name = path.basename(findDeck(o.folder, nn, o.optional)).replace(/\.pptx$/i, '');
+  const found = items.filter((i) => i.week_number === week && (i.attachments || []).filter((a) => a.name === name).length === 1);
+  if (found.length !== 1) stop(`Week ${week} of ${course.title.trim()} has no single PDF named ${name}. Nothing was changed.`);
+  const pdf = await preparePdf(o.folder, nn, found[0].title, { remake: o['remake-pdf'], optional: o.optional });
+  console.log(`${course.title.trim()} · ${describe(found[0])}\n  ${pdf.pages} pages${pdf.fixed.map((f) => `, ${f}`).join('')}`);
+  if (!o.go) { console.log('  Preview only. Add --go to replace the PDF.'); return; }
+  await replacePdf({ supabase, item: found[0], pdf });
+  console.log('  Replaced.');
+}
+
 async function main() {
   const { values: o, positionals } = parseArgs({
     allowPositionals: true,
@@ -208,7 +247,7 @@ async function main() {
       title: { type: 'string' }, 'quiz-title': { type: 'string' }, recite: { type: 'string', multiple: true, default: [] }, note: { type: 'string' },
       only: { type: 'string', default: TYPES.join(',') }, course: { type: 'string', default: 'TMP' },
       folder: { type: 'string', default: path.join(process.env.OneDrive || path.join(homedir(), 'OneDrive'), 'Documents', 'TFTMadrasah', 'Teaching', 'TMP') },
-      'remake-pdf': { type: 'boolean', default: false }, optional: { type: 'boolean', default: false }, go: { type: 'boolean', default: false },
+      'remake-pdf': { type: 'boolean', default: false }, optional: { type: 'boolean', default: false }, replace: { type: 'boolean', default: false }, go: { type: 'boolean', default: false },
     },
   });
   const cmd = positionals[0];
@@ -229,6 +268,7 @@ async function main() {
   if (unknown.length) stop(`Unknown item type: ${unknown.join(', ')}`);
   if (o.optional && o.recite.length) stop('An optional lesson has no recitation task.');
   const nn = String(week).padStart(2, '0');
+  if (o.replace) { await replaceWeek(o, week, nn); return; }
   const plan = [];
 
   if (only.includes('pdf')) {
@@ -260,7 +300,7 @@ async function main() {
   console.log(`${course.title.trim()} · Week ${week}${(course.week_count || 0) < week ? ` (the course goes from ${course.week_count || 0} to ${week} weeks)` : ''}`);
   plan.forEach((p) => {
     console.log(`\n${p.type}: ${p.title}${p.optional ? ' · optional, no due date' : ''}`);
-    if (p.pdf) console.log(`  ${p.pdf.pages} pages, ${(p.pdf.bytes.length / 1048576).toFixed(1)} MB${p.pdf.made ? ', exported now' : ''}${p.pdf.fixed.length ? `, Arabic spacing corrected on slides ${p.pdf.fixed.join(', ')}` : ''}\n  ${p.pdf.pdf}`);
+    if (p.pdf) console.log(`  ${p.pdf.pages} pages, ${(p.pdf.bytes.length / 1048576).toFixed(1)} MB${p.pdf.made ? ', exported now' : ''}${p.pdf.fixed.map((f) => `, ${f}`).join('')}\n  ${p.pdf.pdf}`);
     if (p.quiz) p.quiz.questions.forEach((q, i) => console.log(`  ${i + 1}. ${q.text}\n     Answer ${q.correct}: ${q.options[LETTERS.indexOf(q.correct)]}`));
     if (p.passage) console.log(`  ${SURAH_NAMES[p.passage.sura]} ${p.passage.sura}:${p.passage.from}-${p.passage.to}${p.note ? `\n  ${p.note}` : ''}`);
   });
