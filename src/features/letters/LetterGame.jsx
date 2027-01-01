@@ -3,7 +3,7 @@ import { Check, RotateCcw, X } from 'lucide-react';
 import { QUESTIONS, nextQuestion, planGame } from './engine';
 import Letter from './Letter';
 import { Mixed, PractiseList } from './parts';
-import { fmtTime } from './signs';
+import { fmtTime, SAY } from './signs';
 
 const PRIMARY = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-wine-700 px-5 text-sm font-semibold text-white hover:bg-wine-800';
 const SECONDARY = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-5 text-sm font-semibold text-gray-700 hover:bg-gray-50';
@@ -153,6 +153,7 @@ function Question({ q, onNext }) {
       <h2 className="mb-4 flex min-h-[3.5rem] flex-wrap items-center gap-x-3 text-xl font-semibold text-gray-900">
         <span>{!hidden ? 'Look at this word' : <Mixed>{q.ask}</Mixed>}{hidden && q.name ? ` ${q.name}` : ''}</span>
         {hidden && q.show && <bdi dir="rtl" lang="ar" className={`font-quran leading-[1.5] text-wine-700 ${q.tag === 'pause' ? 'text-6xl' : 'text-4xl'}`}><Letter>{q.show}</Letter></bdi>}
+        {hidden && SAY[q.show] && <span className="font-normal text-gray-600">({SAY[q.show]})</span>}
       </h2>
 
       {!hidden ? (
