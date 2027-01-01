@@ -65,6 +65,7 @@ ${[
   { loc: '/tools/pages', changefreq: 'monthly', priority: '0.8', label: 'Tools — Safha' },
   { loc: '/tools/collocations', changefreq: 'weekly', priority: '0.9', label: 'Tools — Mutalazimat (Arabic collocation dictionary)' },
   { loc: '/tools/hadith', changefreq: 'monthly', priority: '0.7', label: 'Tools — Mawsuah' },
+  { loc: '/tools/letter-match', changefreq: 'monthly', priority: '0.6', label: 'Tools — Letter Match' },
   { loc: '/tools/meaning-match', changefreq: 'monthly', priority: '0.6', label: 'Tools — Meaning Match' },
   { loc: '/tools/lens', changefreq: 'monthly', priority: '0.6', label: "Tools — Translator's Lens" },
   { loc: '/tools/listen', changefreq: 'monthly', priority: '0.6', label: 'Tools — Listen to the Meaning' },

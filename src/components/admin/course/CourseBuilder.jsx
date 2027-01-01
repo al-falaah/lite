@@ -3,7 +3,7 @@ import { ChevronRight, GripVertical, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../../services/supabase';
 import { PROGRAMS } from '../../../config/programs';
-import { ITEM_TYPES, ITEM_TYPE_ORDER, DEFAULT_DUE, dueRuleLabel, byPosition, slugify, dueDate, fmtDue } from '../../../services/courseItems';
+import { ITEM_TYPES, ITEM_TYPE_ORDER, DEFAULT_DUE, dueRuleLabel, byPosition, slugify, dueDate, fmtDue, checkStatements } from '../../../services/courseItems';
 import { loadCourseStudents, names } from '../../../services/courseStudents';
 import { Segmented } from '../../common/Picker';
 import StudentLessons from '../../student/StudentLessons';
@@ -12,7 +12,7 @@ import ItemEditor from './ItemEditor';
 // What a course overview can hold.
 const OVERVIEW_TYPES = ['video', 'pdf', 'text'];
 
-const NEW_TITLE = { text: 'New text lesson', pdf: 'New PDF', video: 'New video', quiz: 'New quiz', recitation: 'New recitation task' };
+const NEW_TITLE = { text: 'New text lesson', pdf: 'New PDF', video: 'New video', quiz: 'New quiz', recitation: 'New recitation task', check: 'Check your learning', play: 'Letter Match' };
 const PROGRAM_OPTIONS = Object.values(PROGRAMS).map((p) => ({ value: p.id, label: p.shortName }));
 
 function TypeBadge({ type }) {
@@ -217,7 +217,7 @@ export default function CourseBuilder({ course: initial, onBack }) {
   // already passed, or a quiz with no questions.
   const issuesFor = async (item) => {
     const out = [];
-    if (item.title === NEW_TITLE[item.item_type]) {
+    if (!['check', 'play'].includes(item.item_type) && item.title === NEW_TITLE[item.item_type]) {
       out.push(<span data-name>It still has its default name. Students will see <b>"{item.title}"</b>.</span>);
     }
     const passed = (students || []).filter((s) => s.week != null && item.week_number && s.week > item.week_number);
@@ -230,6 +230,7 @@ export default function CourseBuilder({ course: initial, onBack }) {
       const { count } = q ? await supabase.from('quiz_questions').select('id', { count: 'exact', head: true }).eq('quiz_id', q.id) : { count: 0 };
       if (!count) out.push(<span>The quiz has no questions yet.</span>);
     }
+    if (item.item_type === 'check' && !checkStatements(item.content).length) out.push(<span>It has no statements yet.</span>);
     return out;
   };
 

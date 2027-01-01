@@ -15,12 +15,14 @@ export const ITEM_TYPES = {
   video: { label: 'Video', short: 'Video', badge: '▶', tone: 'bg-red-50 text-red-700' },
   quiz: { label: 'Quiz', short: 'Quiz', badge: 'Q', tone: 'bg-violet-50 text-violet-700' },
   recitation: { label: 'Recitation task', short: 'Recitation', badge: 'R', tone: 'bg-emerald-50 text-emerald-700' },
+  check: { label: 'Check your learning', short: 'Self-check', badge: '✓', tone: 'bg-amber-50 text-amber-700' },
+  play: { label: 'Play', short: 'Game', badge: '★', tone: 'bg-wine-50 text-wine-700' },
 };
 // Lesson quizzes: three attempts, pass at 80%. Also enforced in record_quiz_drill_attempt.
 export const QUIZ_ATTEMPTS = 3;
 export const QUIZ_PASS_PCT = 80;
 
-export const ITEM_TYPE_ORDER = ['text', 'pdf', 'video', 'quiz', 'recitation'];
+export const ITEM_TYPE_ORDER = ['text', 'pdf', 'video', 'quiz', 'recitation', 'check', 'play'];
 
 export const DUE_RULES = [
   { id: 'none', label: 'Optional (no due date)', short: 'Optional' },
@@ -31,7 +33,21 @@ export const DUE_RULES = [
 export const dueRuleLabel = (id) => DUE_RULES.find((r) => r.id === id)?.short || 'Optional';
 
 // New items of these types default to due at the end of the week.
-export const DEFAULT_DUE = { text: 'none', pdf: 'none', video: 'none', quiz: 'end_of_week', recitation: 'end_of_week' };
+export const DEFAULT_DUE = { text: 'none', pdf: 'none', video: 'none', quiz: 'end_of_week', recitation: 'end_of_week', check: 'end_of_week', play: 'none' };
+
+// Play: the week's Letter Match game. Always optional, so it is left out of "done" counts.
+export const isOptional = (item) => item.item_type === 'play';
+/** The game's level is its week, unless the item's content names another level. */
+export const playLevel = (item) => Number(item.content) || item.week_number || 1;
+
+// Self-checks: the item's content is one statement per line (also split this way in save_self_check).
+export const CHECK_ANSWERS = [
+  { id: 'not_yet', label: 'Not yet' },
+  { id: 'almost', label: 'Almost' },
+  { id: 'yes', label: 'Yes' },
+];
+export const CHECK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export const checkStatements = (content) => [...new Set(String(content || '').split('\n').map((s) => s.trim()).filter(Boolean))];
 
 /** Order items within a week. */
 export const byPosition = (a, b) =>
@@ -217,12 +233,14 @@ export const fmtDue = (d) =>
  * Done-state for a student's items.
  * Returns { read:Set(itemId), quizByItem:{itemId:quizId}, attempts:{quizId:{score,total,passed,used}},
  *           recByItem:{itemId: recitation row},
+ *           checkByItem:{itemId:{answers:[{s,a}], days:[0–6]}},
+ *           playByItem:{itemId:{plays, best_right, best_total, best_seconds, missed:{tag:times}}},
  *           locks:{quizId:{ready, items:[{id,title,type,restudied}]}}  (quizzes failed 3 times),
  *           restudy:Set(itemId) (items to study again to unlock a quiz) }
  */
 export async function loadProgress(items, { authUserId, studentId } = {}) {
   const ids = items.map((i) => i.id);
-  const out = { read: new Set(), quizByItem: {}, attempts: {}, recByItem: {}, locks: {}, restudy: new Set() };
+  const out = { read: new Set(), quizByItem: {}, attempts: {}, recByItem: {}, checkByItem: {}, playByItem: {}, locks: {}, restudy: new Set() };
   if (!ids.length) return out;
 
   const { data: quizzes } = await supabase
@@ -255,6 +273,22 @@ export async function loadProgress(items, { authUserId, studentId } = {}) {
     });
   }
 
+  const checkIds = items.filter((i) => i.item_type === 'check').map((i) => i.id);
+  if (authUserId && checkIds.length) {
+    const { data: checks, error } = await supabase.from('lesson_self_checks')
+      .select('chapter_id, answers, days').eq('student_id', authUserId).in('chapter_id', checkIds);
+    // Showing none would let a student's next tick overwrite the answers already saved.
+    if (error) throw error;
+    (checks || []).forEach((c) => { out.checkByItem[c.chapter_id] = { answers: c.answers || [], days: c.days || [] }; });
+  }
+
+  const playIds = items.filter((i) => i.item_type === 'play').map((i) => i.id);
+  if (authUserId && playIds.length) {
+    const { data: plays } = await supabase.from('lesson_plays')
+      .select('chapter_id, plays, best_right, best_total, best_seconds, missed').eq('student_id', authUserId).in('chapter_id', playIds);
+    (plays || []).forEach((r) => { out.playByItem[r.chapter_id] = r; });
+  }
+
   const recIds = items.filter((i) => i.item_type === 'recitation').map((i) => i.id);
   if (studentId && recIds.length) {
     const { data: recs } = await supabase
@@ -279,6 +313,7 @@ export function isDone(item, p) {
     const r = p.recByItem[item.id];
     return r ? r.status === 'submitted' || r.status === 'reviewed' : false;
   }
+  if (item.item_type === 'play') return !!p.playByItem?.[item.id];
   return p.read.has(item.id);
 }
 
@@ -300,6 +335,22 @@ export async function markDone(itemId) {
   if (error) throw error;
 }
 
+/** Save the signed-in student's self-check. answers: {statement: answer}. Resolves true once all are answered. */
+export async function saveSelfCheck(itemId, answers, days) {
+  const { data, error } = await supabase.rpc('save_self_check', { p_chapter_id: itemId, p_answers: answers, p_days: days });
+  if (error) throw error;
+  return !!data;
+}
+
+/** Save a finished game: {right, total, seconds, missed:{tag: times}}. Resolves to the student's row for this item. */
+export async function savePlay(itemId, { right, total, seconds, missed }) {
+  const { data, error } = await supabase.rpc('save_play', {
+    p_chapter_id: itemId, p_right: right, p_total: total, p_seconds: seconds, p_missed: missed,
+  });
+  if (error) throw error;
+  return data;
+}
+
 const AR_TRANSLIT = {
   ا: 'a', ب: 'b', ت: 't', ث: 'th', ج: 'j', ح: 'h', خ: 'kh', د: 'd', ذ: 'dh', ر: 'r', ز: 'z', س: 's', ش: 'sh',
   ص: 's', ض: 'd', ط: 't', ظ: 'z', ع: 'a', غ: 'gh', ف: 'f', ق: 'q', ك: 'k', ل: 'l', م: 'm', ن: 'n', ه: 'h',
@@ -314,3 +365,6 @@ export const slugify = (text) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60) || 'item';
+
+/** QARI lessons are made with their own layout, which the normal editor would strip. */
+export const isLaidOut = (html) => /^\s*<div class="ql\b/.test(html || '');

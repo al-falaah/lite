@@ -7,6 +7,7 @@ import { QUIZ_ATTEMPTS, QUIZ_PASS_PCT } from '../../services/courseItems';
 import CertificateTemplate from './CertificateTemplate';
 import { myOralTests } from '../../services/oralTests';
 import { LIVE, useLive } from '../../services/live';
+import { PASS_PERCENT } from '../../services/liveTests';
 
 // Assessment tab: milestone tests and final exam (count towards the result),
 // lesson quizzes (practice, 3 attempts, 80%) and the certificate, for one program.
@@ -120,6 +121,7 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
   const bestExam = exams.reduce((b, a) => (!b || a.percentage > b.percentage ? a : b), null);
   const examOpen = milestones.length > 0 && doneCount === milestones.length;
   const examOral = modes.final_exam === 'oral';
+  const examLive = modes.final_exam === 'live';
   const maxExams = settings?.allow_exam_retake ? 1 + (settings?.max_exam_retakes || 1) : 1;
   const canRetake = exams.length < maxExams && results?.status === 'failed';
 
@@ -139,6 +141,11 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
           {rubric.map((r, i) => (
             <li key={i} className="py-1.5">
               <div className="flex justify-between gap-3"><span>{r.text || '(no text)'}</span><span className="tabular-nums text-gray-600">{r.score}/{r.max}{r.weight > 1 ? ` ×${r.weight}` : ''}</span></div>
+              {r.words?.length > 0 && (
+                <p className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-gray-500">To practise:
+                  {r.words.map((x, k) => <bdi key={k} dir="rtl" lang="ar" className="font-quran text-2xl leading-[1.8] text-gray-900">{x.w}</bdi>)}
+                </p>
+              )}
               {r.notes && <p className="text-xs text-gray-500">{r.notes}</p>}
             </li>
           ))}
@@ -176,17 +183,21 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
                 const done = a?.status === 'completed';
                 const unlocked = currentWeek >= m.weekEnd;
                 const oral = modes[String(i)] === 'oral';
+                const withTeacher = modes[String(i)] === 'live';
+                const below = withTeacher && done && Number(a.percentage) < (a.answers?.pass_percent ?? PASS_PERCENT);
                 const wait = m.weekEnd - (currentWeek || 0);
                 return [
                   <tr key={i} className={unlocked && !done ? 'bg-amber-50/40' : ''}>
                     <td className="px-5 py-3">
                       <p className={`font-medium ${unlocked || done ? '' : 'text-gray-500'}`}>Milestone {i + 1} · {m.name}</p>
-                      <p className="text-xs text-gray-500">{oral ? 'Recitation · read and record' : 'Theory'}{done && a.completed_at ? ` · taken ${day(a.completed_at)}` : ''}{done && breakdownLink(a)}</p>
+                      <p className="text-xs text-gray-500">{withTeacher ? `Reading · read to your teacher in class · pass mark ${PASS_PERCENT}%` : oral ? 'Recitation · read and record' : 'Theory'}{done && a.completed_at ? ` · taken ${day(a.completed_at)}` : ''}{done && breakdownLink(a)}</p>
                     </td>
                     <td className="px-3 text-gray-600">Week {m.weekEnd}</td>
                     <td className={`px-3 tabular-nums ${done ? 'font-medium' : 'text-gray-400'}`}>{done ? pct(a.percentage) : '–'}</td>
                     <td className="px-5 text-right">
-                      {done ? <Pill tone="green">Done</Pill>
+                      {below ? <Pill tone="amber">Practise, then read again</Pill>
+                        : done ? <Pill tone="green">{withTeacher ? 'Passed' : 'Done'}</Pill>
+                        : withTeacher && unlocked ? <span className="text-xs text-gray-600">In your next class</span>
                         : unlocked ? (oral ? oralAction('milestone', i, 'Take test')
                           : <Link to={`/student/test/${programId}/milestone/${i}`} className={BTN}>Take test</Link>)
                         : <span className="text-xs text-gray-500">{wait === 1 ? 'Opens next week' : `Opens in ${wait} weeks`}</span>}
@@ -198,12 +209,13 @@ export default function StudentAssessment({ programId, currentWeek, studentId })
               <tr className={examOpen && !bestExam ? 'bg-amber-50/40' : ''}>
                 <td className="px-5 py-3">
                   <p className={`font-medium ${examOpen || bestExam ? '' : 'text-gray-500'}`}>Final exam</p>
-                  <p className="text-xs text-gray-500">{examOral ? 'Recitation · read and record' : 'Theory'}{maxExams > 1 ? ` · ${maxExams - 1 === 1 ? 'one retake' : `${maxExams - 1} retakes`} allowed` : ''}{bestExam?.completed_at ? ` · taken ${day(bestExam.completed_at)}` : ''}{bestExam && breakdownLink(bestExam)}</p>
+                  <p className="text-xs text-gray-500">{examLive ? 'Reading · read aloud in a live session' : examOral ? 'Recitation · read and record' : 'Theory'}{maxExams > 1 ? ` · ${maxExams - 1 === 1 ? 'one retake' : `${maxExams - 1} retakes`} allowed` : ''}{bestExam?.completed_at ? ` · taken ${day(bestExam.completed_at)}` : ''}{bestExam && breakdownLink(bestExam)}</p>
                 </td>
                 <td className="px-3 text-gray-600">After milestones</td>
                 <td className={`px-3 tabular-nums ${bestExam ? 'font-medium' : 'text-gray-400'}`}>{pct(bestExam?.percentage)}</td>
                 <td className="px-5 text-right">
-                  {canRetake ? (examOral ? oralAction('final_exam', null, 'Retake') : <Link to={`/student/test/${programId}/final_exam`} className={BTN}>Retake</Link>)
+                  {examLive && !bestExam && examOpen ? <span className="text-xs text-gray-600">Your teacher will give you the date</span>
+                    : canRetake && !examLive ? (examOral ? oralAction('final_exam', null, 'Retake') : <Link to={`/student/test/${programId}/final_exam`} className={BTN}>Retake</Link>)
                     : bestExam ? <Pill tone={results?.status === 'failed' ? 'red' : 'green'}>{results?.status === 'failed' ? 'Not passed' : 'Done'}</Pill>
                     : examOpen ? (examOral ? oralAction('final_exam', null, 'Start exam')
                       : <Link to={`/student/test/${programId}/final_exam`} className={BTN}>Start exam</Link>)

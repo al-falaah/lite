@@ -14,6 +14,7 @@
     { "source": "/tools/arabiyyah", "destination": "/api/og?path=/tools/arabiyyah" },
     { "source": "/tools/pages", "destination": "/api/og?path=/tools/pages" },
     { "source": "/tools/hadith", "destination": "/api/og?path=/tools/hadith" },
+    { "source": "/tools/letter-match", "destination": "/api/og?path=/tools/letter-match" },
     { "source": "/tools/meaning-match", "destination": "/api/og?path=/tools/meaning-match" },
     { "source": "/tools/lens", "destination": "/api/og?path=/tools/lens" },
     { "source": "/tools/listen", "destination": "/api/og?path=/tools/listen" },

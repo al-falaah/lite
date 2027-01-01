@@ -21,6 +21,7 @@ import ClassCalendar, { ClassLinkCard, SubscribeButton } from '../components/sch
 import TeacherHours from '../components/schedule/TeacherHours';
 import TeacherClassChanges, { TeacherRequests } from '../components/schedule/TeacherClassChanges';
 import { LIVE, useLive } from '../services/live';
+import { hasReadingTests, testDue, testLink } from '../services/liveTests';
 import SignatureCard from '../components/common/SignaturePad';
 
 // Greet by given name, not by a leading honorific: "Dr Abdulquadri Alaka"
@@ -42,6 +43,14 @@ const ago = (s) => {
   const d = Math.floor((Date.now() - new Date(s)) / 86400000);
   return d <= 0 ? 'Today' : `${d} d`;
 };
+/** The reading test for a class in a test week: one link for everyone in that class, on its first row. */
+function classTest(c, today) {
+  if (!hasReadingTests(c.program) || c.status === 'cancelled') return null;
+  const m = testDue(PROGRAMS[c.program].milestones, c.overall_week);
+  if (m < 0) return null;
+  const group = today.filter((x) => x.program === c.program && +x.start === +c.start && x.status !== 'cancelled' && testDue(PROGRAMS[x.program].milestones, x.overall_week) === m);
+  return group[0].id === c.id ? testLink(c.program, m, [...new Set(group.map((x) => x.student_id))]) : null;
+}
 const initials = (n) => (n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 const link = (l) => (l && !/^https?:\/\//.test(l) ? `https://${l}` : l);
 
@@ -434,6 +443,7 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
                 const mins = Math.round((c.start - now) / 60000);
                 const a = byStudent[c.student_id];
                 const finished = isFinished(c);
+                const test = classTest(c, overview.today);
                 return (
                   <li key={c.id} className="flex items-center gap-3 px-4 py-3">
                     <span className={`w-[4.5rem] flex-none text-[15px] font-semibold tabular-nums ${finished ? 'text-gray-400' : ''}`}>{fmtTime(c.start)}</span>
@@ -444,6 +454,7 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
                         {!finished && mins > 0 && mins <= 60 ? ` · in ${mins} min` : ''}
                       </span>
                     </button>
+                    {test && <Link to={test} className="flex-none rounded-lg border border-wine-300 px-3 py-1.5 text-sm font-medium text-wine-700">Test</Link>}
                     {c.status === 'cancelled' ? <span className="text-xs text-red-700">Cancelled</span>
                       : c.status === 'completed' ? <span className="text-xs text-gray-500">Done</span>
                         : i === nextIdx && c.meeting_link && mins > -60 ? (
@@ -519,6 +530,7 @@ function Home({ teacher, assigned, overview, recs, onOpenStudent, onMessage, onT
                     ) : mins <= 0 && mins > -60 ? (
                       <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-800">Now</span>
                     ) : null}
+                    {classTest(c, overview.today) && <Link to={classTest(c, overview.today)} className={BTN}>Reading test</Link>}
                     {movable(c, mins) && (
                       <ChangeClassButton mode="move" studentId={c.student_id} program={c.program} scheduleId={c.id} label="Move" className={BTN} onDone={onChanged} />
                     )}

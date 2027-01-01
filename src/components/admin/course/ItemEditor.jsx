@@ -3,7 +3,7 @@ import { Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '../../../services/supabase';
 import { PROGRAMS } from '../../../config/programs';
-import { ITEM_TYPES, DUE_RULES, slugify } from '../../../services/courseItems';
+import { ITEM_TYPES, DUE_RULES, slugify, playLevel, isLaidOut } from '../../../services/courseItems';
 import { passageLabel } from '../../../services/recitationPassages';
 import { SURAH_NAMES, AYAH_COUNTS } from '../../../utils/quran';
 import { getYouTubeEmbedUrl } from '../../../utils/youtube';
@@ -12,11 +12,14 @@ import { SelectMenu, Segmented } from '../../common/Picker';
 import { ChapterPdfUploader } from '../LessonAdminExtras';
 import PassageView from '../../recitation/PassageView';
 import QuizEditor from './QuizEditor';
+import LaidOutLesson from './LaidOutLesson';
 
 const INPUT = 'w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-wine-600 focus:outline-none';
 const LABEL = 'mb-1.5 block text-sm font-medium text-gray-900';
 
 const SURAH_OPTIONS = Array.from({ length: 114 }, (_, i) => ({ value: i + 1, label: `${i + 1}. ${SURAH_NAMES[i + 1]}` }));
+
+const LEVEL_OPTIONS = Array.from({ length: 52 }, (_, i) => ({ value: i + 1, label: `Level ${i + 1}` }));
 
 const milestoneFor = (program, week) =>
   (PROGRAMS[program]?.milestones || []).find((m) => week >= m.weekStart && week <= m.weekEnd)?.id || null;
@@ -125,11 +128,13 @@ export default function ItemEditor({ item, course, weekCount, onSaved, onDeleted
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <label className="text-sm font-medium">Content</label>
-                <Segmented size="sm" value={draft.content_type === 'full_html' ? 'full_html' : 'rich_text'}
+                {!isLaidOut(item.content) && <Segmented size="sm" value={draft.content_type === 'full_html' ? 'full_html' : 'rich_text'}
                   onChange={(v) => set({ content_type: v })}
-                  options={[{ value: 'rich_text', label: 'Write' }, { value: 'full_html', label: 'HTML file' }]} />
+                  options={[{ value: 'rich_text', label: 'Write' }, { value: 'full_html', label: 'HTML file' }]} />}
               </div>
-              {draft.content_type !== 'full_html' ? (
+              {isLaidOut(item.content) ? (
+                <LaidOutLesson value={draft.content} onChange={(v) => set({ content: v })} />
+              ) : draft.content_type !== 'full_html' ? (
                 <RichTextEditor value={draft.content} onChange={(v) => set({ content: v })} placeholder="Write the lesson notes" />
               ) : (
                 <div className="space-y-3">
@@ -215,6 +220,24 @@ export default function ItemEditor({ item, course, weekCount, onSaved, onDeleted
             </div>
           )}
 
+          {item.item_type === 'check' && (
+            <div>
+              <label className={LABEL} htmlFor="check-statements">Statements, one on each line</label>
+              <textarea id="check-statements" rows={6} value={draft.content || ''} onChange={(e) => set({ content: e.target.value })} className={INPUT}
+                placeholder={'I can read “an”, “in” and “un” without help.\nI can stop at the end of a verse.'} />
+              <p className="mt-1.5 text-xs text-gray-500">Students answer Not yet, Almost or Yes to each one and tick the days they practised. Their teacher sees the answers.</p>
+            </div>
+          )}
+
+          {item.item_type === 'play' && (
+            <div>
+              <label className={LABEL}>Level</label>
+              <SelectMenu ariaLabel="Level" value={playLevel(draft)} options={LEVEL_OPTIONS}
+                onChange={(n) => set({ content: n === draft.week_number ? '' : String(n) })} />
+              <p className="mt-1.5 text-xs text-gray-500">The level follows the week, and uses only what QARI has taught by then. The game is always optional. The teacher sees each student's best result and what to practise.</p>
+            </div>
+          )}
+
           {item.is_overview ? (
             <label className="flex items-center gap-2 font-medium">
               <input type="checkbox" checked={!!draft.is_published} onChange={(e) => set({ is_published: e.target.checked })} className="rounded text-wine-700 focus:ring-wine-600" />
@@ -225,7 +248,7 @@ export default function ItemEditor({ item, course, weekCount, onSaved, onDeleted
             <div>
               <label className={LABEL}>Due</label>
               <div className="space-y-1.5">
-                {DUE_RULES.map((r) => (
+                {DUE_RULES.filter((r) => item.item_type !== 'play' || r.id === 'none').map((r) => (
                   <label key={r.id} className="flex items-center gap-2">
                     <input type="radio" name={`due-${item.id}`} checked={(draft.due_rule || 'none') === r.id} onChange={() => set({ due_rule: r.id })} className="text-wine-700 focus:ring-wine-600" />
                     {r.label}

@@ -3,9 +3,12 @@ import { supabase } from '../../services/supabase';
 import { toast } from 'sonner';
 import { PROGRAMS } from '../../config/programs';
 import { Segmented } from '../common/Picker';
+import { hasReadingTests } from '../../services/liveTests';
 
 // Stored values stay 'online' (theory) and 'oral' (recitation).
 const MODES = [{ value: 'online', label: 'Theory' }, { value: 'oral', label: 'Recitation' }];
+// Reading tests (read live to the teacher) exist only for these programmes.
+const modesFor = (program) => (hasReadingTests(program) ? [...MODES, { value: 'live', label: 'With teacher' }] : MODES);
 const ORAL_DEFAULT = { topics: [], pool: 20, answer: 5 };
 const num = (v, lo, hi) => Math.min(hi, Math.max(lo, parseInt(v, 10) || lo));
 
@@ -331,22 +334,22 @@ export default function TestSettingsPanel({ settings, onSettingsUpdate }) {
                 Theory or recitation
               </p>
               <p className="text-xs text-gray-500 mb-3">
-                Theory: questions on screen from the theory question bank, marked automatically. Recitation: the student reads and records passages and answers tajweed questions on them; the teacher marks the readings.
+                Theory: questions on screen from the theory question bank, marked automatically. Recitation: the student reads and records passages and answers tajweed questions on them; the teacher marks the readings.{hasReadingTests(setting.program_id) ? ' With teacher: the student reads in a live session and the teacher marks it.' : ''}
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+              <div className={`grid gap-2 ${hasReadingTests(setting.program_id) ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'}`}>
                 {program.milestones.map((milestone, idx) => {
                   const mode = (setting.milestone_test_modes || {})[String(idx)] || 'online';
                   return (
                     <div key={idx} className="flex items-center justify-between bg-white border border-gray-200 rounded-lg px-3 py-2">
                       <span className="text-xs font-medium text-gray-700 truncate mr-2">M{idx + 1}</span>
-                      <Segmented size="sm" value={mode} onChange={(v) => handleTestModeChange(setting.program_id, String(idx), v)} options={MODES} ariaLabel="Mode" />
+                      <Segmented size="sm" value={mode} onChange={(v) => handleTestModeChange(setting.program_id, String(idx), v)} options={modesFor(setting.program_id)} ariaLabel="Mode" />
                     </div>
                   );
                 })}
                 {/* Final Exam mode */}
                 <div className="flex items-center justify-between bg-white border border-gray-200 rounded-lg px-3 py-2">
                   <span className="text-xs font-medium text-gray-700 truncate mr-2">Final exam</span>
-                  <Segmented size="sm" value={(setting.milestone_test_modes || {})['final_exam'] || 'online'} onChange={(v) => handleTestModeChange(setting.program_id, 'final_exam', v)} options={MODES} ariaLabel="Mode" />
+                  <Segmented size="sm" value={(setting.milestone_test_modes || {})['final_exam'] || 'online'} onChange={(v) => handleTestModeChange(setting.program_id, 'final_exam', v)} options={modesFor(setting.program_id)} ariaLabel="Mode" />
                 </div>
               </div>
               {[...program.milestones.map((m, i) => [String(i), `Milestone ${i + 1} · ${m.name}`]), ['final_exam', 'Final exam']]

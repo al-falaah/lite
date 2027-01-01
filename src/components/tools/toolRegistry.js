@@ -1,5 +1,5 @@
 import {
-  Quote, Sprout, Link2, Layers, BookOpen, Library, Shuffle, Glasses, Headphones, ListChecks,
+  Quote, Sprout, Link2, Layers, BookOpen, Library, Shuffle, Glasses, Headphones, ListChecks, LayoutGrid,
 } from 'lucide-react';
 
 // One entry per tool: the tools home list, each tool's title block (ToolTitle)
@@ -29,6 +29,10 @@ export const TOOLS = [
   {
     path: '/tools/hadith', name: 'Mawsūʿah', ar: 'موسوعة', kind: 'Hadith Encyclopedia', icon: Library,
     blurb: "Authentic hadith in 70+ languages, with grade and explanation.",
+  },
+  {
+    path: '/tools/letter-match', name: 'Letter Match', ar: 'حروف', kind: 'Reading Game', icon: LayoutGrid,
+    blurb: "Learn to read letters, signs and words quickly.",
   },
   {
     path: '/tools/meaning-match', name: 'Meaning Match', kind: 'Comprehension Drill', icon: Shuffle,

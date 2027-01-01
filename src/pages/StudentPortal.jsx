@@ -57,6 +57,8 @@ import {
 } from '../config/programs';
 import { timeAwayReady } from '../services/timeAway';
 import { LIVE, useLive } from '../services/live';
+import { hasReadingTests } from '../services/liveTests';
+import ReadingTestBanner from '../components/student/ReadingTestBanner';
 
 // Get milestones from centralized config
 const TAJWEED_MILESTONES = PROGRAMS[PROGRAM_IDS.TAJWEED].milestones;
@@ -816,6 +818,7 @@ const StudentPortal = () => {
           </Sheet>
         ) : (
         <div className="space-y-6">
+          {activeTab !== 'lessons' && enrollments.some((e) => hasReadingTests(e.program)) && <ReadingTestBanner />}
           {/* === HOME TAB === */}
           <div className={activeTab !== 'home' ? 'hidden' : ''}>
 
