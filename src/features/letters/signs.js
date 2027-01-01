@@ -2,6 +2,10 @@
 export const LETTERS = [
   [1, 'أبتثدذ'], [2, 'جحخرز'], [3, 'سشصضطظ'], [4, 'عغفقك'], [5, 'لمنهوي'],
 ].flatMap(([week, s]) => [...s].map((c) => ({ c, week })));
+// How each letter sounds with fatḥah, spelled as on the QARI slides.
+export const SAY = {
+  أ: 'ʾa', ب: 'ba', ت: 'ta', ث: 'tha', ج: 'ja', ح: 'ḥa', خ: 'kha', د: 'da', ذ: 'dha', ر: 'ra', ز: 'za', س: 'sa', ش: 'sha', ص: 'ṣa', ض: 'ḍa', ط: 'ṭa', ظ: 'ẓa', ع: 'ʿa', غ: 'gha', ف: 'fa', ق: 'qa', ك: 'ka', ل: 'la', م: 'ma', ن: 'na', ه: 'ha', و: 'wa', ي: 'ya',
+};
 export const ALIKE = ['بتثني', 'جحخ', 'دذرز', 'سشصض', 'صضطظ', 'عغحخ', 'فقو', 'كل', 'هحم', 'أع'];
 export const NO_JOIN = new Set([...'أدذرزو']);
 
