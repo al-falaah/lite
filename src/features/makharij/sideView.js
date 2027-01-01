@@ -132,7 +132,7 @@ export function createSideView(SV) {
   const upLipEdge = el('path', { fill: 'none', stroke: skinS, 'stroke-width': 1.5 }, S);
   const glow = el('ellipse', { fill: hi, opacity: 0, filter: 'url(#mkx-blur)' }, S);
   const glowRing = el('ellipse', { fill: 'none', stroke: hi, 'stroke-width': 2.5, opacity: 0 }, S);
-  const qafWaves = el('g', { opacity: 0, fill: 'none', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round' }, S);
+  const qafWaves = el('g', { opacity: 0, fill: 'none', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round', transform: 'translate(14 2)' }, S);
   for (let r = 6; r <= 18; r += 6) el('path', { d: `M${300 - r} ${262 - r * 0.2} Q${304} ${250 - r} ${300 + r} ${262 - r * 0.9}` }, qafWaves);
   const lipWaves = el('g', { opacity: 0, fill: 'none', stroke: '#7a2e39', 'stroke-width': 2, 'stroke-linecap': 'round' }, SV);
   for (let r = 8; r <= 24; r += 8) el('path', { d: `M${54 - r * 0.4} ${297 - r} Q${46 - r} 297 ${54 - r * 0.4} ${297 + r}` }, lipWaves);
