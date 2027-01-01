@@ -39,7 +39,7 @@ import { P } from './pose';
 
 // Letters of istiʿlāʾ (خص ضغط قظ): the back of the tongue rises toward the palate. Drawn for ض ق غ خ ط ص ظ.
 // `rise` is where the side view draws the arrow: x, and the tongue top at contact.
-const ISTILAA = { dad: { x: 302, top: 284 }, qaf: { x: 292, top: 259 }, ghayn: { x: 300, top: 273 }, kha: { x: 296, top: 266 },
+const ISTILAA = { dad: { x: 302, top: 284 }, qaf: { x: 298, top: 256 }, ghayn: { x: 300, top: 273 }, kha: { x: 296, top: 266 },
   tah: { x: 290, top: 262 }, sad: { x: 290, top: 263 }, zah: { x: 290, top: 264 } };
 
 // second: which picture sits beside the side view: the palate and tongue, the lips from the front,
