@@ -7,12 +7,14 @@ import { getYouTubeEmbedUrl } from '../../utils/youtube';
 import { processContentForRTL, textDir } from '../../utils/rtl';
 import { passageLabel } from '../../services/recitationPassages';
 import {
-  ITEM_TYPES, QUIZ_ATTEMPTS, QUIZ_PASS_PCT, classDatesByWeek, dueDate, dueSoon, fmtDue, isDone, markDone,
+  ITEM_TYPES, QUIZ_ATTEMPTS, QUIZ_PASS_PCT, classDatesByWeek, dueDate, dueSoon, fmtDue, isDone, isOptional, markDone,
 } from '../../services/courseItems';
 import useCourseItems from '../../hooks/useCourseItems';
 import { Spinner, EmptyState } from '../common/DataStates';
 import LessonPdfs from './LessonPdfs';
 import RecitationPractice from './RecitationPractice';
+import SelfCheck from './SelfCheck';
+import PlayItem from './PlayItem';
 import PassageView from '../recitation/PassageView';
 import useBackClose from '../../hooks/useBackClose';
 
@@ -46,11 +48,13 @@ function itemMeta(item) {
     case 'pdf': return (item.attachments || []).length > 1 ? `PDF · ${item.attachments.length} files` : 'PDF';
     case 'quiz': return 'Quiz';
     case 'recitation': return 'Record and send';
+    case 'check': return 'Your teacher sees this';
+    case 'play': return 'Optional game · 2 min';
     default: return '';
   }
 }
 
-const ACTION = { text: 'Read', video: 'Watch', pdf: 'Open', quiz: 'Start', recitation: 'Record' };
+const ACTION = { text: 'Read', video: 'Watch', pdf: 'Open', quiz: 'Start', recitation: 'Record', check: 'Answer', play: 'Play' };
 
 // Items group by week; the course overview is its own group, shown first.
 const weekKey = (i) => (i.is_overview ? 'overview' : (i.week_number || 0));
@@ -137,7 +141,8 @@ export default function StudentLessons({
 
 
   const done = (item) => isDone(item, progress);
-  const doneCount = items.filter(done).length;
+  const counted = items.filter((i) => !isOptional(i));
+  const doneCount = counted.filter(done).length;
   const courseTitle = (id) => courses.find((c) => c.id === id)?.title;
   const multiCourse = courses.length > 1;
 
@@ -147,7 +152,7 @@ export default function StudentLessons({
     if (loading || !weeks.length || openedFor.current === program) return;
     openedFor.current = program;
     const target = (currentWeek && weeks.find((w) => w.week === currentWeek))
-      || weeks.find((w) => w.week && w.week !== 'overview' && w.list.some((i) => !done(i)))
+      || weeks.find((w) => w.week && w.week !== 'overview' && w.list.some((i) => !isOptional(i) && !done(i)))
       || weeks[0];
     // Early on, also open the course overview while it has unread items.
     const ov = weeks.find((w) => w.week === 'overview');
@@ -223,6 +228,12 @@ export default function StudentLessons({
               .catch((e) => console.error('Could not save progress:', e));
           }}
           onChanged={reload}
+          onChecked={(id, check, isDone) => setProgress((p) => (p ? {
+            ...p,
+            checkByItem: { ...p.checkByItem, [id]: check },
+            read: isDone ? new Set(p.read).add(id) : p.read,
+          } : p))}
+          onPlayed={(id, row) => setProgress((p) => (p ? { ...p, playByItem: { ...p.playByItem, [id]: row } } : p))}
         />
       );
     }
@@ -257,13 +268,13 @@ export default function StudentLessons({
               </h1>
               <p className="mt-1 text-sm text-gray-500">
                 {currentWeek ? `Week ${currentWeek} of ${totalWeeks}` : `${totalWeeks} weeks`}
-                {student && items.length > 0 ? ` · ${doneCount} of ${items.length} items done` : ''}
+                {student && items.length > 0 ? ` · ${doneCount} of ${counted.length} items done` : ''}
               </p>
             </div>
-            {student && items.length > 0 && (
+            {student && counted.length > 0 && (
               <div className="w-48">
-                <div className="h-2 rounded-full bg-gray-200"><div className="h-2 rounded-full bg-wine-700 transition-all" style={{ width: `${Math.round((doneCount / items.length) * 100)}%` }} /></div>
-                <p className="mt-1 text-right text-xs text-gray-500">{Math.round((doneCount / items.length) * 100)}%</p>
+                <div className="h-2 rounded-full bg-gray-200"><div className="h-2 rounded-full bg-wine-700 transition-all" style={{ width: `${Math.round((doneCount / counted.length) * 100)}%` }} /></div>
+                <p className="mt-1 text-right text-xs text-gray-500">{Math.round((doneCount / counted.length) * 100)}%</p>
               </div>
             )}
           </div>
@@ -287,8 +298,9 @@ export default function StudentLessons({
             <div className="mt-5 space-y-3">
               {weeks.map(({ week, list }) => {
                 const isOpen = !!openWeeks[week];
-                const wDone = list.filter(done).length;
-                const complete = student && wDone === list.length;
+                const need = list.filter((i) => !isOptional(i));
+                const wDone = need.filter(done).length;
+                const complete = student && need.length > 0 && wDone === need.length;
                 const label = weekLabel(week);
                 const title = week && week !== 'overview' ? weekTitles[week] : '';
                 return (
@@ -305,7 +317,7 @@ export default function StudentLessons({
                       {week === 'overview' && !complete && <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Start here</span>}
                       <span className="ml-auto shrink-0 text-xs">
                         {complete ? <span className="inline-flex items-center gap-1 font-medium text-green-700"><Check className="h-3.5 w-3.5" /> Complete</span>
-                            : student ? <span className="text-gray-500">{wDone} of {list.length} done</span>
+                            : student ? <span className="text-gray-500">{wDone} of {need.length} done</span>
                               : <span className="text-gray-500">{list.length} item{list.length > 1 ? 's' : ''}</span>}
                       </span>
                     </button>
@@ -329,7 +341,7 @@ export default function StudentLessons({
                                 {rec?.status === 'submitted' && <span className="shrink-0 text-xs text-gray-500">With your teacher</span>}
                                 {rec?.status === 'reviewed' && <span className="shrink-0 text-xs text-green-700">Graded</span>}
                                 <DueBadge date={date} now={now} />
-                                <span className="hidden shrink-0 font-medium text-wine-700 sm:inline">{d ? 'Review' : ACTION[i.item_type]}</span>
+                                <span className="hidden shrink-0 font-medium text-wine-700 sm:inline">{d && !isOptional(i) ? 'Review' : ACTION[i.item_type]}</span>
                               </button>
                             </li>
                           );
@@ -349,7 +361,7 @@ export default function StudentLessons({
 
 // ── Reader ─────────────────────────────────────────────────────────────────
 
-function Reader({ item, items, weeks, weekTitles, courseTitle, progress, dates, now, student, studentId, program, teacherId, onOpen, onClose, onDone, onChanged }) {
+function Reader({ item, items, weeks, weekTitles, courseTitle, progress, dates, now, student, studentId, program, teacherId, onOpen, onClose, onDone, onChanged, onChecked, onPlayed }) {
   const [outline, setOutline] = useState(false);
   const [lightbox, setLightbox] = useState(null);
   const scroller = useRef(null);
@@ -359,7 +371,8 @@ function Reader({ item, items, weeks, weekTitles, courseTitle, progress, dates, 
   const prev = idx > 0 ? open[idx - 1] : null;
   const next = idx >= 0 && idx < open.length - 1 ? open[idx + 1] : null;
   const weekItems = item.standalone ? [] : items.filter((i) => weekKey(i) === weekKey(item));
-  const weekDone = weekItems.filter((i) => isDone(i, progress)).length;
+  const weekNeed = weekItems.filter((i) => !isOptional(i));
+  const weekDone = weekNeed.filter((i) => isDone(i, progress)).length;
   const done = !item.standalone && isDone(item, progress);
   const date = done || item.standalone ? null : dueDate(item, dates);
 
@@ -422,10 +435,10 @@ function Reader({ item, items, weeks, weekTitles, courseTitle, progress, dates, 
           {item.standalone ? 'Recitation' : <>{courseTitle(item.course_id)} / <span className="text-gray-900">{weekLabel(weekKey(item))}</span></>}
         </p>
         <div className="ml-auto flex items-center gap-3">
-          {student && weekItems.length > 0 && (
+          {student && weekNeed.length > 0 && (
             <>
-              <div className="hidden h-1.5 w-40 rounded-full bg-gray-200 sm:block"><div className="h-1.5 rounded-full bg-wine-700" style={{ width: `${Math.round((weekDone / weekItems.length) * 100)}%` }} /></div>
-              <span className="text-xs text-gray-500">{weekDone} of {weekItems.length}</span>
+              <div className="hidden h-1.5 w-40 rounded-full bg-gray-200 sm:block"><div className="h-1.5 rounded-full bg-wine-700" style={{ width: `${Math.round((weekDone / weekNeed.length) * 100)}%` }} /></div>
+              <span className="text-xs text-gray-500">{weekDone} of {weekNeed.length}</span>
             </>
           )}
           <button onClick={() => setOutline(true)} className="rounded-md p-1.5 text-gray-600 hover:bg-gray-100 lg:hidden" aria-label="Show this week's items"><Menu className="h-5 w-5" /></button>
@@ -456,7 +469,7 @@ function Reader({ item, items, weeks, weekTitles, courseTitle, progress, dates, 
 
             <div className="mt-6">
               <ItemBody item={item} progress={progress} student={student} studentId={studentId} program={program} teacherId={teacherId}
-                onImage={setLightbox} onChanged={onChanged} onOpen={onOpen} />
+                onImage={setLightbox} onChanged={onChanged} onChecked={onChecked} onPlayed={onPlayed} onOpen={onOpen} />
             </div>
 
             {!item.standalone && (
@@ -589,7 +602,7 @@ function QuizBody({ item, progress, student, onOpen }) {
   );
 }
 
-function ItemBody({ item, progress, student, studentId, program, teacherId, onImage, onChanged, onOpen }) {
+function ItemBody({ item, progress, student, studentId, program, teacherId, onImage, onChanged, onChecked, onPlayed, onOpen }) {
   switch (item.item_type) {
     case 'video': {
       const url = getYouTubeEmbedUrl(item.video_url);
@@ -621,6 +634,10 @@ function ItemBody({ item, progress, student, studentId, program, teacherId, onIm
         );
       }
       return <RecitationPractice key={item.id} item={item} studentId={studentId} programId={program} teacherId={teacherId} allowChoose={false} onSubmitted={onChanged} />;
+    case 'play':
+      return <PlayItem key={item.id} item={item} saved={progress?.playByItem?.[item.id]} student={student} onSaved={onPlayed} />;
+    case 'check':
+      return <SelfCheck key={item.id} item={item} saved={progress?.checkByItem?.[item.id]} student={student} onSaved={onChecked} />;
     default:
       if (isFullHtml(item)) return <div className="lesson-content-protected"><FullHtml item={item} /></div>;
       return hasText(item.content)

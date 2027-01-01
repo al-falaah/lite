@@ -205,7 +205,7 @@ serve(async (req) => {
     const modeKey = type === 'final_exam' ? 'final_exam' : String(milestone_index)
     const testMode = testModes[modeKey] || 'online'
 
-    if (testMode === 'oral') {
+    if (testMode === 'oral' || testMode === 'live') {
       return new Response(
         JSON.stringify({ error: 'This test is an oral test and must be graded by your teacher', is_oral: true }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

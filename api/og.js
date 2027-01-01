@@ -66,6 +66,10 @@ const META = {
     title: 'Mawsūʿah — Hadith Encyclopedia in 70+ languages | The FastTrack Madrasah',
     description: 'Search and read authentic Prophetic hadith in over 70 languages — each with its grade, source, explanation and benefits, beside the original Arabic. Data from HadeethEnc.com.',
   },
+  '/tools/letter-match': {
+    title: 'Letter Match: learn to read Arabic letters quickly | The FastTrack Madrasah',
+    description: "A free game for recognising Arabic letters in every shape, then vowels, signs and whole words from the Qur'an. 52 short levels.",
+  },
   '/tools/meaning-match': {
     title: "Meaning Match — Qur'an comprehension drill in 70+ languages | The FastTrack Madrasah",
     description: "A quick Qur'an comprehension game: read an āyah's meaning in your language and pick the matching Arabic āyah — or the reverse. 76 translations, Juz ʿAmma to the whole Qur'an.",

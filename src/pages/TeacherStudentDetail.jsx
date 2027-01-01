@@ -9,6 +9,8 @@ import { students, classSchedules, teachers, teacherAssignments } from '../servi
 import { useAuth } from '../context/AuthContext';
 import { PROGRAMS, PROGRAM_IDS } from '../config/programs';
 import { StudentOralTests } from '../components/oral/OralTestReview';
+import StudentReadingTests from '../components/teacher/StudentReadingTests';
+import { hasReadingTests } from '../services/liveTests';
 import { StudentRecordings } from '../components/teacher/RecordingReview';
 import StudentFeedback from '../components/feedback/StudentFeedback';
 import StudentItems from '../components/teacher/StudentItems';
@@ -475,9 +477,11 @@ export default function TeacherStudentDetail() {
         {isActive && program && (
           <section className={hide('tests')}>
             <div className="flex items-baseline justify-between gap-3 mb-3">
-              <h2 className="text-base font-semibold text-slate-900">Recitation tests</h2>
+              <h2 className="text-base font-semibold text-slate-900">{hasReadingTests(program) ? 'Reading tests' : 'Recitation tests'}</h2>
             </div>
-            <StudentOralTests studentId={student.id} program={program} />
+            {hasReadingTests(program)
+              ? <StudentReadingTests studentId={student.id} program={program} schedules={schedules} />
+              : <StudentOralTests studentId={student.id} program={program} />}
           </section>
         )}
 

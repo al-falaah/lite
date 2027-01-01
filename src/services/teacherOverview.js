@@ -7,7 +7,7 @@
 import { supabase } from './supabase';
 import { loadOralForGrading, testName } from './oralTests';
 import { PROGRAMS } from '../config/programs';
-import { classDatesByWeek, datedSchedules, dueDate, isDone, isFinished } from './courseItems';
+import { classDatesByWeek, datedSchedules, dueDate, isDone, isOptional, isFinished } from './courseItems';
 import { timeAwayReady } from './timeAway';
 
 const DAY = 86400000;
@@ -127,7 +127,7 @@ export async function loadTeacherOverview(assignments, now = new Date()) {
       .filter((i) => !isDone(i, p))
       .map((i) => ({ item: i, date: dueDate(i, dates) }))
       .filter((x) => x.date && x.date < now && now - x.date < 28 * DAY);
-    const thisWeek = week ? own.filter((i) => i.week_number === week) : [];
+    const thisWeek = week ? own.filter((i) => i.week_number === week && !isOptional(i)) : [];
     perAssignment[a.id] = {
       week,
       totalWeeks: totalWeeks(a.program),

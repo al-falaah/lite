@@ -547,3 +547,52 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .mashq .mashq-rec-pulse { animation: none; opacity: 1; }
 }
+
+/* QARI weekly lessons (HTML made by qari/v3/portal.py). Arabic is always in the mushaf font. */
+.ql { color: #1f2937; line-height: 1.7; font-size: 1rem; }
+.ql-q { font-family: 'KFGQPC Hafs', 'Noto Naskh Arabic', 'Amiri Quran', serif !important; font-size: 1.45em; line-height: 1.5; unicode-bidi: isolate; white-space: nowrap; }
+.ql-q.ql-y { font-family: 'Noto Naskh Arabic', 'Amiri Quran', serif !important; font-size: 1.25em; } /* ي by itself: the mushaf font prints it without dots */
+.ql-t .ql-big .ql-q.ql-y { font-size: 1.6rem; }
+.ql-p { margin: 0 0 .75rem; }
+.ql-goal { margin: 0 0 1.25rem; font-size: 1.125rem; color: #111827; }
+.ql-n { margin: .25rem 0 0; color: #4b5563; }
+.ql-d { margin: 0 0 1rem; color: #4b5563; }
+.ql-h { margin: 2.5rem 0 .25rem; font-size: 1.25rem; font-weight: 600; color: #111827; }
+.ql-h + :not(.ql-d) { margin-top: .75rem; }
+.ql-s { margin: 1.75rem 0 .75rem; font-weight: 600; color: #111827; }
+.ql-g { padding-inline: .375rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 2rem; }
+.ql-g > .ql-q { font-size: 1.9rem; line-height: 1.9; white-space: normal; }
+.ql-rows > .ql-g { padding: .35rem .375rem; border-bottom: 1px solid #e5e7eb; }
+.ql-rows > .ql-g:first-child { border-top: 1px solid #e5e7eb; }
+.ql-w { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .25rem 1rem; }
+.ql-w > .ql-q { text-align: center !important; white-space: nowrap; }
+.ql-r { white-space: nowrap; font-family: inherit; font-size: .8125rem; color: #6b7280; direction: ltr; unicode-bidi: isolate; }
+.ql-scroll { overflow-x: auto; }
+.ql-t { width: 100%; border-collapse: collapse; }
+.ql-t th { padding: .5rem .75rem; text-align: left; font-size: .8125rem; font-weight: 600; color: #4b5563; border-bottom: 1px solid #d1d5db; }
+.ql-t td { padding: .6rem .75rem; vertical-align: middle; border-bottom: 1px solid #e5e7eb; }
+.ql-t .ql-big .ql-q { font-size: 1.9rem; }
+.ql-t .ql-ps .ql-q { font-size: 3rem; line-height: 1.2; }
+.ql-t .ql-f .ql-q { font-size: 1.6rem; }
+.ql-t .ql-f, .ql-t .ql-big { white-space: nowrap; }
+.ql-t .ql-sym { white-space: normal; min-width: 6rem; }
+.ql-t .ql-ex { text-align: right; }
+.ql-t .ql-ex .ql-q { display: inline-block; font-size: 1.6rem; margin-left: 1.5rem; white-space: normal; }
+.ql-t .ql-ex .ql-r { display: inline-block; }
+.ql-cr { padding: .75rem .375rem; border-bottom: 1px solid #e5e7eb; direction: rtl; }
+.ql-cr > .ql-q { display: block; font-size: 1.9rem; line-height: 1.8; white-space: normal; }
+.ql-cards { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .35rem; }
+.ql-c { font-family: 'KFGQPC Hafs', 'Noto Naskh Arabic', serif !important; font-size: 1.5rem; line-height: 1.6; min-width: 2.5rem; padding: .1rem .5rem .25rem; text-align: center !important; border: 1px solid #d1d5db; border-radius: .375rem; background: #fff; }
+.ql-c.l { background: #f9edcc; border-color: #dcc078; }
+.ql-c.ll { background: #e8c566; border-color: #b8912c; }
+.ql-c.h { border-bottom: 3px solid #7a2e39; }
+.ql-key { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .5rem; font-size: .875rem; color: #4b5563; }
+.ql-key .ql-c { display: inline-block; min-width: 1.75rem; height: 1.5rem; padding: 0; }
+.ql-key .ql-c:not(:first-child) { margin-left: .75rem; }
+.ql-m { padding: 1rem 1.25rem; border: 1px solid #e5e7eb; border-radius: .5rem; background: #fff; }
+.ql-b { margin: 0; text-align: center; }
+.ql-b .ql-q { font-size: 1.6rem; white-space: normal; }
+.ql-v { margin: 0; font-family: 'KFGQPC Hafs', 'Noto Naskh Arabic', 'Amiri Quran', serif !important; font-size: 1.9rem; line-height: 2.1; text-align: justify !important; color: #111827; }
+.ql-l { margin: .5rem 0 0; padding-left: 1.25rem; list-style: disc; }
+.ql-li { margin: 0 0 .4rem; }
+.ql-test { margin-top: 2.5rem; padding-top: 1.25rem; border-top: 2px solid #7a2e39; }

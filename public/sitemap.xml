@@ -117,6 +117,14 @@
     <priority>0.7</priority>
   </url>
 
+  <!-- Tools — Letter Match -->
+  <url>
+    <loc>https://www.tftmadrasah.nz/tools/letter-match</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+
   <!-- Tools — Meaning Match -->
   <url>
     <loc>https://www.tftmadrasah.nz/tools/meaning-match</loc>

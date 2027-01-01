@@ -32,6 +32,8 @@ import DirectorDashboard from './pages/DirectorDashboard';
 import ResearchAdmin from './pages/ResearchAdmin';
 import MilestoneTest from './pages/MilestoneTest';
 import OralTest from './pages/OralTest';
+import StudentReadingTest from './pages/StudentReadingTest';
+import TeacherReadingTest from './pages/TeacherReadingTest';
 import Login from './pages/Login';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
@@ -52,6 +54,7 @@ import ArabiyyahWorkbench from './pages/tools/ArabiyyahWorkbench';
 import PageInsights from './pages/tools/PageInsights';
 import TajweedTest from './pages/tools/TajweedTest';
 import HadithEncyclopedia from './pages/tools/HadithEncyclopedia';
+import LetterMatch from './pages/tools/LetterMatch';
 import MeaningMatch from './pages/tools/MeaningMatch';
 import TranslatorsLens from './pages/tools/TranslatorsLens';
 import ListenMeaning from './pages/tools/ListenMeaning';
@@ -133,6 +136,7 @@ function AppRoutes() {
         <Route path="/student" element={<StudentPortal />} />
         <Route path="/student/test/:programId/:type/:milestoneIndex?" element={<MilestoneTest />} />
         <Route path="/student/oral/:programId/:type/:milestoneIndex?" element={<OralTest />} />
+        <Route path="/student/reading-test" element={<StudentReadingTest />} />
         <Route path="/student/quiz/:quizId" element={<QuizPage />} />
         <Route path="/student/makharij" element={<RequireEnrolment><MakharijExplorer /></RequireEnrolment>} />
         {/* Makhārij Explorer recordings: academic dean or director (uploads are admin-only in storage) */}
@@ -143,6 +147,7 @@ function AppRoutes() {
         <Route path="/student/drill/:quizId" element={<DrillRedirect />} />
         <Route path="/enroll-additional" element={<Navigate to="/student" replace />} />
         <Route path="/teacher" element={<TeacherPortal />} />
+        <Route path="/teacher/test/:program" element={<TeacherReadingTest />} />
         <Route path="/teacher/students/:studentId" element={<TeacherStudentDetail />} />
         <Route path="/resources" element={<Navigate to="/blog" replace />} />
         <Route path="/resources/*" element={<Navigate to="/blog" replace />} />
@@ -257,6 +262,7 @@ function AppRoutes() {
           <Route path="arabiyyah" element={<ArabiyyahWorkbench />} />
           <Route path="pages" element={<PageInsights />} />
           <Route path="hadith" element={<HadithEncyclopedia />} />
+          <Route path="letter-match" element={<LetterMatch />} />
           <Route path="meaning-match" element={<MeaningMatch />} />
           <Route path="lens" element={<TranslatorsLens />} />
           <Route path="listen" element={<ListenMeaning />} />
