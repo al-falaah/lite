@@ -22,6 +22,7 @@ const openCurve = (pts) => {
 };
 
 const skin = '#f3d6c1', skinS = '#d9b79e', cavity = '#8e3442', nasal = '#a8404e' /* dark air spaces, as in the book (owner approved, 2026-12-16) */, mucosa = '#e9b8c0';
+const airC = '#dcf0f9'; // breath: a blue-white, clear on the dark air space
 const tongueC = '#dc6a70', tongueS = '#a9424c', hi = '#7a2e39';
 
 export function createSideView(SV) {
@@ -47,8 +48,6 @@ export function createSideView(SV) {
   el('path', { d: B([[90, 205], [133, 198], [180, 201], [230, 210], [280, 220], [320, 237], [347, 260], [362, 287], [368, 313], [358, 312], [350, 282], [330, 258], [300, 240], [283, 232], [247, 223], [180, 213], [133, 204], [96, 211]]), fill: nasal, stroke: mucosa, 'stroke-width': 1.5, 'data-part': 'nasal' }, S);
   /* mouth and throat (air) */
   el('path', { d: 'M112 292 L121 266 C140 248 165 233 190 230 C220 228 260 236 290 247 C325 258 352 280 362 318 C368 350 371 400 369 440 L352 470 L330 470 L328 404 L300 404 L240 380 L160 350 L126 322 Z', fill: cavity, 'data-part': 'cavity' }, S);
-  /* al-jawf (pp. 89–95): the whole air space of the mouth and throat lights up for the madd letters */
-  const jawf = el('path', { d: 'M112 292 L121 266 C140 248 165 233 190 230 C220 228 260 236 290 247 C325 258 352 280 362 318 C368 350 371 400 369 440 L352 470 L330 470 L328 404 L300 404 L240 380 L160 350 L126 322 Z', fill: '#fff', opacity: 0 }, S);
   el('path', { d: 'M345 228 C366 250 372 290 373 330 C374 390 376 440 377 468', fill: 'none', stroke: '#9a7bc4', 'stroke-width': 12, 'stroke-linecap': 'round', opacity: 0.85 }, S);
   /* below the tongue: floor of the mouth, hyoid, epiglottis, larynx, windpipe and oesophagus */
   el('path', { d: 'M158 392 C195 396 228 402 254 414 L253 426 C222 418 190 413 158 412 Z', fill: '#e48f96', stroke: '#c4707a', 'stroke-width': 1 }, S);
@@ -62,6 +61,15 @@ export function createSideView(SV) {
   el('path', { d: 'M250 420 C255 412 272 410 277 416 C274 424 266 426 262 432 C262 440 254 444 249 438 C246 430 246 425 250 420 Z', fill: '#efdfc0', stroke: '#cdb06a', 'stroke-width': 1 }, S);
   el('path', { d: 'M282 488 L300 494 L306 580 L274 580 Z', fill: '#f0d9a0', stroke: '#cdb06a', 'stroke-width': 1 }, S);
   for (let y = 500; y < 580; y += 12) el('line', { x1: 278, y1: y, x2: 302, y2: y, stroke: '#cdb06a', 'stroke-width': 1.2 }, S);
+  /* The breath of the madd letters (owner, 2027-01-02): as in both books, the air space of the throat and mouth is one open
+     passage from the vocal folds to the lips. It fills with a pale shade, as in al-Fatḥ ar-Rabbānī p. 29. */
+  const airClip = el('clipPath', { id: 'mkx-airway' }, defs);
+  el('path', { d: 'M112 292 L121 266 C140 248 165 233 190 230 C220 228 260 236 290 247 C325 258 352 280 362 318 C368 350 371 400 369 440 L352 470 L330 470 L328 404 L300 404 L240 380 L160 350 L126 322 Z' }, airClip);
+  el('path', { d: 'M352 410 C338 440 318 470 300 505 L300 580 L368 580 L368 470 C368 440 369 420 368 400 Z' }, airClip);
+  const af = el('filter', { id: 'mkx-air-soft', x: '-20%', y: '-20%', width: '140%', height: '140%' }, defs);
+  el('feGaussianBlur', { stdDeviation: 3.5 }, af);
+  const air = el('g', { 'clip-path': 'url(#mkx-airway)', opacity: 0 }, S);
+  el('path', { d: B([[112, 300], [122, 276], [145, 256], [190, 239], [245, 243], [300, 258], [338, 284], [355, 325], [361, 380], [363, 440], [361, 498], [334, 506], [304, 503], [322, 466], [340, 432], [346, 402], [330, 372], [290, 345], [200, 340], [126, 326]]), fill: airC, filter: 'url(#mkx-air-soft)' }, air);
   const epi = 'M362 372 C366 380 362 395 352 410 C340 430 322 460 300 500 L292 497 C312 458 330 425 344 402 C352 388 355 378 362 372 Z';
   el('path', { d: epi, fill: '#eda5ae', stroke: '#eda5ae', 'stroke-width': 6, 'stroke-linejoin': 'round' }, S);
   el('path', { d: epi, fill: '#f3dfa0', stroke: '#cdb06a', 'stroke-width': 1 }, S);
@@ -130,6 +138,12 @@ export function createSideView(SV) {
   el('path', { d: 'M340 398 C346 404 340 414 322 416 L278 414', fill: 'none', stroke: tongueS, 'stroke-width': 1.5 }, base);
   const upLip = el('path', { fill: skin }, S);
   const upLipEdge = el('path', { fill: 'none', stroke: skinS, 'stroke-width': 1.5 }, S);
+  /* the same breath leaving between the lips, spreading and fading */
+  const pg = el('linearGradient', { id: 'mkx-plume', gradientUnits: 'userSpaceOnUse', x1: 112, y1: 0, x2: 16, y2: 0 }, defs);
+  [[0, airC, 1], [0.3, '#b9dcec', 1], [0.65, '#9fcde3', 0.85], [1, '#9fcde3', 0]].forEach(([o, c, a]) => el('stop', { offset: o, 'stop-color': c, 'stop-opacity': a }, pg));
+  const pf = el('filter', { id: 'mkx-plume-soft', x: '-20%', y: '-40%', width: '140%', height: '180%' }, defs);
+  el('feGaussianBlur', { stdDeviation: 1.6 }, pf);
+  const plume = el('path', { fill: 'url(#mkx-plume)', filter: 'url(#mkx-plume-soft)', opacity: 0 }, S);
   const glow = el('ellipse', { fill: hi, opacity: 0, filter: 'url(#mkx-blur)' }, S);
   const glowRing = el('ellipse', { fill: 'none', stroke: hi, 'stroke-width': 2.5, opacity: 0 }, S);
   const qafWaves = el('g', { opacity: 0, fill: 'none', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round', transform: 'translate(14 2)' }, S);
@@ -221,7 +235,15 @@ export function createSideView(SV) {
     }
     rise.setAttribute('opacity', letter.rise ? p.glow.toFixed(3) : 0);
     arcs.setAttribute('opacity', letter.arcs ? p.glow.toFixed(3) : 0);
-    jawf.setAttribute('opacity', letter.jawf ? (p.glow * 0.22).toFixed(3) : 0);
+    air.setAttribute('opacity', letter.jawf ? p.glow.toFixed(3) : 0);
+    plume.setAttribute('opacity', letter.jawf ? p.glow.toFixed(3) : 0);
+    if (letter.jawf) {
+      // from behind the front teeth, through the opening of the lips, then widening in front of the mouth
+      const up = 293 + dn, low = 310 - 14 * r + p.jaw, lip = 84 - 14 * r, w = 15 + (low - up) * 0.55;
+      const mid = (up + low) / 2;
+      plume.setAttribute('d', `M115 ${up + 2} L${lip} ${up + 1} C${lip - 16} ${up - 2} ${lip - 30} ${mid - w} 14 ${mid - w - 6} L14 ${mid + w + 6} C${lip - 30} ${mid + w} ${lip - 16} ${low + 2} ${lip} ${low - 1} L115 ${low - 1} Z`);
+      arcs.setAttribute('stroke', hi);
+    } else arcs.setAttribute('stroke', '#fff');
   }
 
   const showLabels = (on) => { LG.style.display = on ? '' : 'none'; };
