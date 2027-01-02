@@ -14,7 +14,7 @@ export function createEngine({ views, onStatus, onPlayLabel, onSound }) {
     const from = cur, d = reduce ? 1 : ms * (slow ? 4 : 1), t0 = performance.now();
     const f = (now) => {
       if (dead) return;
-      const t = Math.min(1, (now - t0) / d);
+      const t = Math.max(0, Math.min(1, (now - t0) / d));
       draw(lerp(from, to, ease(t)));
       if (t < 1) anim = requestAnimationFrame(f); else res();
     };
